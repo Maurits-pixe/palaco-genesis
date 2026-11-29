@@ -1,4 +1,13 @@
-# PALACO Bluetooth Offline Transfer — v7.9 DRAFT / HOLD
+# PALACO Bluetooth Offline Transfer — v8.0 DRAFT / HOLD
+
+## v8.0 Independently verifiable full-lineage export manifest
+
+- `witness_manifest_v80.py` prepares a **signed canonical transfer manifest** for the complete previously verified v7.9 handoff lineage (bounded reference export of at most 32 events). It lists exact SHA-256 byte digests for `entry-NNNNNN.json` and records the separately pinned exporter's Ed25519 identity, total entry count, final lineage SHA-256, and immutable `HOLD/DENY`.
+- The receiver requires the expected **latest lineage digest from outside the received bundle**, independently pinned manifest exporter key, and independently pinned sender/receiver signer rosters. It checks the signature, exact file set, no symlinks, hash of every byte, ordered sequence, then reconstructs all entries into a **temporary in-memory SQLite audit database** and reruns the complete v7.9 cryptographic lineage verifier. No supplied SQLite database is ever trusted as receiver state.
+- `test_witness_manifest_v80.py` adds 13 positive/negative tests, including empty/two-event exports, bad manifest keys and signatures, missing/extra/symlinked files, changed record bytes, duplicated JSON keys and an exporter-signed bundle with an invalid embedded receiver acknowledgement. The Bluetooth Linux CI runs them.
+- **Trust limits:** exporter keys in CI are ephemeral. The transfer is **not** a hardware Bluetooth implementation, authentic independently retained external checkpoint, certified multi-party witness custody, production archive, atomic cross-system transfer, or a reason to lift GO-13. The exported bytes and the external high-water mark must be independently secured. Simultaneous rollback of all external pins and the local history remains outside this control.
+- **GO-13 HOLD / authorization DENY**; Draft only. No merge, installation, publication or deployment.
+
 
 ## v7.9 Signed recovery handoff lineage and independent high-water verification
 
