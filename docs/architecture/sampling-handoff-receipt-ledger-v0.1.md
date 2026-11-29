@@ -672,3 +672,31 @@ having separately authenticated the anchors and evidence hash pins.
 This module does not authenticate their origin, acquire network input,
 sign receipts, select forks or authorize custody, merge or release.
 GO-13 remains DRAFT / HOLD / DENY.
+
+## Independently pinned complete raw bundle commitment (2026-11-29)
+
+`verify_review_anchor_complete_json_bundle_with_pin` requires a
+**separately authenticated expected SHA-256 commitment for the full ordered
+bundle** before parsing any manifest or audit-evidence JSON. The
+domain-separated commitment covers ordered SHA-256 hashes of the exact
+raw manifest bytes, the independently authenticated manifest anchor
+records, ordered SHA-256 hashes of the raw audit-evidence bytes, their
+independently authenticated expected digests, and the exact latest
+anchor. Changes to whitespace in raw payloads, order, or pin metadata
+are intentionally detectable.
+
+The verifier first enforces the existing 8 MiB individual and 32 MiB
+aggregate raw manifest limits, and 64 KiB individual and 1 MiB aggregate
+raw audit-evidence limits. Only after this preflight does it compute
+the ordered commitment, compare it with the caller-supplied pin,
+and invoke the full strict JSON bundle verifier. Five regressions
+exercise successful offline review, modified raw evidence, reordered
+manifest bytes, missing independent commitment and malformed inputs
+rejected before hashing.
+
+The `_complete_bundle_commitment` helper calculates a **local digest
+only**. It cannot provide an independent authenticated expected value
+to its own verifier. That pin must arrive through a separate
+authenticated and rollback-resistant review channel. This is not a
+witness signature or a custody certificate, and it never enables
+release, automatic trust promotion, merge or deployment. GO-13 HOLD.
