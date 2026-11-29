@@ -1,4 +1,14 @@
-# PALACO Bluetooth Offline Transfer — v8.1 DRAFT / HOLD
+# PALACO Bluetooth Offline Transfer — v8.2 DRAFT / HOLD
+
+## v8.2 Full signed receiver-receipt lineage with separately anchored high-watermark
+
+- `witness_receipt_lineage_v82.py` adds a local create-once, SHA-256-linked SQLite **receiver receipt journal**. Each event commits to the prior event hash, the exact v8.1 signed receiver receipt bytes, its nonce, manifest digest, inventory digest, target v7.9 lineage digest, recipient identity, and immutable HOLD/DENY policy.
+- The append operation verifies the source v8.1 receipt register **and the entire original bundle** against independently pinned exporter, sender, historic receiver and new recipient keys, then replays all prior journal signatures under `BEGIN IMMEDIATE` before inserting. The new journal also verifies the embedded signature again before committing.
+- Every read validates the full historical sequence and every historical Ed25519 receiver signature using a separately pinned roster. Missing or reordered events, changed receipt bytes, invalid canonical JSON, duplicate nonce/manifest/target digest, unknown keys, and mismatches with the **independently retained latest journal digest** fail closed.
+- `test_witness_receipt_lineage_v82.py` adds 18 positive and negative cases, including two receipt histories, replay, stale pins, changed historical signature with a recomputed event hash, removed middle event, broken links, changed source receipts and missing bundle files.
+- **Limitations:** The journal retains signed receipts and hash commitments, **not the original bundle bytes**. Original bundle contents are independently checked when an entry is appended, but cannot be revalidated from this journal alone later unless independently archived. The journal does not publish or authenticate the external high-watermark itself; simultaneous rollback of both the database and that reference remains possible. No off-device custody, trusted remote signer, crash-safe cross-system commit, or real BLE transport.
+- GO-13 HOLD / authorization DENY; Draft PR only. No merge, public release, installation or deployment.
+
 
 ## v8.1 Independently signed full-bundle recipient receipt and anti-replay intake
 
