@@ -139,12 +139,14 @@ pub fn inspect_audit_evidence_lineage(evidence: &[RecoveryEvidence<'_>]) -> Rest
 /// This is not proof of key provenance or genuine signatures.
 #[must_use]
 pub fn inspect_audit_evidence_signers(evidence: &[RecoveryEvidence<'_>]) -> RestartInspection {
+    // Direct signer inspection must not bypass bounded source, checkpoint or
+    // snapshot-payload budgets enforced by higher-level review composition.
+    if inspect_audit_evidence_budget(evidence) != RestartInspection::ReviewOnly {
+        return RestartInspection::Deny;
+    }
     let Some(first) = evidence.first() else {
         return RestartInspection::Deny;
     };
-    if evidence.len() > MAX_AUDIT_LINKS {
-        return RestartInspection::Deny;
-    }
     let baseline = first.trusted_key;
     if baseline.key_id.is_empty()
         || baseline.key_id.len() > MAX_KEY_ID_BYTES
@@ -687,6 +689,35 @@ mod tests {
         };
         assert_eq!(
             inspect_audit_evidence_lineage(&[missing_lineage_payload_source]),
+            RestartInspection::Deny
+        );
+        // Valid signer metadata must not mask an oversized snapshot in a
+        // directly invoked signer inspection.
+        let oversized_signer_payload =
+            vec![0u8; crate::orcheastra_payload::MAX_SNAPSHOT_BYTES + 1];
+        let oversized_signer_payloads: &[&[u8]] = &[oversized_signer_payload.as_slice()];
+        let oversized_signer_source = RecoveryEvidence {
+            checkpoints: &previous_checkpoints,
+            payloads: oversized_signer_payloads,
+            signed: &previous_signed,
+            trusted_key: &key,
+            floor: &previous_floor,
+        };
+        assert_eq!(
+            inspect_audit_evidence_signers(&[oversized_signer_source]),
+            RestartInspection::Deny
+        );
+        // Missing payload records are denied even if key/anchor metadata and
+        // the checkpoint chain would otherwise appear consistent.
+        let unpaired_signer_source = RecoveryEvidence {
+            checkpoints: &previous_checkpoints,
+            payloads: &[],
+            signed: &previous_signed,
+            trusted_key: &key,
+            floor: &previous_floor,
+        };
+        assert_eq!(
+            inspect_audit_evidence_signers(&[unpaired_signer_source]),
             RestartInspection::Deny
         );
         let sources = [previous_source, current_source];
