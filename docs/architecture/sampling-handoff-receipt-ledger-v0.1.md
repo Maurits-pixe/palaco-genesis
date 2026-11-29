@@ -543,3 +543,30 @@ non-finite numbers and propagation through the complete transition-chain
 verifier. Domain-separated evidence commitments and independent external
 pins remain mandatory. A positive review is not a signed receipt,
 custody proof, authorization or permission for deployment. GO-13 HOLD.
+
+## Strict bounded JSON intake for anchor audit evidence (2026-11-29)
+
+External audit-evidence bytes can now enter through
+`verify_review_anchor_advance_evidence_json` (one advance) or
+`verify_review_anchor_advance_evidence_json_chain` (complete series).
+Each incoming evidence object must be a nonempty `bytes` payload of
+at most **64 KiB**, decoded with strict UTF-8, duplicate-key detection
+at every nesting depth, bounded integer tokens and rejection of
+floating-point, exponent-form and non-finite numeric values. A
+noncanonical or malformed source is rejected before the independently
+pinned evidence verifier runs. A complete series requires exactly one
+JSON evidence payload and externally authenticated expected evidence
+digest per transition, with no missing or surplus steps.
+
+Five regression methods cover valid offline review, oversize and
+non-byte input before JSON parsing, duplicate root/nested keys,
+ambiguous numeric values, invalid encoding, missing chain steps and
+mismatched digest anchors.
+
+Transport, file acquisition and trusted-manifest input paths must
+still impose their own independent limits. The 64 KiB limit applies
+per raw evidence document, not to total network traffic or trusted
+manifest data. The external expected hashes and anchor triples still
+require independent authentication and retention. A successful
+review grants no custody, issuance, authorization, recovery or release.
+GO-13 remains DRAFT / HOLD / DENY.
