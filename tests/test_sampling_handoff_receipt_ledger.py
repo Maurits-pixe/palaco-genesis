@@ -1329,6 +1329,55 @@ class SamplingHandoffReceiptLedgerTests(unittest.TestCase):
         self.assertEqual(result["reason"],
                          "transition-1-review-anchor-advance-requires-new-receipts")
 
+    def test_anchor_advance_evidence_rejects_boolean_numeric_substitution(self):
+        manifests,pins,head=self._anchor_history_fixture()
+        produced=mod.build_review_anchor_advance_evidence(
+            manifests[0],pins[0],manifests[1],pins[1],pins[1])
+        self.assertTrue(produced["advance_evidence_valid"])
+        for field,value in (("added_receipts",True),
+                            ("first_new_sequence",2.0)):
+            with self.subTest(field=field):
+                corrupted=copy.deepcopy(produced["advance_evidence"])
+                corrupted[field]=value
+                # Python equality alone would accept True == 1 or 2.0 == 2.
+                self.assertEqual(corrupted,produced["advance_evidence"])
+                result=mod.verify_review_anchor_advance_evidence(
+                    manifests[0],pins[0],manifests[1],pins[1],pins[1],
+                    corrupted,produced["advance_evidence_sha256"])
+                self.assertFalse(result["advance_evidence_valid"])
+                self.assertEqual(result["reason"],
+                                 "anchor-advance-evidence-mismatch")
+                self.assertFalse(result["authorization_granted"])
+
+    def test_anchor_advance_evidence_rejects_nested_boolean_and_nonfinite(self):
+        manifests,pins,head=self._anchor_history_fixture()
+        produced=mod.build_review_anchor_advance_evidence(
+            manifests[0],pins[0],manifests[1],pins[1],pins[1])
+        for change in ("nested","nonfinite"):
+            with self.subTest(change=change):
+                corrupted=copy.deepcopy(produced["advance_evidence"])
+                if change=="nested":
+                    corrupted["previous_anchor"]["receipt_count"]=True
+                else:
+                    corrupted["added_receipts"]=float("nan")
+                result=mod.verify_review_anchor_advance_evidence(
+                    manifests[0],pins[0],manifests[1],pins[1],pins[1],
+                    corrupted,produced["advance_evidence_sha256"])
+                self.assertFalse(result["advance_evidence_valid"])
+                self.assertEqual(result["reason"],
+                                 "anchor-advance-evidence-mismatch")
+
+    def test_anchor_advance_chain_rejects_type_confused_proof(self):
+        manifests,pins,records,digests=self._advance_evidence_chain_fixture()
+        corrupted=copy.deepcopy(records)
+        corrupted[0]["added_receipts"]=True
+        result=mod.verify_review_anchor_advance_evidence_chain(
+            manifests,pins,corrupted,digests,pins[-1])
+        self.assertFalse(result["advance_chain_valid"])
+        self.assertEqual(result["reason"],
+                         "transition-1-anchor-advance-evidence-mismatch")
+        self.assertEqual(result["release_gate"],"HOLD")
+
     def test_registered_pending_only(self):
         first=self.record()
         self.assertTrue(first["recorded"])
