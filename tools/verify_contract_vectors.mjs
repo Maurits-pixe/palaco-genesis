@@ -14,7 +14,7 @@ const DOMAIN = Buffer.from('PALACO-CJSON-v0\0', 'utf8');
 const MAX_DEPTH = 64;
 // Capture the sorter before any test can modify shared Array.prototype.
 const intrinsicArraySort = Array.prototype.sort;
-const intrinsicArrayPush = Array.prototype.push;
+const intrinsicDefineProperty = Object.defineProperty;
 const MAX_CANONICAL_NODES = 100_000;
 const MAX_CANONICAL_BYTES = 1024 * 1024;
  // Capture review-verifier intrinsics before later mutable globals can change.
@@ -79,6 +79,15 @@ function assertValidString(s) {
       throw new Error('unpaired Unicode surrogate');
     }
   }
+}
+
+// Append an own dense index without consulting inherited numeric setters.
+// Even the original Array.prototype.push can invoke an inherited setter when
+// an internal snapshot array has no own element at its next index.
+function appendSnapshotEntry(snapshot, entry) {
+  intrinsicDefineProperty(snapshot, intrinsicStringConverter(snapshot.length), {
+    value: entry, writable: true, enumerable: true, configurable: true,
+  });
 }
 
 function encode(value, depth = 0, active = new intrinsicWeakSetConstructor(), budget = { nodes: 0, bytes: 0 }) {
@@ -153,7 +162,7 @@ function encode(value, depth = 0, active = new intrinsicWeakSetConstructor(), bu
       }
       // Read the descriptor, not value[i] or value.map: inherited methods
       // must never execute while verifying a canonical JSON digest.
-      intrinsicArrayPush.call(entries, descriptor.value);
+      appendSnapshotEntry(entries, descriptor.value);
     }
     charge(2 + intrinsicMathMax(0, entries.length - 1));
     intrinsicWeakSetAdd.call(active, value);
@@ -198,7 +207,7 @@ function encode(value, depth = 0, active = new intrinsicWeakSetConstructor(), bu
       assertValidString(key);
       const encodedKey = intrinsicJSONStringify(key);
       charge(intrinsicBufferByteLength(encodedKey, 'utf8') + 1);
-      intrinsicArrayPush.call(encodedKeys, [key, encodedKey]);
+      appendSnapshotEntry(encodedKeys, [key, encodedKey]);
     }
     const entries = [];
     for (let encodedIndex = 0; encodedIndex < encodedKeys.length; encodedIndex += 1) {
@@ -210,7 +219,7 @@ function encode(value, depth = 0, active = new intrinsicWeakSetConstructor(), bu
       }
       // Snapshot only validated data descriptors; no subsequent property
       // reads are necessary, even if the supplied object is a Proxy.
-      intrinsicArrayPush.call(entries, [key, encodedKey, descriptor.value]);
+      appendSnapshotEntry(entries, [key, encodedKey, descriptor.value]);
     }
     intrinsicWeakSetAdd.call(active, value);
     try {
