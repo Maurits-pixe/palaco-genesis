@@ -1011,3 +1011,39 @@ def verify_review_anchor_advance_evidence(
                 advance_evidence_sha256=expected_evidence_sha256,
                 added_receipts=evidence["added_receipts"],
                 head_hash=proposed_anchor["head_hash"])
+
+
+def verify_review_anchor_advance_evidence_chain(
+        manifests,authenticated_anchors,evidence_records,
+        expected_evidence_sha256s,expected_latest_anchor):
+    """Reverify every strictly growing step of a bounded audit history.
+
+    All anchors and evidence digests MUST be authenticated externally.
+    This does not establish their provenance or authorize advancement.
+    """
+    def deny(reason):return _out(advance_chain_valid=False,reason=reason)
+    if (type(manifests) is not list or type(authenticated_anchors) is not list
+        or type(evidence_records) is not list
+        or type(expected_evidence_sha256s) is not list
+        or not 2<=len(manifests)<=MAX_REVIEW_ANCHORS
+        or len(authenticated_anchors)!=len(manifests)
+        or len(evidence_records)!=len(manifests)-1
+        or len(expected_evidence_sha256s)!=len(evidence_records)):
+        return deny("invalid-anchor-advance-evidence-chain")
+    history=verify_review_anchor_history_with_latest_pin(
+        manifests,authenticated_anchors,expected_latest_anchor)
+    if not history["anchor_history_valid"]:
+        return deny("history-"+history["reason"])
+    for index,(evidence,digest) in enumerate(zip(
+            evidence_records,expected_evidence_sha256s)):
+        checked=verify_review_anchor_advance_evidence(
+            manifests[index],authenticated_anchors[index],
+            manifests[index+1],authenticated_anchors[index+1],
+            authenticated_anchors[index+1],evidence,digest)
+        if not checked["advance_evidence_valid"]:
+            return deny("transition-"+str(index+1)+"-"+checked["reason"])
+    return _out(advance_chain_valid=True,state="pending-review",
+                reason="complete-pinned-anchor-advance-evidence-chain-not-custody",
+                transitions=len(evidence_records),
+                latest_receipts=expected_latest_anchor["receipt_count"],
+                head_hash=expected_latest_anchor["head_hash"])
