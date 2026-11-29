@@ -593,3 +593,30 @@ other independent trust inputs. Resource limits are still required
 at acquisition and transport boundaries. No release authorization,
 pin issuance, custody transfer, merge or deployment is granted.
 GO-13 remains DRAFT / HOLD / DENY.
+
+## Aggregate manifest-history verification work budget (2026-11-29)
+
+The offline `verify_review_anchor_history` verifier now performs an
+initial shape and aggregate-work preflight over all snapshots **before
+any manifest hashing or chain verification**. The bounded history still
+accepts at most 64 checkpoints, with each manifest individually
+limited to 10,000 receipt records. A new cross-snapshot budget permits
+at most **100,000 total receipt-entry occurrences** when summed across
+all submitted snapshots. This counts repeated prefix entries each
+time they appear in a snapshot, matching repeated verification work.
+Oversized histories fail with
+`review-anchor-history-total-entries-limit`. Invalid counts, entry
+containers and manifest shapes fail with
+`invalid-review-anchor-manifest-shape`.
+
+Four regression tests cover aggregate overflow before hashing, malformed
+later snapshots before hashing, propagation through a complete
+advance-evidence chain, and retention of a valid small history.
+
+This is a workload bound on already-decoded in-memory manifests, not a
+wire-byte limit, a memory allocator cap, or authentication of the
+independent pins. The caller must still impose acquisition/transport
+limits and verify that all external anchors come from trusted sources.
+The bound deliberately rejects certain previously syntactically valid
+large histories; they must be reviewed in smaller independently pinned
+segments. GO-13 stays DRAFT / HOLD / DENY.
