@@ -55,13 +55,15 @@ bounded strict JSON reader before encoding.
   disappear, invalid values remain rejected, and canonical bytes/digests
   are unchanged. This covers post-initialization iterator replacement,
   not mutation of the actual JavaScript runtime before startup.
-- The Node verifier captures `Array.prototype.push` at initialization for
-  collecting array descriptors, validated object keys and object-value
-  snapshots. A later `push` override must not silently omit elements or
-  members from canonical encoding. Regression tests replace `push` with
-  a no-op, confirm pinned bytes and digests, and retain fail-closed
-  rejection of invalid nested JSON values. This protects only against
-  post-initialization replacement of the public method.
+- Node internally builds descriptor/key snapshots by defining **own dense
+  indexed properties** with a captured `Object.defineProperty`, rather than
+  calling `Array.prototype.push`. A previously captured `push` can still
+  invoke an inherited numeric setter installed later on `Array.prototype`
+  when the next index does not yet exist. A regression adds a throwing
+  setter for index `0` and confirms that no setter executes, exact
+  canonical bytes and SHA-256 remain stable, and inherited state is
+  restored after testing. As with other protections, this applies only to
+  mutations after verifier initialization.
 - The Node verifier captures `WeakSet.prototype.has`, `add` and
   `delete` at startup for its ancestor-cycle guard. A late override of
   publicly mutable WeakSet methods cannot disable cycle detection or
