@@ -198,7 +198,10 @@ pub fn inspect_audit_evidence_signers(evidence: &[RecoveryEvidence<'_>]) -> Rest
 /// This is a consistency check, not a trusted external anti-rollback store.
 #[must_use]
 pub fn inspect_audit_evidence_floors(evidence: &[RecoveryEvidence<'_>]) -> RestartInspection {
-    if evidence.is_empty() || evidence.len() > MAX_AUDIT_LINKS {
+    // Public standalone floor inspection must enforce the complete evidence
+    // budget as well as ordering. Otherwise oversized and misaligned payload
+    // batches can pass merely because their sequence counters are plausible.
+    if inspect_audit_evidence_budget(evidence) != RestartInspection::ReviewOnly {
         return RestartInspection::Deny;
     }
     let mut last_checkpoint_floor = 0;
@@ -627,6 +630,34 @@ mod tests {
             trusted_key: &key,
             floor: &current_floor,
         };
+        // An independently invoked floor check cannot bypass snapshot
+        // work bounds, even when checkpoint and registry counters are valid.
+        let oversized_payload = vec![0u8; crate::orcheastra_payload::MAX_SNAPSHOT_BYTES + 1];
+        let oversized_payloads: &[&[u8]] = &[oversized_payload.as_slice()];
+        let oversized_floor_source = RecoveryEvidence {
+            checkpoints: &previous_checkpoints,
+            payloads: oversized_payloads,
+            signed: &previous_signed,
+            trusted_key: &key,
+            floor: &previous_floor,
+        };
+        assert_eq!(
+            inspect_audit_evidence_floors(&[oversized_floor_source]),
+            RestartInspection::Deny
+        );
+        // Cardinality mismatch between checkpoints and payload records is
+        // rejected before checking recovery-floor progression.
+        let missing_payload_source = RecoveryEvidence {
+            checkpoints: &previous_checkpoints,
+            payloads: &[],
+            signed: &previous_signed,
+            trusted_key: &key,
+            floor: &previous_floor,
+        };
+        assert_eq!(
+            inspect_audit_evidence_floors(&[missing_payload_source]),
+            RestartInspection::Deny
+        );
         let sources = [previous_source, current_source];
         assert_eq!(
             inspect_audit_evidence_payload_integrity(&sources),
