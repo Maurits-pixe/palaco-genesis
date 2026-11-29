@@ -1455,6 +1455,54 @@ class SamplingHandoffReceiptLedgerTests(unittest.TestCase):
         self.assertFalse(result["advance_chain_valid"])
         self.assertEqual(result["reason"],"invalid-anchor-advance-evidence-chain")
 
+    def test_anchor_evidence_chain_denies_aggregate_overflow_before_json_parse(self):
+        # Seventeen separately legal 64 KiB documents exceed 1 MiB.
+        count=17
+        payload=b"x"*mod.MAX_ANCHOR_EVIDENCE_JSON_BYTES
+        manifests=[None]*(count+1)
+        pins=[None]*(count+1)
+        with patch.object(mod.json,"loads",
+                          side_effect=AssertionError("parsed oversized chain")):
+            result=mod.verify_review_anchor_advance_evidence_json_chain(
+                manifests,pins,[payload]*count,["a"*64]*count,None)
+        self.assertFalse(result["advance_chain_valid"])
+        self.assertEqual(result["reason"],
+                         "anchor-advance-evidence-chain-json-size-limit")
+        self.assertFalse(result["authorization_granted"])
+        self.assertEqual(result["release_gate"],"HOLD")
+
+    def test_anchor_evidence_chain_preflights_late_invalid_type_before_parser(self):
+        manifests,pins,raw,digest=self._anchor_evidence_json_fixture()
+        with patch.object(mod.json,"loads",
+                          side_effect=AssertionError("parsed invalid chain")):
+            result=mod.verify_review_anchor_advance_evidence_json_chain(
+                [None,None,None],[None,None,None],
+                [raw,"not bytes"],[digest,digest],None)
+        self.assertFalse(result["advance_chain_valid"])
+        self.assertEqual(result["reason"],
+                         "transition-2-invalid-anchor-advance-evidence-json-type")
+
+    def test_anchor_evidence_chain_preflights_late_oversize_before_parser(self):
+        manifests,pins,raw,digest=self._anchor_evidence_json_fixture()
+        oversized=b"x"*(mod.MAX_ANCHOR_EVIDENCE_JSON_BYTES+1)
+        with patch.object(mod.json,"loads",
+                          side_effect=AssertionError("parsed invalid chain")):
+            result=mod.verify_review_anchor_advance_evidence_json_chain(
+                [None,None,None],[None,None,None],
+                [raw,oversized],[digest,digest],None)
+        self.assertFalse(result["advance_chain_valid"])
+        self.assertEqual(result["reason"],
+                         "transition-2-anchor-advance-evidence-json-size-limit")
+
+    def test_anchor_evidence_chain_preserves_valid_small_input(self):
+        manifests,pins,raw,digest=self._anchor_evidence_json_fixture()
+        self.assertLess(len(raw),mod.MAX_ANCHOR_EVIDENCE_CHAIN_JSON_BYTES)
+        result=mod.verify_review_anchor_advance_evidence_json_chain(
+            manifests,pins,[raw],[digest],pins[-1])
+        self.assertTrue(result["advance_chain_valid"])
+        self.assertEqual(result["state"],"pending-review")
+        self.assertFalse(result["authorization_granted"])
+
     def test_registered_pending_only(self):
         first=self.record()
         self.assertTrue(first["recorded"])
