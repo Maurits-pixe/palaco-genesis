@@ -1617,6 +1617,68 @@ class SamplingHandoffReceiptLedgerTests(unittest.TestCase):
         self.assertFalse(result["anchor_history_valid"])
         self.assertEqual(result["reason"],"latest-review-anchor-pin-mismatch")
 
+    def _complete_raw_anchor_bundle_fixture(self):
+        manifests,pins,records,digests=self._advance_evidence_chain_fixture()
+        raw_manifests=[json.dumps(value,sort_keys=True,separators=(",",":"),
+                                  ensure_ascii=False).encode("utf-8")
+                       for value in manifests]
+        raw_evidence=[json.dumps(value,sort_keys=True,separators=(",",":"),
+                                 ensure_ascii=False).encode("utf-8")
+                      for value in records]
+        return raw_manifests,pins,raw_evidence,digests
+
+    def test_complete_json_bundle_validates_offline_without_database(self):
+        manifests,pins,evidence,digests=self._complete_raw_anchor_bundle_fixture()
+        self.db.unlink()
+        result=mod.verify_review_anchor_complete_json_bundle(
+            manifests,pins,evidence,digests,pins[-1])
+        self.assertTrue(result["advance_chain_valid"])
+        self.assertEqual(result["state"],"pending-review")
+        self.assertEqual(result["release_gate"],"HOLD")
+        self.assertFalse(result["authorization_granted"])
+
+    def test_complete_json_bundle_preflights_evidence_before_manifest_parse(self):
+        manifests,pins,evidence,digests=self._complete_raw_anchor_bundle_fixture()
+        with patch.object(mod.json,"loads",
+                          side_effect=AssertionError("parsed before joint preflight")):
+            result=mod.verify_review_anchor_complete_json_bundle(
+                manifests,pins,["not bytes"],digests,pins[-1])
+        self.assertFalse(result["advance_chain_valid"])
+        self.assertEqual(result["reason"],
+                         "transition-1-invalid-anchor-advance-evidence-json-type")
+
+    def test_complete_json_bundle_preflights_manifest_before_evidence_parse(self):
+        manifests,pins,evidence,digests=self._complete_raw_anchor_bundle_fixture()
+        with patch.object(mod.json,"loads",
+                          side_effect=AssertionError("parsed before joint preflight")):
+            result=mod.verify_review_anchor_complete_json_bundle(
+                [manifests[0],b"x"*(mod.MAX_REVIEW_MANIFEST_JSON_BYTES+1)],
+                pins,evidence,digests,pins[-1])
+        self.assertFalse(result["advance_chain_valid"])
+        self.assertEqual(result["reason"],"manifest-2-review-manifest-json-size-limit")
+
+    def test_complete_json_bundle_refuses_untrusted_evidence_digest(self):
+        manifests,pins,evidence,digests=self._complete_raw_anchor_bundle_fixture()
+        result=mod.verify_review_anchor_complete_json_bundle(
+            manifests,pins,evidence,["f"*64],pins[-1])
+        self.assertFalse(result["advance_chain_valid"])
+        self.assertEqual(result["reason"],
+                         "transition-1-anchor-advance-evidence-pin-mismatch")
+        self.assertFalse(result["authorization_granted"])
+
+    def test_complete_json_bundle_refuses_duplicate_manifest_json_key(self):
+        manifests,pins,evidence,digests=self._complete_raw_anchor_bundle_fixture()
+        changed=list(manifests)
+        changed[0]=changed[0].replace(
+            b'"receipt_count":1',
+            b'"receipt_count":1,"receipt_count":1',1)
+        self.assertNotEqual(changed[0],manifests[0])
+        result=mod.verify_review_anchor_complete_json_bundle(
+            changed,pins,evidence,digests,pins[-1])
+        self.assertFalse(result["advance_chain_valid"])
+        self.assertEqual(result["reason"],
+                         "manifest-1-invalid-or-ambiguous-review-manifest-json")
+
     def test_registered_pending_only(self):
         first=self.record()
         self.assertTrue(first["recorded"])
