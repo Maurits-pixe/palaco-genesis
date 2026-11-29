@@ -14,7 +14,7 @@ from pathlib import Path
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 
 from verify_scm_ci_incident import EvidenceRejected
-from witness_continuity_v63 import public_id, strictly_parse
+from witness_continuity_v63 import public_id, strictly_parse, serialize
 from witness_recovery_v74 import (
     FIELDS, verify_receipts, inspect_recovery,
 )
@@ -45,7 +45,8 @@ def deposit(root: Path, signed_receipt: bytes) -> None:
         raise EvidenceRejected("custody root unavailable")
     if type(signed_receipt) is not bytes or not (0 < len(signed_receipt) <= LIMIT):
         raise EvidenceRejected("invalid custody receipt bytes")
-    strictly_parse(signed_receipt, FIELDS)
+    if serialize(strictly_parse(signed_receipt, FIELDS)) != signed_receipt:
+        raise EvidenceRejected("noncanonical custody receipt")
     path = root / RECEIPT_FILENAME
     if path.exists() or path.is_symlink():
         raise EvidenceRejected("custody receipt already exists")
@@ -73,6 +74,8 @@ def collect(roots: tuple[Path, Path, Path],
             raise EvidenceRejected("unsafe custody receipt")
         raw = file.read_bytes()
         doc = strictly_parse(raw, FIELDS)
+        if serialize(doc) != raw:
+            raise EvidenceRejected("noncanonical stored receipt")
         identity = doc["custodian_id"]
         if type(identity) is not str or identity not in pinned or identity in seen:
             raise EvidenceRejected("untrusted or duplicate custody identity")
