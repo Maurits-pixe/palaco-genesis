@@ -13,7 +13,7 @@ from witness_custody_store_v75 import collect, deposit, inspect
 
 class StoreTests(unittest.TestCase):
     def setUp(self):
-        super().setUp()
+        RecoveryTests.setUp(self)
         self.roots = tuple(self.register.parent / ("custodian-" + str(i))
                            for i in range(3))
         for p in self.roots:
