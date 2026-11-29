@@ -1,4 +1,14 @@
-# PALACO Bluetooth Offline Transfer — v7.7 DRAFT / HOLD
+# PALACO Bluetooth Offline Transfer — v7.8 DRAFT / HOLD
+
+## v7.8 Dual-signed, receiver-bound recovery handoff
+
+- `witness_handoff_v78.py` accepts only a **fully verified v7.7 pending publication** record. The sender signs a strict canonical envelope binding the unique handoff ID, actual journal ordinal and checkpoint generation, independently reported previous/latest journal SHA-256, sender public-key identity, receiver public-key identity, and immutable HOLD/DENY.
+- The specifically designated receiver signs a second acknowledgement of the **exact SHA-256 bytes** of that proposal. Independently caller-pinned sender and receiver keys must differ. The receiver cannot acknowledge as another identity and an acknowledgement cannot be reused with a replacement proposal.
+- A local SQLite **create-once handoff register** uses `BEGIN IMMEDIATE`, a unique handoff ID and **unique target journal digest** so the same recovery target cannot be recorded twice under a new ID. A read-side verifier rechecks both signatures, exact byte hashes and policy.
+- `test_witness_handoff_v78.py` adds 15 positive and negative regressions for wrong identity, altered acknowledgement, replay, alternate ID, conflicting third publisher, already-anchored journal, modified registration, and unsafe overwrite. Bluetooth Linux CI includes the module.
+- **Limits:** These are local verifiable *claims*, not an actual handoff over BLE, independent off-device receipt, multi-party consensus, atomic cross-system storage, or durable external high-water publication. SQLite integrity does not alone prevent a whole-file rollback. Even a valid handoff returns HOLD/DENY, **never recovery authorization**.
+- GO-13 HOLD / authorization DENY. Draft only. No merge, production installation, publication or deployment.
+
 
 ## v7.7 Read-only recovery review for interrupted journal publication
 
