@@ -1,4 +1,14 @@
-# PALACO Bluetooth Offline Transfer — v7.5 DRAFT / HOLD
+# PALACO Bluetooth Offline Transfer — v7.6 DRAFT / HOLD
+
+## v7.6 Local custody receipt succession journal and crash-recovery evidence
+
+- `witness_custody_journal_v76.py` records the full **verified v7.5 custody receipt set** in a local SQLite journal using `BEGIN IMMEDIATE`, `synchronous=FULL` and SHA-256-linked records. Each record binds journal ordinal, checkpoint generation, predecessor and successor digest, historical chain state, and **exact receipt bytes** from all available custodians.
+- Every read revalidates all journal links and original Ed25519 custody signatures using separately pinned public keys. Duplicate records, missing generations, changed receipts, conflicting predecessor heads, invalid signatures, and stale externally supplied journal digest **fail closed**.
+- `test_witness_custody_journal_v76.py` includes two-generation succession and negative regressions for altered or missing records, replay, insufficient custody and incorrect trust anchors.
+- A crash after local journal commit but before publication of the externally retained latest journal digest leaves a deliberate **HOLD/DENY** gap. The module **does not** automatically recover or publish the missing external digest. Caller must independently verify and reconcile the external anchor; local SQLite and three local directories are not actual independent custody.
+- This journal is supplemental to v7.3 full signed checkpoint lineage and the v7.4/v7.5 verifier; it is neither a production durable multi-site ledger nor proof of independent custodians. No BLE hardware and no release authority.
+- GO-13 HOLD / authorization DENY. No merge, production installation, publication or deployment.
+
 
 ## v7.5 Isolated custody receipts and conflict-aware recovery
 
