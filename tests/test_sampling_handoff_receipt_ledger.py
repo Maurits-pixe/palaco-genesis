@@ -1378,6 +1378,83 @@ class SamplingHandoffReceiptLedgerTests(unittest.TestCase):
                          "transition-1-anchor-advance-evidence-mismatch")
         self.assertEqual(result["release_gate"],"HOLD")
 
+    def _anchor_evidence_json_fixture(self):
+        manifests,pins,records,digests=self._advance_evidence_chain_fixture()
+        raw=json.dumps(records[0],sort_keys=True,
+                       separators=(",",":"),ensure_ascii=False).encode("utf-8")
+        return manifests,pins,raw,digests[0]
+
+    def test_anchor_evidence_json_accepts_independent_pin_offline(self):
+        manifests,pins,raw,digest=self._anchor_evidence_json_fixture()
+        self.db.unlink()
+        result=mod.verify_review_anchor_advance_evidence_json(
+            manifests[0],pins[0],manifests[1],pins[1],pins[1],raw,digest)
+        self.assertTrue(result["advance_evidence_valid"])
+        self.assertEqual(result["release_gate"],"HOLD")
+        self.assertFalse(result["authorization_granted"])
+        chained=mod.verify_review_anchor_advance_evidence_json_chain(
+            manifests,pins,[raw],[digest],pins[-1])
+        self.assertTrue(chained["advance_chain_valid"])
+        self.assertEqual(chained["state"],"pending-review")
+
+    def test_anchor_evidence_json_rejects_oversize_before_parser(self):
+        manifests,pins,raw,digest=self._anchor_evidence_json_fixture()
+        oversized=b"x"*(mod.MAX_ANCHOR_EVIDENCE_JSON_BYTES+1)
+        for invalid,reason in (
+            ("{}","invalid-anchor-advance-evidence-json-type"),
+            (b"","anchor-advance-evidence-json-size-limit"),
+            (oversized,"anchor-advance-evidence-json-size-limit")):
+            with self.subTest(reason=reason):
+                with patch.object(mod.json,"loads",
+                                  side_effect=AssertionError("untrusted JSON parsed")):
+                    result=mod.verify_review_anchor_advance_evidence_json(
+                        manifests[0],pins[0],manifests[1],pins[1],pins[1],
+                        invalid,digest)
+                self.assertEqual(result["reason"],reason)
+                self.assertFalse(result["advance_evidence_valid"])
+
+    def test_anchor_evidence_json_rejects_duplicates_and_numeric_confusion(self):
+        manifests,pins,raw,digest=self._anchor_evidence_json_fixture()
+        duplicate=raw.replace(b'"added_receipts":1',
+                              b'"added_receipts":1,"added_receipts":1',1)
+        nested=raw.replace(b'"receipt_count":1',
+                           b'"receipt_count":1,"receipt_count":1',1)
+        self.assertNotEqual(duplicate,raw)
+        self.assertNotEqual(nested,raw)
+        for invalid in (duplicate,nested,raw.replace(
+                b'"added_receipts":1',b'"added_receipts":1.0',1),
+                raw.replace(b'"added_receipts":1',b'"added_receipts":1e0',1),
+                raw.replace(b'"added_receipts":1',b'"added_receipts":'+b"9"*12,1),
+                b"\xff",b'{"added_receipts":NaN}'):
+            with self.subTest(raw=invalid[:32]):
+                result=mod.verify_review_anchor_advance_evidence_json(
+                    manifests[0],pins[0],manifests[1],pins[1],pins[1],
+                    invalid,digest)
+                self.assertEqual(
+                    result["reason"],"invalid-or-ambiguous-anchor-advance-evidence-json")
+                self.assertFalse(result["authorization_granted"])
+
+    def test_anchor_evidence_json_chain_rejects_bad_step_or_wrong_digest(self):
+        manifests,pins,raw,digest=self._anchor_evidence_json_fixture()
+        result=mod.verify_review_anchor_advance_evidence_json_chain(
+            manifests,pins,[b'{"x":Infinity}'],[digest],pins[-1])
+        self.assertFalse(result["advance_chain_valid"])
+        self.assertEqual(result["reason"],
+                         "transition-1-invalid-or-ambiguous-anchor-advance-evidence-json")
+        result=mod.verify_review_anchor_advance_evidence_json_chain(
+            manifests,pins,[raw],["f"*64],pins[-1])
+        self.assertFalse(result["advance_chain_valid"])
+        self.assertEqual(result["reason"],
+                         "transition-1-anchor-advance-evidence-pin-mismatch")
+        self.assertEqual(result["release_gate"],"HOLD")
+
+    def test_anchor_evidence_json_chain_rejects_missing_transition(self):
+        manifests,pins,raw,digest=self._anchor_evidence_json_fixture()
+        result=mod.verify_review_anchor_advance_evidence_json_chain(
+            manifests,pins,[],[],pins[-1])
+        self.assertFalse(result["advance_chain_valid"])
+        self.assertEqual(result["reason"],"invalid-anchor-advance-evidence-chain")
+
     def test_registered_pending_only(self):
         first=self.record()
         self.assertTrue(first["recorded"])
