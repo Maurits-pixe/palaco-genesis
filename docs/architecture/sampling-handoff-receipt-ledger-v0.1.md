@@ -526,3 +526,20 @@ store evidence, establish signatures, choose a canonical fork, approve
 custody or authorize release. A successful result means only that
 the fully supplied evidence history is internally consistent with
 the independently authenticated inputs. GO-13 remains HOLD / DENY.
+
+## Canonical JSON type integrity for anchor audit evidence (2026-11-29)
+
+The independent audit-evidence verifier compares canonical JSON
+representations instead of Python dictionary equality. Python considers
+`True == 1` and `2.0 == 2`, despite those values having distinct
+JSON representations; therefore equality alone could accept an altered
+evidence object without validating the exact committed data types.
+Canonical comparison now rejects boolean/integer or floating-point/integer
+substitutions, including inside nested previous/current anchor records.
+Non-finite values and non-serializable objects fail closed.
+
+Three new regressions cover scalar substitutions, nested type confusion,
+non-finite numbers and propagation through the complete transition-chain
+verifier. Domain-separated evidence commitments and independent external
+pins remain mandatory. A positive review is not a signed receipt,
+custody proof, authorization or permission for deployment. GO-13 HOLD.
