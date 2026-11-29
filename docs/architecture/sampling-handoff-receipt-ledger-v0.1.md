@@ -647,3 +647,28 @@ file acquisition code. A separate verified origin for the supplied
 anchors and external input-size enforcement remain necessary.
 Successfully matching externally authenticated anchors grants no
 receipt signing, custody or authorization. GO-13 DRAFT / HOLD / DENY.
+
+## Combined raw manifest and evidence intake (2026-11-29)
+
+`verify_review_anchor_complete_json_bundle` provides a single
+offline read-only review entry point for raw manifest JSON bytes
+**and** the corresponding raw audit-evidence JSON bytes. It verifies
+the one-to-one manifest/anchor alignment and exactly one independently
+pinned evidence record per adjacent manifest transition. It preflights
+**both complete input streams before parsing any JSON**: 8 MiB per
+manifest and 32 MiB aggregate manifest bytes; 64 KiB per evidence
+record and 1 MiB aggregate evidence bytes; 2–64 manifests, with
+exactly one fewer audit records. Only after all preflight checks pass
+does it use strict UTF-8 JSON decoding (no duplicate keys, ambiguous
+numbers, non-finite constants or oversized integer tokens) and the
+existing strict offline transition-chain verifier.
+
+Five regressions cover successful offline review with no database,
+a malformed evidence item discovered before manifest parsing,
+oversized later manifest rejection before evidence parsing, a
+mismatched independent transition digest, and duplicate manifest
+fields. Cryptographic consistency is still conditional on the caller
+having separately authenticated the anchors and evidence hash pins.
+This module does not authenticate their origin, acquire network input,
+sign receipts, select forks or authorize custody, merge or release.
+GO-13 remains DRAFT / HOLD / DENY.
