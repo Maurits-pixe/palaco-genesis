@@ -1,4 +1,14 @@
-# PALACO Bluetooth Offline Transfer — v7.4 DRAFT / HOLD
+# PALACO Bluetooth Offline Transfer — v7.5 DRAFT / HOLD
+
+## v7.5 Isolated custody receipts and conflict-aware recovery
+
+- `witness_custody_store_v75.py` models three separately named custody directory roots. Receipts are written once with `xb` and `fsync`; each must use the canonical signed JSON representation. Independent Ed25519 public-key pins are mandatory.
+- The receiving scanner accounts for **every available receipt** across all three roots, rejects duplicate custodians, substituted/unknown keys, symlinks, missing roots, extra files and conflicting head acknowledgements. Even a third signed conflicting receipt vetoes the apparent 2-of-3 quorum. At least two distinct valid signers must match the **same** precise checkpoint generation, predecessor, successor and signed chain head.
+- `test_witness_custody_store_v75.py` covers completed and partial custody, full quorum, conflicting third witness, duplicate identity, tampering, stale anchor and missing/unsafe storage. CI runs the regression suite.
+- The receiver returns `PENDING_EXTERNAL_PUBLICATION` with **HOLD/DENY** only. It does not publish or update an external high-watermark, prove independent remote storage, repair a history, release a hold, or perform real Bluetooth transfers.
+- **Critical limits:** three directories on one machine are NOT independent custodians; explicit off-device operators, trust configuration, durable retention, anti-equivocation anchoring and crash-safe cross-system commit remain unresolved. All signatures in CI use disposable keys.
+- GO-13 HOLD / authorization DENY; Draft PR only. No merge, publication, installation or deployment.
+
 
 ## v7.4 Read-only reconciliation after interrupted checkpoint publication
 
