@@ -1062,6 +1062,7 @@ def verify_review_anchor_advance_evidence_chain(
 
 
 MAX_ANCHOR_EVIDENCE_JSON_BYTES=64*1024
+MAX_ANCHOR_EVIDENCE_CHAIN_JSON_BYTES=1024*1024
 
 
 def _decode_anchor_advance_evidence_json(raw_evidence):
@@ -1108,6 +1109,18 @@ def verify_review_anchor_advance_evidence_json_chain(
         or len(raw_evidence_records)!=len(manifests)-1
         or len(expected_evidence_sha256s)!=len(raw_evidence_records)):
         return deny("invalid-anchor-advance-evidence-chain")
+    # Preflight every raw record before parsing any JSON, to avoid
+    # accumulating many individually valid but collectively oversized inputs.
+    total_bytes=0
+    for index,raw in enumerate(raw_evidence_records,1):
+        if type(raw) is not bytes:
+            return deny("transition-"+str(index)+"-invalid-anchor-advance-evidence-json-type")
+        size=len(raw)
+        if not 1<=size<=MAX_ANCHOR_EVIDENCE_JSON_BYTES:
+            return deny("transition-"+str(index)+"-anchor-advance-evidence-json-size-limit")
+        total_bytes+=size
+        if total_bytes>MAX_ANCHOR_EVIDENCE_CHAIN_JSON_BYTES:
+            return deny("anchor-advance-evidence-chain-json-size-limit")
     records=[]
     for index,raw in enumerate(raw_evidence_records,1):
         evidence,reason=_decode_anchor_advance_evidence_json(raw)
