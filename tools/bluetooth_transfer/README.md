@@ -1,4 +1,14 @@
-# PALACO Bluetooth Offline Transfer — v7.6 DRAFT / HOLD
+# PALACO Bluetooth Offline Transfer — v7.7 DRAFT / HOLD
+
+## v7.7 Read-only recovery review for interrupted journal publication
+
+- `witness_publication_v77.py` reconciles the complete locally verified **v7.6 custody journal** with a caller-provided, independently retained external journal digest. If equal, status is `ANCHORED`, otherwise only a **single pending journal entry** is eligible for further review.
+- A pending entry requires at least **two distinct Ed25519 signatures from a separately pinned 3-publisher roster** binding the exact journal ordinal, checkpoint generation, predecessor SHA-256, proposed latest SHA-256, and immutable HOLD/DENY. All supplied signatures are inspected, including a conflicting third publisher, which triggers DENY.
+- `test_witness_publication_v77.py` adds 15 regression cases for successful pending/anchored recognition, stale or forked external anchors, one-vs-two unconfirmed generations, duplicate/unknown signers, conflicting third acknowledgements, historical mutation, and malformed signatures/JSON.
+- **No actual recovery operation is performed**. An acknowledged pending entry remains `PENDING_EXTERNAL_PUBLICATION` with HOLD/DENY, and publication must be performed by an independent authorized service not implemented here. The external digest must be genuinely independently held: simultaneous rollback of that digest and the local journal remains outside this reference control.
+- All publisher keys are disposable CI fixtures; simulated parties are not independently operated systems. No trusted time, multi-device durability, production authority, or working BLE transport.
+- **GO-13 HOLD / authorization DENY. Draft PR only. No merge, publication, installation or deployment.**
+
 
 ## v7.6 Local custody receipt succession journal and crash-recovery evidence
 
