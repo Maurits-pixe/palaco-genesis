@@ -1059,3 +1059,61 @@ def verify_review_anchor_advance_evidence_chain(
                 transitions=len(evidence_records),
                 latest_receipts=expected_latest_anchor["receipt_count"],
                 head_hash=expected_latest_anchor["head_hash"])
+
+
+MAX_ANCHOR_EVIDENCE_JSON_BYTES=64*1024
+
+
+def _decode_anchor_advance_evidence_json(raw_evidence):
+    """Reject oversized, ambiguous or noncanonical evidence before verification."""
+    if type(raw_evidence) is not bytes:
+        return None,"invalid-anchor-advance-evidence-json-type"
+    if not 1<=len(raw_evidence)<=MAX_ANCHOR_EVIDENCE_JSON_BYTES:
+        return None,"anchor-advance-evidence-json-size-limit"
+    try:
+        evidence=json.loads(raw_evidence.decode("utf-8"),
+                            object_pairs_hook=_unique_json_object,
+                            parse_constant=_reject_json_constant,
+                            parse_int=_bounded_json_integer,
+                            parse_float=_reject_json_float)
+    except (UnicodeError,ValueError,TypeError,RecursionError):
+        return None,"invalid-or-ambiguous-anchor-advance-evidence-json"
+    return evidence,None
+
+
+def verify_review_anchor_advance_evidence_json(
+        previous_manifest,previous_anchor,
+        proposed_manifest,proposed_anchor,expected_new_anchor,
+        raw_evidence,expected_evidence_sha256):
+    """Strict bounded byte intake for independently pinned advance evidence."""
+    evidence,reason=_decode_anchor_advance_evidence_json(raw_evidence)
+    if reason is not None:
+        return _out(advance_evidence_valid=False,reason=reason)
+    return verify_review_anchor_advance_evidence(
+        previous_manifest,previous_anchor,
+        proposed_manifest,proposed_anchor,expected_new_anchor,
+        evidence,expected_evidence_sha256)
+
+
+def verify_review_anchor_advance_evidence_json_chain(
+        manifests,authenticated_anchors,raw_evidence_records,
+        expected_evidence_sha256s,expected_latest_anchor):
+    """Strictly decode each step before evaluating an audit evidence chain."""
+    def deny(reason):return _out(advance_chain_valid=False,reason=reason)
+    if (type(manifests) is not list or type(authenticated_anchors) is not list
+        or type(raw_evidence_records) is not list
+        or type(expected_evidence_sha256s) is not list
+        or not 2<=len(manifests)<=MAX_REVIEW_ANCHORS
+        or len(authenticated_anchors)!=len(manifests)
+        or len(raw_evidence_records)!=len(manifests)-1
+        or len(expected_evidence_sha256s)!=len(raw_evidence_records)):
+        return deny("invalid-anchor-advance-evidence-chain")
+    records=[]
+    for index,raw in enumerate(raw_evidence_records,1):
+        evidence,reason=_decode_anchor_advance_evidence_json(raw)
+        if reason is not None:
+            return deny("transition-"+str(index)+"-"+reason)
+        records.append(evidence)
+    return verify_review_anchor_advance_evidence_chain(
+        manifests,authenticated_anchors,records,
+        expected_evidence_sha256s,expected_latest_anchor)
