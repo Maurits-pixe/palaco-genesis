@@ -1,6 +1,12 @@
 """v7.6 durable local custody journal negative regressions."""
 import sqlite3
 import unittest
+import tempfile
+
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+from witness_checkpoint_v70 import sign as sign_genesis
+from witness_multigeneration_v73 import digest, initialize as initialize_history
+from witness_continuity_v63 import public_id
 from pathlib import Path
 
 from test_witness_recovery_v74 import RecoveryTests
@@ -12,7 +18,22 @@ from witness_custody_journal_v76 import ZERO, initialize, inspect, append
 
 class CustodyJournalTests(unittest.TestCase):
     def setUp(self):
-        RecoveryTests.setUp(self)
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.register = Path(temporary.name) / "register.sqlite3"
+        self.signer = Ed25519PrivateKey.generate()
+        self.initial = {"sequence": 1, "head": "b" * 64, "root_id": "a" * 64}
+        self.genesis = sign_genesis(self.initial, self.signer)
+        self.genesis_digest = digest(self.genesis)
+        initialize_history(self.register, self.genesis, self.signer.public_key(),
+                           self.genesis_digest)
+        self.keys = [Ed25519PrivateKey.generate() for _ in range(3)]
+        self.custodians = {public_id(k.public_key()): k.public_key()
+                          for k in self.keys}
+        self.current = self.initial
+        self.raw = self.genesis
+        self.digest = self.genesis_digest
+        self.generation = 0
         self.journal = self.register.parent / "custody-journal.sqlite3"
         initialize(self.journal)
         self.anchor = ZERO
