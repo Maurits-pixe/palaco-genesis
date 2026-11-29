@@ -172,9 +172,11 @@ pub fn inspect_transition_snapshot_link(
     current: &AuditSegmentEvidence<'_>,
 ) -> RestartInspection {
     // Checking only the adjoining source bundles can conceal invalid earlier
-    // bundles within either segment. Validate the entire bounded succession.
+    // bundles within either segment. Validate the entire bounded succession,
+    // including source signer lineage, before accepting a snapshot junction.
     if inspect_segment_snapshot_continuity(previous) != RestartInspection::ReviewOnly
         || inspect_segment_snapshot_continuity(current) != RestartInspection::ReviewOnly
+        || inspect_transition_signer_continuity(previous, current) != RestartInspection::ReviewOnly
     {
         return RestartInspection::Deny;
     }
@@ -1099,6 +1101,36 @@ mod tests {
         assert_eq!(
             inspect_transition_snapshot_link(&previous, &current),
             RestartInspection::ReviewOnly
+        );
+        // A valid hash junction does not permit an unexpected signer rotation.
+        // Match the forged signed metadata to the rotated key, so only the
+        // cross-segment signer identity guard can detect the change.
+        let rotated_key = TrustedKey {
+            key_id: "other-audit-key",
+            public_key: [7; 32],
+            ..key
+        };
+        let rotated_signed = SignedAnchor {
+            key_id: "other-audit-key",
+            public_key: [7; 32],
+            ..signed_current.clone()
+        };
+        let rotated_evidence = [RecoveryEvidence {
+            checkpoints: &checkpoints_current,
+            payloads: payloads_current,
+            signed: &rotated_signed,
+            trusted_key: &rotated_key,
+            floor: &floor_current,
+        }];
+        let rotated_current = AuditSegmentEvidence {
+            links: &links_current,
+            receipts: &receipts_current,
+            evidence: &rotated_evidence,
+            expected: &expected_current,
+        };
+        assert_eq!(
+            inspect_transition_snapshot_link(&previous, &rotated_current),
+            RestartInspection::Deny
         );
         // An edge-only check would accept this junction even though an
         // earlier source bundle in the previous segment is blocked.
