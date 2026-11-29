@@ -1503,6 +1503,54 @@ class SamplingHandoffReceiptLedgerTests(unittest.TestCase):
         self.assertEqual(result["state"],"pending-review")
         self.assertFalse(result["authorization_granted"])
 
+    def test_anchor_history_denies_aggregate_manifest_workload_before_hashing(self):
+        # Eleven snapshots with 10,000 entries each exceed the 100,000
+        # total-entry work budget without exceeding the 64-snapshot limit.
+        oversized={"schema_version":"0.1.0","receipt_count":10000,
+                   "head_hash":"a"*64,"entries":[None]*10000}
+        manifests=[oversized]*11
+        pins=[{"receipt_count":10000,"head_hash":"a"*64,
+               "manifest_sha256":"b"*64}]*11
+        with patch.object(mod,"verify_review_manifest",
+                          side_effect=AssertionError("hashed oversized history")):
+            result=mod.verify_review_anchor_history(
+                manifests,pins,"a"*64,1)
+        self.assertFalse(result["anchor_history_valid"])
+        self.assertEqual(result["reason"],
+                         "review-anchor-history-total-entries-limit")
+        self.assertEqual(result["release_gate"],"HOLD")
+
+    def test_anchor_history_preflights_late_invalid_manifest_shape(self):
+        manifests,pins,head=self._anchor_history_fixture()
+        malformed=copy.deepcopy(manifests)
+        malformed[-1]["entries"]="not a list"
+        with patch.object(mod,"verify_review_manifest",
+                          side_effect=AssertionError("hashed malformed history")):
+            result=mod.verify_review_anchor_history(malformed,pins,head,1)
+        self.assertFalse(result["anchor_history_valid"])
+        self.assertEqual(result["reason"],"invalid-review-anchor-manifest-shape")
+        self.assertFalse(result["authorization_granted"])
+
+    def test_anchor_history_preflight_propagates_through_evidence_chain(self):
+        manifests,pins,records,digests=self._advance_evidence_chain_fixture()
+        malformed=copy.deepcopy(manifests)
+        malformed[-1]["receipt_count"]=True
+        with patch.object(mod,"verify_review_manifest",
+                          side_effect=AssertionError("hashed bad shape")):
+            result=mod.verify_review_anchor_advance_evidence_chain(
+                malformed,pins,records,digests,pins[-1])
+        self.assertFalse(result["advance_chain_valid"])
+        self.assertEqual(result["reason"],
+                         "history-invalid-review-anchor-manifest-shape")
+        self.assertEqual(result["release_gate"],"HOLD")
+
+    def test_anchor_history_preflight_preserves_valid_small_history(self):
+        manifests,pins,head=self._anchor_history_fixture()
+        result=mod.verify_review_anchor_history(manifests,pins,head,2)
+        self.assertTrue(result["anchor_history_valid"])
+        self.assertEqual(result["latest_receipts"],2)
+        self.assertFalse(result["authorization_granted"])
+
     def test_registered_pending_only(self):
         first=self.record()
         self.assertTrue(first["recorded"])
