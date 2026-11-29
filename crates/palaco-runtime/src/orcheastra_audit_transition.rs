@@ -50,6 +50,9 @@ pub fn inspect_transition_monotonicity(
     // Preflight both bounded segments before inspecting adjoining counters.
     if inspect_segment_snapshot_continuity(previous) != RestartInspection::ReviewOnly
         || inspect_segment_snapshot_continuity(current) != RestartInspection::ReviewOnly
+        || inspect_audit_evidence_floors(previous.evidence) != RestartInspection::ReviewOnly
+        || inspect_audit_evidence_floors(current.evidence) != RestartInspection::ReviewOnly
+        || inspect_transition_signer_continuity(previous, current) != RestartInspection::ReviewOnly
     {
         return RestartInspection::Deny;
     }
@@ -896,6 +899,57 @@ mod tests {
         };
         assert_eq!(
             inspect_transition_monotonicity(&oversized_previous, &current),
+            RestartInspection::Deny
+        );
+        // Matching counters and checkpoint hashes cannot hide an unauthorized
+        // signer switch from the standalone monotonicity gate.
+        let changed_key = TrustedKey {
+            key_id: "unexpected-key",
+            public_key: [7; 32],
+            ..key
+        };
+        let changed_signed = SignedAnchor {
+            key_id: "unexpected-key",
+            public_key: [7; 32],
+            ..signed_current.clone()
+        };
+        let changed_signer_evidence = [RecoveryEvidence {
+            checkpoints: &checkpoints_current,
+            payloads: payloads_current,
+            signed: &changed_signed,
+            trusted_key: &changed_key,
+            floor: &floor_current,
+        }];
+        let changed_signer_current = AuditSegmentEvidence {
+            links: &links_current,
+            receipts: &receipts_current,
+            evidence: &changed_signer_evidence,
+            expected: &expected_current,
+        };
+        assert_eq!(
+            inspect_transition_monotonicity(&previous, &changed_signer_current),
+            RestartInspection::Deny
+        );
+        // Independently supplied recovery floors must remain feasible.
+        let impossible_floor = RecoveryFloor {
+            checkpoint_sequence: 9,
+            ..floor_current
+        };
+        let impossible_floor_evidence = [RecoveryEvidence {
+            checkpoints: &checkpoints_current,
+            payloads: payloads_current,
+            signed: &signed_current,
+            trusted_key: &key,
+            floor: &impossible_floor,
+        }];
+        let impossible_floor_current = AuditSegmentEvidence {
+            links: &links_current,
+            receipts: &receipts_current,
+            evidence: &impossible_floor_evidence,
+            expected: &expected_current,
+        };
+        assert_eq!(
+            inspect_transition_monotonicity(&previous, &impossible_floor_current),
             RestartInspection::Deny
         );
         // Receipt counters and endpoints must match the source checkpoints,
