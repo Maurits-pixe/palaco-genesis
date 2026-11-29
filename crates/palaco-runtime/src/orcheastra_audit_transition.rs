@@ -444,9 +444,12 @@ pub fn inspect_segment_signer_consistency(segment: &AuditSegmentEvidence<'_>) ->
 pub fn inspect_segment_snapshot_continuity(
     segment: &AuditSegmentEvidence<'_>,
 ) -> RestartInspection {
+    // Direct callers must not accept connected snapshot chains accompanied
+    // by impossible or rollbacked checkpoint and registry recovery floors.
     if segment.evidence.is_empty()
         || segment.evidence.len() != segment.receipts.len()
         || inspect_audit_evidence_budget(segment.evidence) != RestartInspection::ReviewOnly
+        || inspect_audit_evidence_floors(segment.evidence) != RestartInspection::ReviewOnly
     {
         return RestartInspection::Deny;
     }
@@ -1814,6 +1817,51 @@ mod tests {
         assert_eq!(
             inspect_segment_snapshot_continuity(&previous),
             RestartInspection::ReviewOnly
+        );
+        // Structural checkpoint continuity alone must not accept an
+        // impossible recovery floor above its own verified checkpoint tip.
+        let elevated_floor = RecoveryFloor {
+            checkpoint_sequence: 8,
+            ..floor_previous
+        };
+        let elevated_floor_evidence = [RecoveryEvidence {
+            checkpoints: &checkpoints_previous,
+            payloads: payloads_previous,
+            signed: &signed_previous,
+            trusted_key: &key,
+            floor: &elevated_floor,
+        }];
+        let elevated_floor_segment = AuditSegmentEvidence {
+            links: &links_previous,
+            receipts: &receipts_previous,
+            evidence: &elevated_floor_evidence,
+            expected: &expected_previous,
+        };
+        assert_eq!(
+            inspect_segment_snapshot_continuity(&elevated_floor_segment),
+            RestartInspection::Deny
+        );
+        // A floor registry revision cannot exceed its source's registry.
+        let elevated_registry_floor = RecoveryFloor {
+            registry_sequence: 4,
+            ..floor_previous
+        };
+        let elevated_registry_evidence = [RecoveryEvidence {
+            checkpoints: &checkpoints_previous,
+            payloads: payloads_previous,
+            signed: &signed_previous,
+            trusted_key: &key,
+            floor: &elevated_registry_floor,
+        }];
+        let elevated_registry_segment = AuditSegmentEvidence {
+            links: &links_previous,
+            receipts: &receipts_previous,
+            evidence: &elevated_registry_evidence,
+            expected: &expected_previous,
+        };
+        assert_eq!(
+            inspect_segment_snapshot_continuity(&elevated_registry_segment),
+            RestartInspection::Deny
         );
         // Direct snapshot-continuity review must enforce audit resource
         // limits before walking checkpoint chains, even with matching counts.
