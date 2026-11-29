@@ -1144,3 +1144,45 @@ def verify_review_anchor_advance_evidence_json_chain(
     return verify_review_anchor_advance_evidence_chain(
         manifests,authenticated_anchors,records,
         expected_evidence_sha256s,expected_latest_anchor)
+
+
+MAX_REVIEW_MANIFEST_JSON_BYTES=8*1024*1024
+MAX_REVIEW_MANIFEST_HISTORY_JSON_BYTES=32*1024*1024
+
+
+def verify_review_anchor_history_json_with_latest_pin(
+        raw_manifests,authenticated_anchors,expected_latest_anchor):
+    """Preflight full raw-manifest byte budget before JSON parsing.
+
+    The anchor values must come from independently authenticated storage.
+    Input limits do not grant trust in those values or in receipt signatures.
+    """
+    def deny(reason):return _out(anchor_history_valid=False,reason=reason)
+    if (type(raw_manifests) is not list
+        or type(authenticated_anchors) is not list
+        or not 1<=len(raw_manifests)<=MAX_REVIEW_ANCHORS
+        or len(authenticated_anchors)!=len(raw_manifests)):
+        return deny("invalid-review-anchor-history")
+    total_bytes=0
+    for index,raw in enumerate(raw_manifests,1):
+        if type(raw) is not bytes:
+            return deny("manifest-"+str(index)+"-invalid-review-manifest-json-type")
+        length=len(raw)
+        if not 1<=length<=MAX_REVIEW_MANIFEST_JSON_BYTES:
+            return deny("manifest-"+str(index)+"-review-manifest-json-size-limit")
+        total_bytes+=length
+        if total_bytes>MAX_REVIEW_MANIFEST_HISTORY_JSON_BYTES:
+            return deny("review-manifest-history-json-size-limit")
+    manifests=[]
+    for index,raw in enumerate(raw_manifests,1):
+        try:
+            parsed=json.loads(
+                raw.decode("utf-8"),object_pairs_hook=_unique_json_object,
+                parse_constant=_reject_json_constant,
+                parse_int=_bounded_json_integer,
+                parse_float=_reject_json_float)
+        except (UnicodeError,ValueError,TypeError,RecursionError):
+            return deny("manifest-"+str(index)+"-invalid-or-ambiguous-review-manifest-json")
+        manifests.append(parsed)
+    return verify_review_anchor_history_with_latest_pin(
+        manifests,authenticated_anchors,expected_latest_anchor)
