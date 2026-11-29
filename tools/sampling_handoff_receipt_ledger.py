@@ -825,6 +825,7 @@ def verify_review_delta_json_with_manifest_pin(
 
 
 MAX_REVIEW_ANCHORS=64
+MAX_ANCHOR_HISTORY_TOTAL_ENTRIES=100000
 REVIEW_ANCHOR_FIELDS={"receipt_count","head_hash","manifest_sha256"}
 
 
@@ -847,6 +848,19 @@ def verify_review_anchor_history(manifests,authenticated_anchors,
         or not 1<=len(manifests)<=MAX_REVIEW_ANCHORS
         or len(manifests)!=len(authenticated_anchors)):
         return deny("invalid-review-anchor-history")
+    # Bound the aggregate manifest entries before hashing any checkpoint.
+    # A 64-snapshot history may otherwise repeat up to 640,000 entries.
+    aggregate_entries=0
+    for manifest in manifests:
+        if (type(manifest) is not dict or set(manifest)!=MANIFEST_FIELDS
+            or type(manifest["receipt_count"]) is not int
+            or not 1<=manifest["receipt_count"]<=MAX_RECORDS
+            or type(manifest["entries"]) is not list
+            or len(manifest["entries"])!=manifest["receipt_count"]):
+            return deny("invalid-review-anchor-manifest-shape")
+        aggregate_entries+=manifest["receipt_count"]
+        if aggregate_entries>MAX_ANCHOR_HISTORY_TOTAL_ENTRIES:
+            return deny("review-anchor-history-total-entries-limit")
     previous_manifest=None
     previous_pin=None
     for manifest,pin in zip(manifests,authenticated_anchors):
