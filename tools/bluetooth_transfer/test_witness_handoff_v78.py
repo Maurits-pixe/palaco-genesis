@@ -73,7 +73,9 @@ class ReceiverHandoffTests(unittest.TestCase):
             self.store(other_id, changed, acknowledge(changed, self.receiver))
 
     def test_wrong_receiver_signature_denied(self):
-        wrong_ack = acknowledge(self.proposal, self.alternate)
+        other = propose(HANDOFF, self.pending,
+                        self.sender, self.alternate.public_key())
+        wrong_ack = acknowledge(other, self.alternate)
         with self.assertRaises(EvidenceRejected):
             self.store(ack=wrong_ack)
 
