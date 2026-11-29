@@ -11,14 +11,14 @@ from witness_recovery_v74 import sign_receipt
 from witness_custody_store_v75 import collect, deposit, inspect
 
 
-class StoreTests(RecoveryTests):
+class StoreTests(unittest.TestCase):
     def setUp(self):
         super().setUp()
         self.roots = tuple(self.register.parent / ("custodian-" + str(i))
                            for i in range(3))
         for p in self.roots:
             p.mkdir()
-        self.prior = self.next("c")
+        self.prior = RecoveryTests.next(self, "c")
 
     def put(self, signers=(0, 1), state=None):
         for i in signers:
