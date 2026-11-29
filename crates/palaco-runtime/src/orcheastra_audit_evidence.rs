@@ -693,8 +693,7 @@ mod tests {
         );
         // Valid signer metadata must not mask an oversized snapshot in a
         // directly invoked signer inspection.
-        let oversized_signer_payload =
-            vec![0u8; crate::orcheastra_payload::MAX_SNAPSHOT_BYTES + 1];
+        let oversized_signer_payload = vec![0u8; crate::orcheastra_payload::MAX_SNAPSHOT_BYTES + 1];
         let oversized_signer_payloads: &[&[u8]] = &[oversized_signer_payload.as_slice()];
         let oversized_signer_source = RecoveryEvidence {
             checkpoints: &previous_checkpoints,
