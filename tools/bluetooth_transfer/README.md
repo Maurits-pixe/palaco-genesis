@@ -1,4 +1,13 @@
-# PALACO Bluetooth Offline Transfer — v7.3 DRAFT / HOLD
+# PALACO Bluetooth Offline Transfer — v7.4 DRAFT / HOLD
+
+## v7.4 Read-only reconciliation after interrupted checkpoint publication
+
+- `witness_recovery_v74.py` replays the **entire** cryptographically signed v7.3 checkpoint chain and compares its current head against an independently supplied latest external digest. If both match, it returns `ANCHORED` with `HOLD/DENY`.
+- If the external digest is **exactly one generation behind**, the module requires at least **two distinct Ed25519 signatures from a separately pinned three-key custodian roster**. Each custody receipt commits to the precise previous and successor SHA-256, generation, sequence, head, root ID and immutable `HOLD/DENY`. It returns `PENDING_EXTERNAL_PUBLICATION` with `HOLD/DENY`, **not permission to publish**.
+- Wrong or conflicting head acknowledgements, unknown/duplicate signers, missing historical events, mutated signatures, unrecognized external forks, and more than one unpublished generation **fail closed**. `test_witness_recovery_v74.py` adds 16 positive/negative cases; the Linux Bluetooth CI suite includes them.
+- **Important limitations:** The caller independently supplies trusted checkpoint signer, custodian roster and external anchor. The code does **not** actually persist independent acknowledgements, publish an external anchor, repair history, recover after arbitrary interruption, prove remote independence, or provide true BLE transport. Two custodians implemented in the same CI runner are not independent parties. The status `ANCHORED` means equality with a caller-supplied reference, not proof that an independent service actually published it. A joint rollback of database and its supposedly independent reference is not detectable here.
+- **GO-13 HOLD / authorization DENY. Draft only. No merge, installation, public release or deployment.**
+
 
 ## v7.3 Signed checkpoint history over multiple generations
 
