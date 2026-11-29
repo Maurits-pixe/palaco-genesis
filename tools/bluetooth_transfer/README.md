@@ -1,4 +1,14 @@
-# PALACO Bluetooth Offline Transfer — v7.8 DRAFT / HOLD
+# PALACO Bluetooth Offline Transfer — v7.9 DRAFT / HOLD
+
+## v7.9 Signed recovery handoff lineage and independent high-water verification
+
+- `witness_handoff_lineage_v79.py` adds a new local create-once SQLite **handoff lineage journal**. Each entry commits to the precise v7.8 sender proposal and receiver acknowledgement bytes, a distinct handoff ID and target journal digest, and the SHA-256 of the previous lineage entry.
+- The writer first verifies the existing v7.8 handoff register and both signatures with **caller-pinned sender/receiver keys**. It then replays the entire earlier lineage under a single `BEGIN IMMEDIATE` transaction before appending. Duplicate handoff IDs or target digests are denied.
+- Every read replays all historical dual-signatures against separately supplied pinned key rosters; sequence gaps, modified receipts, mismatched hashes, invalid canonical JSON, unknown signers, forks and replays fail closed. A caller-supplied **independently retained latest journal SHA-256** must match the last event.
+- `test_witness_handoff_lineage_v79.py` adds 18 tests, including consecutive handoffs, restored SQLite file, removed earlier entry, forged acknowledgement, altered event digest and stale external anchors. The Linux Bluetooth CI workflow executes them.
+- **Limits:** this is a separate local audit of *previously recorded* v7.8 handoffs; it does not re-contact independent publishers, provide a cross-database atomic commit, prevent simultaneous rollback of the local lineage and externally pinned digest, provide real BLE transport, or prove separate operators and storage systems. External anchor publication and durable off-device custody are not implemented. All outcomes remain **HOLD/DENY**.
+- GO-13 HOLD / authorization DENY; Draft PR only. No merge, public release, installation or deployment.
+
 
 ## v7.8 Dual-signed, receiver-bound recovery handoff
 
