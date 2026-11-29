@@ -174,13 +174,10 @@ pub fn inspect_transition_snapshot_link(
     previous: &AuditSegmentEvidence<'_>,
     current: &AuditSegmentEvidence<'_>,
 ) -> RestartInspection {
-    // Checking only the adjoining source bundles can conceal invalid earlier
-    // bundles within either segment. Validate the entire bounded succession,
-    // including source signer lineage, before accepting a snapshot junction.
-    if inspect_segment_snapshot_continuity(previous) != RestartInspection::ReviewOnly
-        || inspect_segment_snapshot_continuity(current) != RestartInspection::ReviewOnly
-        || inspect_transition_signer_continuity(previous, current) != RestartInspection::ReviewOnly
-    {
+    // Enforce full segment lineage, signer consistency and recovery-floor
+    // monotonicity on direct snapshot junction calls. A hash-connected junction
+    // is insufficient if independently claimed recovery floors go backwards.
+    if inspect_transition_monotonicity(previous, current) != RestartInspection::ReviewOnly {
         return RestartInspection::Deny;
     }
     let (Some(previous_source), Some(current_source)) =
@@ -1164,6 +1161,58 @@ mod tests {
         assert_eq!(
             inspect_transition_snapshot_link(&previous, &current),
             RestartInspection::ReviewOnly
+        );
+        // The snapshot junction is structurally valid, but the floor from
+        // the second segment must not roll back below the previous floor.
+        let rollback_checkpoint_floor = RecoveryFloor {
+            checkpoint_sequence: 6,
+            ..floor_current
+        };
+        let rollback_checkpoint_evidence = [RecoveryEvidence {
+            checkpoints: &checkpoints_current,
+            payloads: payloads_current,
+            signed: &signed_current,
+            trusted_key: &key,
+            floor: &rollback_checkpoint_floor,
+        }];
+        let rollback_checkpoint_segment = AuditSegmentEvidence {
+            links: &links_current,
+            receipts: &receipts_current,
+            evidence: &rollback_checkpoint_evidence,
+            expected: &expected_current,
+        };
+        assert_eq!(
+            inspect_segment_snapshot_continuity(&rollback_checkpoint_segment),
+            RestartInspection::ReviewOnly
+        );
+        assert_eq!(
+            inspect_transition_snapshot_link(&previous, &rollback_checkpoint_segment),
+            RestartInspection::Deny
+        );
+        let rollback_registry_floor = RecoveryFloor {
+            registry_sequence: 2,
+            ..floor_current
+        };
+        let rollback_registry_evidence = [RecoveryEvidence {
+            checkpoints: &checkpoints_current,
+            payloads: payloads_current,
+            signed: &signed_current,
+            trusted_key: &key,
+            floor: &rollback_registry_floor,
+        }];
+        let rollback_registry_segment = AuditSegmentEvidence {
+            links: &links_current,
+            receipts: &receipts_current,
+            evidence: &rollback_registry_evidence,
+            expected: &expected_current,
+        };
+        assert_eq!(
+            inspect_segment_snapshot_continuity(&rollback_registry_segment),
+            RestartInspection::ReviewOnly
+        );
+        assert_eq!(
+            inspect_transition_snapshot_link(&previous, &rollback_registry_segment),
+            RestartInspection::Deny
         );
         // A valid hash junction does not permit an unexpected signer rotation.
         // Match the forged signed metadata to the rotated key, so only the
