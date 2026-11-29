@@ -91,7 +91,10 @@ pub fn inspect_audit_evidence_budget(evidence: &[RecoveryEvidence<'_>]) -> Resta
 /// A matching hash is only consistency, not authenticated provenance.
 #[must_use]
 pub fn inspect_audit_evidence_lineage(evidence: &[RecoveryEvidence<'_>]) -> RestartInspection {
-    if evidence.is_empty() || evidence.len() > MAX_AUDIT_LINKS {
+    // A direct lineage call must validate bounded source bytes, checkpoint
+    // counts and payload alignment before traversing the checkpoint chains.
+    // Connected hashes alone are not sufficient for admissible evidence.
+    if inspect_audit_evidence_budget(evidence) != RestartInspection::ReviewOnly {
         return RestartInspection::Deny;
     }
     // Each borrowed source must itself be a complete, unblocked, contiguous
@@ -656,6 +659,34 @@ mod tests {
         };
         assert_eq!(
             inspect_audit_evidence_floors(&[missing_payload_source]),
+            RestartInspection::Deny
+        );
+        // Direct lineage validation must reject evidence that is structurally
+        // linked but exceeds the allowed per-snapshot work budget.
+        let oversized_lineage_payload =
+            vec![0u8; crate::orcheastra_payload::MAX_SNAPSHOT_BYTES + 1];
+        let oversized_lineage_payloads: &[&[u8]] = &[oversized_lineage_payload.as_slice()];
+        let oversized_lineage_source = RecoveryEvidence {
+            checkpoints: &previous_checkpoints,
+            payloads: oversized_lineage_payloads,
+            signed: &previous_signed,
+            trusted_key: &key,
+            floor: &previous_floor,
+        };
+        assert_eq!(
+            inspect_audit_evidence_lineage(&[oversized_lineage_source]),
+            RestartInspection::Deny
+        );
+        // Equal-length checkpoint chains do not excuse missing payload records.
+        let missing_lineage_payload_source = RecoveryEvidence {
+            checkpoints: &previous_checkpoints,
+            payloads: &[],
+            signed: &previous_signed,
+            trusted_key: &key,
+            floor: &previous_floor,
+        };
+        assert_eq!(
+            inspect_audit_evidence_lineage(&[missing_lineage_payload_source]),
             RestartInspection::Deny
         );
         let sources = [previous_source, current_source];
