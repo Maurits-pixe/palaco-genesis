@@ -261,6 +261,12 @@ pub fn inspect_transition_signer_continuity(
     previous: &AuditSegmentEvidence<'_>,
     current: &AuditSegmentEvidence<'_>,
 ) -> RestartInspection {
+    // Enforce the combined two-segment work budget on direct calls, not
+    // merely the budget of each segment independently. This also binds
+    // audit-link counts to source and receipt counts before traversal.
+    if inspect_transition_evidence_budget(previous, current) != RestartInspection::ReviewOnly {
+        return RestartInspection::Deny;
+    }
     // Inspect the entire bounded signer and snapshot histories on direct
     // calls. A valid adjacent key pair must not conceal an earlier revoked,
     // rotated or disconnected source within either audit segment.
@@ -1497,6 +1503,32 @@ mod tests {
         };
         assert_eq!(
             inspect_transition_signer_continuity(&excessive_signer_previous, &current),
+            RestartInspection::Deny
+        );
+        // Direct signer inspection must enforce the combined segment limit
+        // before checking the adjoining keys. Even if the boundary keys and
+        // checkpoint chains match, excess audit links are not admissible.
+        let excess_links = vec![links_previous[0]; MAX_AUDIT_LINKS];
+        let excessive_links_previous = AuditSegmentEvidence {
+            links: &excess_links,
+            receipts: &receipts_previous,
+            evidence: &evidence_previous,
+            expected: &expected_previous,
+        };
+        assert_eq!(
+            inspect_transition_signer_continuity(&excessive_links_previous, &current),
+            RestartInspection::Deny
+        );
+        // A mismatch between audit links and original receipts must also
+        // fail closed, even when the source signer pair is consistent.
+        let missing_links_previous = AuditSegmentEvidence {
+            links: &[],
+            receipts: &receipts_previous,
+            evidence: &evidence_previous,
+            expected: &expected_previous,
+        };
+        assert_eq!(
+            inspect_transition_signer_continuity(&missing_links_previous, &current),
             RestartInspection::Deny
         );
         // A stable signer is not sufficient if the receipt metadata does
