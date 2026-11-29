@@ -256,6 +256,16 @@ pub fn inspect_transition_signer_continuity(
     previous: &AuditSegmentEvidence<'_>,
     current: &AuditSegmentEvidence<'_>,
 ) -> RestartInspection {
+    // Inspect the entire bounded signer and snapshot histories on direct
+    // calls. A valid adjacent key pair must not conceal an earlier revoked,
+    // rotated or disconnected source within either audit segment.
+    if inspect_segment_signer_consistency(previous) != RestartInspection::ReviewOnly
+        || inspect_segment_signer_consistency(current) != RestartInspection::ReviewOnly
+        || inspect_segment_snapshot_continuity(previous) != RestartInspection::ReviewOnly
+        || inspect_segment_snapshot_continuity(current) != RestartInspection::ReviewOnly
+    {
+        return RestartInspection::Deny;
+    }
     let (Some(previous_source), Some(current_source)) =
         (previous.evidence.last(), current.evidence.first())
     else {
@@ -1381,6 +1391,27 @@ mod tests {
         assert_eq!(
             inspect_transition_signer_continuity(&previous, &current),
             RestartInspection::ReviewOnly
+        );
+        // Direct signer continuity cannot bypass source payload budgets.
+        // The boundary signer and receipt metadata remain valid here.
+        let excessive_signer_payload = vec![0u8; MAX_SNAPSHOT_BYTES + 1];
+        let excessive_signer_payloads: &[&[u8]] = &[excessive_signer_payload.as_slice()];
+        let excessive_signer_evidence = [RecoveryEvidence {
+            checkpoints: &checkpoints_previous,
+            payloads: excessive_signer_payloads,
+            signed: &signed_previous,
+            trusted_key: &key,
+            floor: &floor_previous,
+        }];
+        let excessive_signer_previous = AuditSegmentEvidence {
+            links: &links_previous,
+            receipts: &receipts_previous,
+            evidence: &excessive_signer_evidence,
+            expected: &expected_previous,
+        };
+        assert_eq!(
+            inspect_transition_signer_continuity(&excessive_signer_previous, &current),
+            RestartInspection::Deny
         );
         // A stable signer is not sufficient if the receipt metadata does
         // not match the underlying source's checkpoint and key revision.
