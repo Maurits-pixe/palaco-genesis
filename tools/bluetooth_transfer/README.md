@@ -1,4 +1,13 @@
-# PALACO Bluetooth Offline Transfer — v8.0 DRAFT / HOLD
+# PALACO Bluetooth Offline Transfer — v8.1 DRAFT / HOLD
+
+## v8.1 Independently signed full-bundle recipient receipt and anti-replay intake
+
+- `witness_bundle_receipt_v81.py` first validates the entire signed v8.0 export manifest, its exact file set and all historical sender/receiver signatures against caller-pinned external trust keys and lineage head. Only then can the designated receiver sign its nonce, **exact manifest byte SHA-256**, canonical inventory SHA-256, entry count, independently pinned lineage digest, recipient identity, and immutable HOLD/DENY.
+- The receiver's public signing key MUST be pinned outside the bundle. Canonical Ed25519 signatures are verified again upon local receipt registration and readback. A dedicated SQLite `BEGIN IMMEDIATE` receipt register rejects duplicate nonces, duplicate manifest byte hashes, and **duplicate target lineage heads even if the nonce or manifest changes**.
+- `test_witness_bundle_receipt_v81.py` adds 16 positive/negative tests covering nonce replay, alternate-nonce duplicate bundles, untrusted recipient key, altered signatures, noncanonical receipts, missing or extra manifest files, signed replacement inventory, changed stored records, and a stale independently supplied chain head.
+- **Limitations:** these are reference local signatures and storage, not a real independent/off-device receiver or BLE transport. The journal and this local register are not cross-system atomic. A valid receipt does not publish the evidence to independent custody, and restoring the DB together with all supposedly independent high-watermarks remains undetectable here.
+- All outcomes remain **HOLD / DENY**; GO-13 HOLD; Draft PR only. No merge, production installation, public release, or deployment.
+
 
 ## v8.0 Independently verifiable full-lineage export manifest
 
