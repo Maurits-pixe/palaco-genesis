@@ -620,3 +620,30 @@ limits and verify that all external anchors come from trusted sources.
 The bound deliberately rejects certain previously syntactically valid
 large histories; they must be reviewed in smaller independently pinned
 segments. GO-13 stays DRAFT / HOLD / DENY.
+
+## Bounded raw JSON manifest history intake (2026-11-29)
+
+The new `verify_review_anchor_history_json_with_latest_pin`
+entry point accepts a list of **raw manifest bytes**, independent
+authenticated anchors, and the exact expected terminal anchor.
+It performs a complete preflight of all incoming raw documents before
+decoding the first one: exact bytes type, nonempty payload, **8 MiB
+maximum per document**, **32 MiB maximum across all documents**, at
+most 64 checkpoints, and a one-to-one alignment of snapshots and
+external anchor pins. Once size checks pass, strict UTF-8 JSON decoding
+rejects duplicate keys at every depth, non-finite numbers, floating
+point/exponent notation and integer tokens longer than ten characters.
+It then invokes the existing pinned history and aggregate receipt-work
+verification, maintaining all append-only, anti-rollback and terminal
+SHA-256 checks.
+
+Five regression methods cover a valid offline chain, an invalid later
+document type with no earlier parsing, aggregate oversize with no
+parsing, ambiguous JSON tokens, and a mismatched independent
+terminal anchor.
+
+The raw byte limits do not bound allocation in caller transport or
+file acquisition code. A separate verified origin for the supplied
+anchors and external input-size enforcement remain necessary.
+Successfully matching externally authenticated anchors grants no
+receipt signing, custody or authorization. GO-13 DRAFT / HOLD / DENY.
