@@ -113,5 +113,5 @@ def inspect(journal: Path, external_latest: str,
                         publication_receipts, pinned_publishers)
         con.execute("COMMIT")
         return {"status": "PENDING_EXTERNAL_PUBLICATION", "ordinal": ordinal,
-                "previous_digest": predecessor, "latest_digest": recorded,
+                "generation": doc["generation"], "previous_digest": predecessor, "latest_digest": recorded,
                 "decision": "HOLD", "authorization": "DENY"}
