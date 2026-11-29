@@ -1551,6 +1551,72 @@ class SamplingHandoffReceiptLedgerTests(unittest.TestCase):
         self.assertEqual(result["latest_receipts"],2)
         self.assertFalse(result["authorization_granted"])
 
+    def test_raw_manifest_history_json_accepts_verified_offline_history(self):
+        manifests,pins,head=self._anchor_history_fixture()
+        raw=[json.dumps(manifest,sort_keys=True,separators=(",",":"),
+                        ensure_ascii=False).encode("utf-8")
+             for manifest in manifests]
+        self.db.unlink()
+        result=mod.verify_review_anchor_history_json_with_latest_pin(
+            raw,pins,pins[-1])
+        self.assertTrue(result["anchor_history_valid"])
+        self.assertEqual(result["latest_receipts"],2)
+        self.assertEqual(result["release_gate"],"HOLD")
+        self.assertFalse(result["authorization_granted"])
+
+    def test_raw_manifest_history_json_preflights_later_invalid_type(self):
+        manifests,pins,head=self._anchor_history_fixture()
+        raw=json.dumps(manifests[0],sort_keys=True,
+                       separators=(",",":")).encode("utf-8")
+        with patch.object(mod.json,"loads",
+                          side_effect=AssertionError("parsed invalid later input")):
+            result=mod.verify_review_anchor_history_json_with_latest_pin(
+                [raw,"not-bytes"],pins,pins[-1])
+        self.assertFalse(result["anchor_history_valid"])
+        self.assertEqual(result["reason"],
+                         "manifest-2-invalid-review-manifest-json-type")
+
+    def test_raw_manifest_history_json_preflights_aggregate_oversize(self):
+        # Five individually admissible 8 MiB byte arrays exceed 32 MiB.
+        raw=[b"x"*mod.MAX_REVIEW_MANIFEST_JSON_BYTES]*5
+        with patch.object(mod.json,"loads",
+                          side_effect=AssertionError("parsed oversized batch")):
+            result=mod.verify_review_anchor_history_json_with_latest_pin(
+                raw,[None]*len(raw),None)
+        self.assertFalse(result["anchor_history_valid"])
+        self.assertEqual(result["reason"],"review-manifest-history-json-size-limit")
+        self.assertEqual(result["release_gate"],"HOLD")
+
+    def test_raw_manifest_history_json_rejects_duplicate_keys_and_floats(self):
+        manifests,pins,head=self._anchor_history_fixture()
+        raw=json.dumps(manifests[0],sort_keys=True,
+                       separators=(",",":")).encode("utf-8")
+        duplicate=raw.replace(b'"receipt_count":1',
+                              b'"receipt_count":1,"receipt_count":1',1)
+        nested=raw.replace(b'"sequence":1',
+                           b'"sequence":1,"sequence":1',1)
+        floated=raw.replace(b'"receipt_count":1',b'"receipt_count":1.0',1)
+        huge=raw.replace(b'"receipt_count":1',
+                         b'"receipt_count":999999999999',1)
+        for invalid in (duplicate,nested,floated,huge,b"\xff"):
+            with self.subTest(data=invalid[:30]):
+                result=mod.verify_review_anchor_history_json_with_latest_pin(
+                    [invalid],[pins[0]],pins[0])
+                self.assertFalse(result["anchor_history_valid"])
+                self.assertEqual(result["reason"],
+                    "manifest-1-invalid-or-ambiguous-review-manifest-json")
+                self.assertFalse(result["authorization_granted"])
+
+    def test_raw_manifest_history_json_denies_wrong_terminal_anchor(self):
+        manifests,pins,head=self._anchor_history_fixture()
+        raw=[json.dumps(manifest,sort_keys=True,separators=(",",":")
+                       ).encode("utf-8") for manifest in manifests]
+        wrong=dict(pins[-1],manifest_sha256="f"*64)
+        result=mod.verify_review_anchor_history_json_with_latest_pin(
+            raw,pins,wrong)
+        self.assertFalse(result["anchor_history_valid"])
+        self.assertEqual(result["reason"],"latest-review-anchor-pin-mismatch")
+
     def test_registered_pending_only(self):
         first=self.record()
         self.assertTrue(first["recorded"])
