@@ -962,6 +962,37 @@ assert.equal(iteratorMutationDigest, iteratorExpectedDigest,
              'digest stays stable when array iterators are replaced');
 assert.ok(iteratorInvalidRejected, 'invalid object member cannot disappear with a no-op iterator');
 
+// Captured Array.prototype.push still consults inherited numeric setters.
+// Canonical snapshots must create their own indexes without invoking them.
+const inheritedZeroDescriptor = Object.getOwnPropertyDescriptor(Array.prototype, '0');
+let inheritedSetterCalls = 0;
+let inheritedSetterCanonical;
+let inheritedSetterDigest;
+try {
+  Object.defineProperty(Array.prototype, '0', {
+    configurable: true,
+    set() {
+      inheritedSetterCalls += 1;
+      throw new Error('inherited array index setter executed');
+    },
+  });
+  inheritedSetterCanonical = canonicalBytes({ z: [1, 2], a: { gate: 'HOLD' } });
+  inheritedSetterDigest = digest({ a: { gate: 'HOLD' }, z: [1, 2] });
+} finally {
+  if (inheritedZeroDescriptor) {
+    Object.defineProperty(Array.prototype, '0', inheritedZeroDescriptor);
+  } else {
+    delete Array.prototype[0];
+  }
+}
+assert.equal(inheritedSetterCalls, 0,
+             'canonical snapshot construction never calls inherited index setters');
+assert.deepEqual(inheritedSetterCanonical,
+                 Buffer.from('{"a":{"gate":"HOLD"},"z":[1,2]}', 'utf8'),
+                 'snapshot construction preserves exact canonical bytes');
+assert.equal(inheritedSetterDigest, digest({ a: { gate: 'HOLD' }, z: [1, 2] }),
+             'snapshot construction preserves digest framing and payload');
+
 const negativeCorpus = JSON.parse(
   readFileSync(new URL('../verification/contract-digest-v0-negative.json', import.meta.url), 'utf8')
 );
