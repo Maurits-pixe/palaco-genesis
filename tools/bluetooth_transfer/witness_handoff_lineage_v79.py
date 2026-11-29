@@ -171,7 +171,9 @@ def append(path: Path, source_handoff_register: Path,
         proposal, acknowledgment = record
         doc = strictly_parse(proposal, PROPOSAL_FIELDS)
         sender_id, receiver_id = doc["sender_id"], doc["receiver_id"]
-        if sender_id not in pinned_senders or receiver_id not in pinned_receivers:
+        if (type(sender_id) is not str or type(receiver_id) is not str
+                or sender_id not in pinned_senders
+                or receiver_id not in pinned_receivers):
             raise EvidenceRejected("source signers not independently pinned")
         inspect_register(source_handoff_register, handoff_id, journal_digest,
                          pinned_senders[sender_id], pinned_receivers[receiver_id])
