@@ -1001,8 +1001,20 @@ def verify_review_anchor_advance_evidence(
         proposed_manifest,proposed_anchor,expected_new_anchor)
     if not calculated["advance_evidence_valid"]:
         return deny(calculated["reason"])
-    if (type(evidence) is not dict
-        or evidence!=calculated["advance_evidence"]):
+    # Python value equality considers True == 1 and 1 == 1.0.
+    # Compare canonical JSON bytes instead to preserve exact JSON types,
+    # including those nested inside the externally supplied anchor records.
+    if type(evidence) is not dict:
+        return deny("anchor-advance-evidence-mismatch")
+    try:
+        received=json.dumps(evidence,sort_keys=True,separators=(",",":"),
+                            ensure_ascii=False,allow_nan=False).encode("utf-8")
+        expected=json.dumps(calculated["advance_evidence"],sort_keys=True,
+                            separators=(",",":"),ensure_ascii=False,
+                            allow_nan=False).encode("utf-8")
+    except (TypeError,ValueError,OverflowError,UnicodeError,RecursionError):
+        return deny("anchor-advance-evidence-mismatch")
+    if received!=expected:
         return deny("anchor-advance-evidence-mismatch")
     if calculated["advance_evidence_sha256"]!=expected_evidence_sha256:
         return deny("anchor-advance-evidence-pin-mismatch")
