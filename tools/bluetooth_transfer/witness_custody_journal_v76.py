@@ -8,6 +8,7 @@ not publish a remote anchor, prove independent custody, or grant authority.
 from __future__ import annotations
 
 import base64
+import binascii
 from contextlib import closing
 import hashlib
 from pathlib import Path
@@ -95,7 +96,7 @@ def replay(con: sqlite3.Connection, independently_pinned_head: str,
                 raise EvidenceRejected("invalid receipt encoding")
             try:
                 receipt = base64.b64decode(encoded, validate=True)
-            except (ValueError, TypeError) as exc:
+            except (ValueError, TypeError, binascii.Error) as exc:
                 raise EvidenceRejected("invalid encoded receipt") from exc
             receipts.append(receipt)
         verify_receipts(generation, doc["previous_digest"], doc["successor_digest"],
