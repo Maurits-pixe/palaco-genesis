@@ -1679,6 +1679,64 @@ class SamplingHandoffReceiptLedgerTests(unittest.TestCase):
         self.assertEqual(result["reason"],
                          "manifest-1-invalid-or-ambiguous-review-manifest-json")
 
+    def test_complete_bundle_pin_accepts_independent_ordered_commitment(self):
+        manifests,pins,evidence,digests=self._complete_raw_anchor_bundle_fixture()
+        independent=mod._complete_bundle_commitment(
+            manifests,pins,evidence,digests,pins[-1])
+        self.db.unlink()
+        result=mod.verify_review_anchor_complete_json_bundle_with_pin(
+            manifests,pins,evidence,digests,pins[-1],independent)
+        self.assertTrue(result["advance_chain_valid"])
+        self.assertEqual(result["complete_bundle_sha256"],independent)
+        self.assertEqual(result["release_gate"],"HOLD")
+        self.assertFalse(result["authorization_granted"])
+
+    def test_complete_bundle_pin_rejects_tampered_evidence_before_decoding(self):
+        manifests,pins,evidence,digests=self._complete_raw_anchor_bundle_fixture()
+        independent=mod._complete_bundle_commitment(
+            manifests,pins,evidence,digests,pins[-1])
+        changed=[evidence[0]+b" "]
+        with patch.object(mod.json,"loads",
+                          side_effect=AssertionError("parsed wrong bundle")):
+            result=mod.verify_review_anchor_complete_json_bundle_with_pin(
+                manifests,pins,changed,digests,pins[-1],independent)
+        self.assertFalse(result["advance_chain_valid"])
+        self.assertEqual(result["reason"],"complete-bundle-pin-mismatch")
+
+    def test_complete_bundle_pin_rejects_reordered_manifest_before_decoding(self):
+        manifests,pins,evidence,digests=self._complete_raw_anchor_bundle_fixture()
+        independent=mod._complete_bundle_commitment(
+            manifests,pins,evidence,digests,pins[-1])
+        with patch.object(mod.json,"loads",
+                          side_effect=AssertionError("parsed reordered manifest")):
+            result=mod.verify_review_anchor_complete_json_bundle_with_pin(
+                list(reversed(manifests)),pins,evidence,digests,
+                pins[-1],independent)
+        self.assertFalse(result["advance_chain_valid"])
+        self.assertEqual(result["reason"],"complete-bundle-pin-mismatch")
+
+    def test_complete_bundle_pin_requires_independent_digest(self):
+        manifests,pins,evidence,digests=self._complete_raw_anchor_bundle_fixture()
+        for bad in (None,True,"not-a-sha256"):
+            with self.subTest(bad=bad):
+                result=mod.verify_review_anchor_complete_json_bundle_with_pin(
+                    manifests,pins,evidence,digests,pins[-1],bad)
+                self.assertFalse(result["advance_chain_valid"])
+                self.assertEqual(result["reason"],
+                                 "missing-independent-complete-bundle-pin")
+
+    def test_complete_bundle_pin_preflights_invalid_later_input(self):
+        manifests,pins,evidence,digests=self._complete_raw_anchor_bundle_fixture()
+        independent=mod._complete_bundle_commitment(
+            manifests,pins,evidence,digests,pins[-1])
+        with patch.object(mod,"_complete_bundle_commitment",
+                          side_effect=AssertionError("hashed invalid bundle")):
+            result=mod.verify_review_anchor_complete_json_bundle_with_pin(
+                manifests,pins,["not-bytes"],digests,pins[-1],independent)
+        self.assertFalse(result["advance_chain_valid"])
+        self.assertEqual(result["reason"],
+                         "transition-1-invalid-anchor-advance-evidence-json-type")
+
     def test_registered_pending_only(self):
         first=self.record()
         self.assertTrue(first["recorded"])
