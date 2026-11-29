@@ -1186,3 +1186,62 @@ def verify_review_anchor_history_json_with_latest_pin(
         manifests.append(parsed)
     return verify_review_anchor_history_with_latest_pin(
         manifests,authenticated_anchors,expected_latest_anchor)
+
+
+def verify_review_anchor_complete_json_bundle(
+        raw_manifests,authenticated_anchors,raw_evidence_records,
+        expected_evidence_sha256s,expected_latest_anchor):
+    """Cross-preflight manifest and evidence bytes before decoding either.
+
+    Pins and digests must be authenticated independently. This API does
+    not issue them and does not authorize record custody or release.
+    """
+    def deny(reason):return _out(advance_chain_valid=False,reason=reason)
+    if (type(raw_manifests) is not list
+        or type(authenticated_anchors) is not list
+        or type(raw_evidence_records) is not list
+        or type(expected_evidence_sha256s) is not list
+        or not 2<=len(raw_manifests)<=MAX_REVIEW_ANCHORS
+        or len(authenticated_anchors)!=len(raw_manifests)
+        or len(raw_evidence_records)!=len(raw_manifests)-1
+        or len(expected_evidence_sha256s)!=len(raw_evidence_records)):
+        return deny("invalid-complete-anchor-evidence-json-bundle")
+
+    manifest_total=0
+    for index,raw in enumerate(raw_manifests,1):
+        if type(raw) is not bytes:
+            return deny("manifest-"+str(index)+"-invalid-review-manifest-json-type")
+        size=len(raw)
+        if not 1<=size<=MAX_REVIEW_MANIFEST_JSON_BYTES:
+            return deny("manifest-"+str(index)+"-review-manifest-json-size-limit")
+        manifest_total+=size
+        if manifest_total>MAX_REVIEW_MANIFEST_HISTORY_JSON_BYTES:
+            return deny("review-manifest-history-json-size-limit")
+
+    evidence_total=0
+    for index,raw in enumerate(raw_evidence_records,1):
+        if type(raw) is not bytes:
+            return deny("transition-"+str(index)+"-invalid-anchor-advance-evidence-json-type")
+        size=len(raw)
+        if not 1<=size<=MAX_ANCHOR_EVIDENCE_JSON_BYTES:
+            return deny("transition-"+str(index)+"-anchor-advance-evidence-json-size-limit")
+        evidence_total+=size
+        if evidence_total>MAX_ANCHOR_EVIDENCE_CHAIN_JSON_BYTES:
+            return deny("anchor-advance-evidence-chain-json-size-limit")
+
+    # Both raw streams passed their entire preflight. Only now decode.
+    manifests=[]
+    for index,raw in enumerate(raw_manifests,1):
+        try:
+            manifest=json.loads(
+                raw.decode("utf-8"),object_pairs_hook=_unique_json_object,
+                parse_constant=_reject_json_constant,
+                parse_int=_bounded_json_integer,
+                parse_float=_reject_json_float)
+        except (UnicodeError,ValueError,TypeError,RecursionError):
+            return deny("manifest-"+str(index)+"-invalid-or-ambiguous-review-manifest-json")
+        manifests.append(manifest)
+
+    return verify_review_anchor_advance_evidence_json_chain(
+        manifests,authenticated_anchors,raw_evidence_records,
+        expected_evidence_sha256s,expected_latest_anchor)
