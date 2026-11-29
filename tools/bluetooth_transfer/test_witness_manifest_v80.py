@@ -115,14 +115,14 @@ class ManifestTests(unittest.TestCase):
         # Even a newly signed manifest from this exporter must not promote
         # an invalid embedded acknowledgement to trusted evidence.
         from witness_manifest_v80 import unsigned_manifest, digest
-        manifest = unsigned_manifest([(1, mutated)], self.fx.pin,
+        manifest = unsigned_manifest([(1, mutated)], digest(mutated),
                                      self.exporter.public_key())
         import base64
         manifest["signature"] = base64.b64encode(
             self.exporter.sign(serialize(manifest))).decode("ascii")
         (self.bundle / "manifest.json").write_bytes(serialize(manifest))
         with self.assertRaises(EvidenceRejected):
-            self.receive()
+            self.receive(latest=digest(mutated))
 
     def test_symlink_record_rejected(self):
         path = self.bundle / "entry-000001.json"
