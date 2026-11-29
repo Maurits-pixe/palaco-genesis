@@ -1245,3 +1245,89 @@ def verify_review_anchor_complete_json_bundle(
     return verify_review_anchor_advance_evidence_json_chain(
         manifests,authenticated_anchors,raw_evidence_records,
         expected_evidence_sha256s,expected_latest_anchor)
+
+
+COMPLETE_BUNDLE_DOMAIN=b"PALACO-SAMPLING-HANDOFF-COMPLETE-BUNDLE-V1\x00"
+
+
+def _complete_bundle_commitment(raw_manifests,authenticated_anchors,
+                                raw_evidence_records,expected_evidence_sha256s,
+                                expected_latest_anchor):
+    """Compute a local ordered byte-and-pin commitment, not an authentication."""
+    payload={
+        "schema_version":"0.1.0",
+        "manifest_raw_sha256s":[hashlib.sha256(raw).hexdigest()
+                                for raw in raw_manifests],
+        "authenticated_anchors":authenticated_anchors,
+        "evidence_raw_sha256s":[hashlib.sha256(raw).hexdigest()
+                                for raw in raw_evidence_records],
+        "expected_evidence_sha256s":expected_evidence_sha256s,
+        "expected_latest_anchor":expected_latest_anchor
+    }
+    encoded=json.dumps(payload,sort_keys=True,separators=(",",":"),
+                       ensure_ascii=False,allow_nan=False).encode("utf-8")
+    return hashlib.sha256(COMPLETE_BUNDLE_DOMAIN+encoded).hexdigest()
+
+
+def verify_review_anchor_complete_json_bundle_with_pin(
+        raw_manifests,authenticated_anchors,raw_evidence_records,
+        expected_evidence_sha256s,expected_latest_anchor,
+        expected_bundle_sha256):
+    """Require an external full-bundle commitment before JSON decoding.
+
+    The complete-bundle digest MUST be independently authenticated:
+    computing it from the received bundle and trusting that value
+    defeats the protection. This function only verifies, never issues.
+    """
+    def deny(reason):return _out(advance_chain_valid=False,reason=reason)
+    if (type(expected_bundle_sha256) is not str
+        or not handoff.HEX.fullmatch(expected_bundle_sha256)):
+        return deny("missing-independent-complete-bundle-pin")
+    if (type(raw_manifests) is not list
+        or type(authenticated_anchors) is not list
+        or type(raw_evidence_records) is not list
+        or type(expected_evidence_sha256s) is not list
+        or not 2<=len(raw_manifests)<=MAX_REVIEW_ANCHORS
+        or len(authenticated_anchors)!=len(raw_manifests)
+        or len(raw_evidence_records)!=len(raw_manifests)-1
+        or len(expected_evidence_sha256s)!=len(raw_evidence_records)):
+        return deny("invalid-complete-anchor-evidence-json-bundle")
+    total=0
+    for index,raw in enumerate(raw_manifests,1):
+        if type(raw) is not bytes:
+            return deny("manifest-"+str(index)+"-invalid-review-manifest-json-type")
+        size=len(raw)
+        if not 1<=size<=MAX_REVIEW_MANIFEST_JSON_BYTES:
+            return deny("manifest-"+str(index)+"-review-manifest-json-size-limit")
+        total+=size
+        if total>MAX_REVIEW_MANIFEST_HISTORY_JSON_BYTES:
+            return deny("review-manifest-history-json-size-limit")
+    total=0
+    for index,raw in enumerate(raw_evidence_records,1):
+        if type(raw) is not bytes:
+            return deny("transition-"+str(index)+"-invalid-anchor-advance-evidence-json-type")
+        size=len(raw)
+        if not 1<=size<=MAX_ANCHOR_EVIDENCE_JSON_BYTES:
+            return deny("transition-"+str(index)+"-anchor-advance-evidence-json-size-limit")
+        total+=size
+        if total>MAX_ANCHOR_EVIDENCE_CHAIN_JSON_BYTES:
+            return deny("anchor-advance-evidence-chain-json-size-limit")
+    try:
+        actual=_complete_bundle_commitment(
+            raw_manifests,authenticated_anchors,raw_evidence_records,
+            expected_evidence_sha256s,expected_latest_anchor)
+    except (TypeError,ValueError,OverflowError,UnicodeError,RecursionError):
+        return deny("invalid-complete-bundle-pin-metadata")
+    if actual!=expected_bundle_sha256:
+        return deny("complete-bundle-pin-mismatch")
+    checked=verify_review_anchor_complete_json_bundle(
+        raw_manifests,authenticated_anchors,raw_evidence_records,
+        expected_evidence_sha256s,expected_latest_anchor)
+    if not checked["advance_chain_valid"]:
+        return deny(checked["reason"])
+    return _out(advance_chain_valid=True,state="pending-review",
+                reason="externally-pinned-complete-bundle-reviewed-not-custody",
+                transitions=checked["transitions"],
+                latest_receipts=checked["latest_receipts"],
+                head_hash=checked["head_hash"],
+                complete_bundle_sha256=actual)
