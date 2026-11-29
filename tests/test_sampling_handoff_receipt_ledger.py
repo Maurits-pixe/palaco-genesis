@@ -1268,6 +1268,67 @@ class SamplingHandoffReceiptLedgerTests(unittest.TestCase):
         self.assertEqual(checked["reason"],"latest-review-anchor-pin-mismatch")
         self.assertFalse(checked["authorization_granted"])
 
+    def _advance_evidence_chain_fixture(self):
+        manifests,pins,_=self._anchor_history_fixture()
+        first=mod.build_review_anchor_advance_evidence(
+            manifests[0],pins[0],manifests[1],pins[1],pins[1])
+        self.assertTrue(first["advance_evidence_valid"])
+        return manifests,pins,[first["advance_evidence"]],[
+            first["advance_evidence_sha256"]]
+
+    def test_anchor_advance_evidence_chain_valid_offline(self):
+        manifests,pins,records,digests=self._advance_evidence_chain_fixture()
+        self.db.unlink()
+        result=mod.verify_review_anchor_advance_evidence_chain(
+            manifests,pins,records,digests,pins[-1])
+        self.assertTrue(result["advance_chain_valid"])
+        self.assertEqual(result["transitions"],1)
+        self.assertEqual(result["latest_receipts"],2)
+        self.assertEqual(result["state"],"pending-review")
+        self.assertEqual(result["release_gate"],"HOLD")
+        self.assertFalse(result["authorization_granted"])
+
+    def test_anchor_advance_evidence_chain_rejects_missing_transition(self):
+        manifests,pins,records,digests=self._advance_evidence_chain_fixture()
+        result=mod.verify_review_anchor_advance_evidence_chain(
+            manifests,pins,[],[],pins[-1])
+        self.assertFalse(result["advance_chain_valid"])
+        self.assertEqual(result["reason"],
+                         "invalid-anchor-advance-evidence-chain")
+        self.assertFalse(result["authorization_granted"])
+
+    def test_anchor_advance_evidence_chain_rejects_tampered_evidence_pin(self):
+        manifests,pins,records,digests=self._advance_evidence_chain_fixture()
+        result=mod.verify_review_anchor_advance_evidence_chain(
+            manifests,pins,records,["f"*64],pins[-1])
+        self.assertFalse(result["advance_chain_valid"])
+        self.assertEqual(result["reason"],
+                         "transition-1-anchor-advance-evidence-pin-mismatch")
+        changed=copy.deepcopy(records)
+        changed[0]["first_new_sequence"]=999
+        result=mod.verify_review_anchor_advance_evidence_chain(
+            manifests,pins,changed,digests,pins[-1])
+        self.assertEqual(result["reason"],
+                         "transition-1-anchor-advance-evidence-mismatch")
+
+    def test_anchor_advance_evidence_chain_denies_replayed_latest_anchor(self):
+        manifests,pins,records,digests=self._advance_evidence_chain_fixture()
+        result=mod.verify_review_anchor_advance_evidence_chain(
+            manifests,pins,records,digests,pins[0])
+        self.assertFalse(result["advance_chain_valid"])
+        self.assertEqual(result["reason"],
+                         "history-review-anchor-latest-head-mismatch")
+
+    def test_anchor_advance_evidence_chain_rejects_no_growth_step(self):
+        manifests,pins,records,digests=self._advance_evidence_chain_fixture()
+        repeated=[manifests[0],manifests[0]]
+        repeated_pins=[pins[0],pins[0]]
+        result=mod.verify_review_anchor_advance_evidence_chain(
+            repeated,repeated_pins,records,digests,pins[0])
+        self.assertFalse(result["advance_chain_valid"])
+        self.assertEqual(result["reason"],
+                         "transition-1-review-anchor-advance-requires-new-receipts")
+
     def test_registered_pending_only(self):
         first=self.record()
         self.assertTrue(first["recorded"])
