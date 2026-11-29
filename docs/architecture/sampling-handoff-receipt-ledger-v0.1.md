@@ -570,3 +570,26 @@ manifest data. The external expected hashes and anchor triples still
 require independent authentication and retention. A successful
 review grants no custody, issuance, authorization, recovery or release.
 GO-13 remains DRAFT / HOLD / DENY.
+
+## Aggregate evidence-chain input budget (2026-11-29)
+
+`verify_review_anchor_advance_evidence_json_chain` now enforces a
+**1 MiB aggregate raw-byte budget**, in addition to the existing
+**64 KiB per-document budget** and the maximum of 63 evidence
+transitions. The verifier checks the type and length of every raw
+evidence document, and the accumulated total size, **before decoding
+any document**. Fail-closed responses identify an invalid individual
+transition or a chain-wide budget violation.
+
+Four regressions cover a series of individually admissible 64 KiB
+documents whose combined size exceeds 1 MiB, invalid later-stage
+record types, oversized later-stage records, and a valid short
+series. Negative preflight tests explicitly assert that no JSON
+parsing occurs.
+
+This budget applies to raw audit-evidence inputs only, not to
+authenticated manifest snapshots, network-layer buffering or
+other independent trust inputs. Resource limits are still required
+at acquisition and transport boundaries. No release authorization,
+pin issuance, custody transfer, merge or deployment is granted.
+GO-13 remains DRAFT / HOLD / DENY.
