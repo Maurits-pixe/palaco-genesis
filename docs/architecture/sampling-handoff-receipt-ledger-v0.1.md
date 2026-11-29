@@ -506,3 +506,23 @@ proof of physical delivery, custody certificate or promotion approval.
 Independent retention and authentication of its expected digest are
 required. Every positive outcome is pending-review and preserves
 GO-13 HOLD / authorization DENY.
+
+## Complete offline anchor-advance evidence chain (2026-11-29)
+
+`verify_review_anchor_advance_evidence_chain` requires between 2 and
+64 consecutive authenticated manifest checkpoints, exactly one audit
+evidence record and separately authenticated evidence SHA-256 for
+**every** transition, plus an independently authenticated final anchor.
+It first revalidates the complete append-only manifest history against
+the exact final anchor, then independently replays each strict-growth
+advance and reconstructs the associated domain-separated audit proof.
+A missing evidence step, modified proof/digest, stale terminal anchor
+or identical checkpoint presented as a new advance fails closed.
+Five regressions cover valid offline verification and these four
+negative boundaries.
+
+The verifier does not authenticate the supplied external pins itself,
+store evidence, establish signatures, choose a canonical fork, approve
+custody or authorize release. A successful result means only that
+the fully supplied evidence history is internally consistent with
+the independently authenticated inputs. GO-13 remains HOLD / DENY.
