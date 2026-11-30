@@ -700,3 +700,30 @@ to its own verifier. That pin must arrive through a separate
 authenticated and rollback-resistant review channel. This is not a
 witness signature or a custody certificate, and it never enables
 release, automatic trust promotion, merge or deployment. GO-13 HOLD.
+
+## Independent review-session context binding (2026-11-30)
+
+`verify_review_anchor_complete_json_bundle_for_session` adds a
+separate domain-separated SHA-256 commitment tying an already
+independently pinned complete raw bundle to the exact review context:
+a 64-character lowercase hexadecimal review session identifier,
+reviewer public-key SHA-256 fingerprint and review-scope SHA-256.
+The caller must separately authenticate all three context fields,
+the expected complete bundle hash and the expected session commitment.
+An incorrect or missing context field, extra authority-bearing field,
+changed reviewer, changed scope, or different session id fails closed
+before bundle JSON decoding.
+
+Five regression methods cover valid offline verification; attempted
+cross-session reuse before parsing; reviewer and scope substitution;
+missing, incorrectly typed or additional context fields; and a
+mismatched complete bundle pin.
+
+This design establishes **context integrity** against independently
+trusted inputs, not session uniqueness, reviewer-signature authenticity
+or one-time consumption. A stateless verifier cannot prevent replay
+inside the same session. The owner of the trusted review-session
+register must ensure independently issued unpredictable session IDs,
+anti-rollback persistence, expiration and nonce/single-use tracking.
+The verification result remains pending-review and grants no custody,
+automatic promotion, release, merge or deployment. GO-13 HOLD / DENY.
