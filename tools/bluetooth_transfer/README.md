@@ -1,4 +1,13 @@
-# PALACO Bluetooth Offline Transfer — v8.9 DRAFT / HOLD
+# PALACO Bluetooth Offline Transfer — v9.0 DRAFT / HOLD
+
+## v9.0 Independently signed full dossier export reception
+
+- `witness_publication_receipt_v90.py` independently validates the *entire* v8.9 signed dossier-history export before constructing an Ed25519 receiver receipt. The receipt binds a caller-provided unique nonce, exact SHA-256 of signed export manifest bytes, complete canonical original dossier-file inventory SHA-256, independently supplied history high-water SHA-256, event count, independently pinned exporter identity and a separately pinned recipient identity. All decisions remain **HOLD/DENY**.
+- A create-once local SQLite register uses `BEGIN IMMEDIATE` and uniqueness on nonce, history high-water digest and manifest digest. A second receipt for the same history is refused **even under a different nonce and a newly signed exporter manifest**. Recorded receipts are reverified with the current exact export and all historical sender/receiver/three-anchor-witness signatures whenever inspected.
+- `test_witness_publication_receipt_v90.py` adds **19 positive/negative regressions**, including sender/exporter replacement, changed receipt nonce, untrusted recipient, forged receiver signature, altered original dossier file or manifest, missing/extra file, symlink, changed stored inventory or receiver, and competing new exporter manifest over the same independently pinned history. The Bluetooth Linux CI workflow runs them.
+- **Trust boundaries:** this is a local reference intake and **does not** deliver files over real Bluetooth, prove a remote party obtained or durably stored them, or perform a cross-system transaction. The dossier history export itself does not include v8.3 original source archives. Receipt verification reads files after prior verification; the resulting signature is not a race-free filesystem snapshot. Real remote custody, independently retained high-water references, protected signing keys, and crash-safe delivery remain separate work.
+- **GO-13 HOLD / authorization DENY.** Draft PR only. No merge, installation, public release, publication or deployment.
+
 
 ## v8.9 Signed complete publication-dossier history export and independent receiver replay
 
