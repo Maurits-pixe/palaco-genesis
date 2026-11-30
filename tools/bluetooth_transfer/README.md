@@ -1,4 +1,13 @@
-# PALACO Bluetooth Offline Transfer — v8.5 DRAFT / HOLD
+# PALACO Bluetooth Offline Transfer — v8.6 DRAFT / HOLD
+
+## v8.6 External high-water anchor succession and interrupted-publication review
+
+- `witness_external_anchor_v86.py` independently compares the complete local v8.5 archive-custody receipt lineage against an **externally supplied anchor sequence, latest SHA-256 and previous SHA-256**. The externally supplied anchor itself needs at least two matching Ed25519 attestations from a separately pinned 3-key roster, and all provided signatures—including a third conflicting one—are verified.
+- `ANCHORED` is returned only for exact sequence/hash agreement and **no pending successor votes**. A local journal exactly **one event ahead** may return `PENDING_EXTERNAL_PUBLICATION` only if its final event points to the separately pinned anchor and two distinct custodians sign the exact pending sequence, previous hash and proposed new hash. Two or more unpublished transitions, missing events, forged signatures, wrong pins, duplicate signers and conflicting votes fail closed.
+- `test_witness_external_anchor_v86.py` adds 19 positive/negative regressions including genesis, completed and pending succession, second-generation transition, missing quorum, conflicting third signer, modified historical receipt journal and denial of authority escalation. These tests run in Bluetooth Linux CI.
+- **Important:** a signed `ANCHORED` claim is **not proof of independent external publication**. The expected anchor sequence and hashes must genuinely be obtained from an independent, protected system; the three Ed25519 keys are ephemeral simulated CI identities and attestations alone do not prove independent storage. This module performs no write, re-anchoring, recovery or publication and makes no authority decision. A compromise of both the external anchor and local ledger still defeats rollback detection.
+- **GO-13 HOLD / authorization DENY**; Draft PR only. No merge, installation, public release, or deployment.
+
 
 ## v8.5 Hash-linked historical archive custody attestations
 
