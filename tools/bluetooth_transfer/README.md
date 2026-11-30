@@ -1,4 +1,14 @@
-# PALACO Bluetooth Offline Transfer — v9.0 DRAFT / HOLD
+# PALACO Bluetooth Offline Transfer — v9.1 DRAFT / HOLD
+
+## v9.1 Full receiver-signed export receipt history with external rollback protection
+
+- `witness_publication_receipt_lineage_v91.py` adds a **create-once, SHA-256-linked SQLite receipt journal** that preserves the exact v9.0 Ed25519-signed receipt bytes for every accepted export, along with each receipt's history head, signed manifest SHA-256, canonical file inventory SHA-256, exporter identity, recipient identity, nonce and previous journal hash.
+- Each `append` first independently rechecks the **complete current v8.9 dossier-history export** and the registered v9.0 receipt, using the caller-pinned historical sender/receiver/anchor keys, manifest exporter and receiving public key. Under `BEGIN IMMEDIATE`, it fully replays all historical receipt signatures against an **independently retained expected journal digest**, then refuses duplicate nonces, export-history hashes or manifest hashes before committing the new event.
+- Each `inspect` verifies every previous event's canonical bytes and sequence, hash linkage, replay uniqueness and **Ed25519 receiver signature** against an independently pinned public-key roster. Missing, changed or reordered history and a mismatched independently supplied latest digest fail closed. Every result remains **HOLD / DENY**.
+- `test_witness_publication_receipt_lineage_v91.py` contributes **19 tests**, covering two distinct receipt histories, tampered signed inventories, forged historical receiver signatures even after recomputing the journal digest, deleted earlier events, stale anchors, wrong recipient keys, modified source register, missing original files and database restoration.
+- **Critical limits:** historical replay confirms prior signed *receipt commitments*, but does not re-open all original v8.9 export bundles or guarantee their continuing remote availability. Signing keys and the external high-water digest must actually be independently retained; restoring both the database and that external reference together defeats this local check. The source receipt register and journal are **not a cross-database atomic transaction**. This reference neither transfers files over Bluetooth nor proves separate remote custody, production readiness or release authority.
+- **GO-13 HOLD / authorization DENY.** Draft PR only. No merge, installation, public release, publication or production deployment.
+
 
 ## v9.0 Independently signed full dossier export reception
 
