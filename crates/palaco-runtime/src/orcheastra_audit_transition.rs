@@ -453,6 +453,7 @@ pub fn inspect_segment_snapshot_continuity(
         || segment.evidence.len() != segment.receipts.len()
         || inspect_audit_evidence_budget(segment.evidence) != RestartInspection::ReviewOnly
         || inspect_audit_evidence_floors(segment.evidence) != RestartInspection::ReviewOnly
+        || inspect_segment_signer_consistency(segment) != RestartInspection::ReviewOnly
     {
         return RestartInspection::Deny;
     }
@@ -1502,6 +1503,12 @@ mod tests {
         );
         assert_eq!(
             inspect_transition_signer_continuity(&previous, &revoked_current),
+            RestartInspection::Deny
+        );
+        // A direct snapshot lineage call must not accept an internally
+        // connected segment backed by an explicitly revoked signer key.
+        assert_eq!(
+            inspect_segment_snapshot_continuity(&revoked_current),
             RestartInspection::Deny
         );
         assert_eq!(
