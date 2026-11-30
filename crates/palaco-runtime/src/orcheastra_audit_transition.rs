@@ -457,8 +457,11 @@ pub fn inspect_segment_snapshot_continuity(
         else {
             return RestartInspection::Deny;
         };
+        // A placeholder receipt digest cannot commit to any original
+        // snapshot history, even if counters and hashes appear contiguous.
         if source.checkpoints.len() > MAX_CHAIN_CHECKPOINTS
             || source.checkpoints.len() != source.payloads.len()
+            || receipt.digest == [0; 32]
             || receipt.checkpoint_count != source.checkpoints.len()
             || receipt.checkpoint_sequence != last.sequence
             || receipt.registry_sequence != source.trusted_key.registry_sequence
@@ -1866,6 +1869,22 @@ mod tests {
         assert_eq!(
             inspect_segment_snapshot_continuity(&previous),
             RestartInspection::ReviewOnly
+        );
+        // Connected checkpoint chains must not be accepted with a receipt
+        // that has no content commitment at all.
+        let missing_digest_receipt = [ReviewReceipt {
+            digest: [0; 32],
+            ..receipts_previous[0]
+        }];
+        let missing_digest_segment = AuditSegmentEvidence {
+            links: &links_previous,
+            receipts: &missing_digest_receipt,
+            evidence: &evidence_previous,
+            expected: &expected_previous,
+        };
+        assert_eq!(
+            inspect_segment_snapshot_continuity(&missing_digest_segment),
+            RestartInspection::Deny
         );
         // Structural checkpoint continuity alone must not accept an
         // impossible recovery floor above its own verified checkpoint tip.
