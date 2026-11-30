@@ -1,4 +1,14 @@
-# PALACO Bluetooth Offline Transfer — v8.6 DRAFT / HOLD
+# PALACO Bluetooth Offline Transfer — v8.7 DRAFT / HOLD
+
+## v8.7 Dual-signed, receiver-bound pending anchor publication dossier
+
+- `witness_publication_dossier_v87.py` verifies the complete v8.5 historical custody journal via the v8.6 external-anchor succession verifier; only **exactly one pending successor** to a separately pinned external checkpoint can be handed off.
+- The signed sender dossier binds its unique nonce, external checkpoint sequence / predecessor / SHA-256, pending successor sequence / digest, **every canonical anchored and pending 2-of-3 Ed25519 vote** (including any third vote), sender public-key identity, designated receiver public-key identity and immutable HOLD/DENY. The receiver separately signs a canonical acknowledgement of the **exact SHA-256 of the signed sender packet**.
+- A local create-once SQLite receipt register uses `BEGIN IMMEDIATE` and uniqueness on nonce, anchored predecessor hash and pending successor hash. Repeated attempts under a different nonce, mismatched sender/receiver identities, altered acknowledgement, conflicting witness signatures, and changes to the original historical journal are denied. Readback rechecks packet, receiver acknowledgement, all witness votes and the entire historic journal.
+- `test_witness_publication_dossier_v87.py` adds **21 regression cases** including valid handoffs, duplicate/alternate nonce, swapped identities, modified recipient signature, conflicting third witness and replay of an old acknowledgement.
+- **Safety limits:** this is a simulated, local evidence handoff, **not a publication action or an independently acknowledged external anchor**. Anchors and 3-key rosters in CI are ephemeral; quorum signatures alone do not prove separate organizations or off-device custody. The local register is not independently rollback-anchored and does not implement a real BLE transport or crash-safe cross-system commit. A valid dossier remains `PENDING_PUBLICATION_HANDOFF` with HOLD/DENY.
+- **GO-13 HOLD / authorization DENY**; Draft PR only. No merge, production installation, publication, release or deployment.
+
 
 ## v8.6 External high-water anchor succession and interrupted-publication review
 
