@@ -756,3 +756,36 @@ any multiple-host registrations. This is local replay detection,
 not globally unique session issuance, strong rollback resistance,
 authorization, deployment, or proof of physical custody. GO-13 remains
 DRAFT / HOLD / DENY.
+
+## Verified review-bundle session-use gate (2026-11-30)
+
+`verify_and_record_review_session_use` combines the existing
+independently pinned full JSON bundle-and-session verification with
+the atomic local session-use register. The function requires the
+expected complete-bundle SHA-256, independently authenticated
+manifest and evidence pins, review-session context, and separately
+authenticated session commitment. It first rechecks all bundle bytes,
+manifest history, complete-bundle digest and review context, and
+**only on success** calls `record_review_session_use` with the
+independently authenticated prior register head and count.
+
+A failed bundle or context verification does not attempt the database
+append. A failed atomic register append is propagated as a denial.
+Four regressions exercise valid first use and replay denial, altered
+review scope without a write, changed evidence bytes without a write,
+and a stale register head leaving the database unchanged.
+
+**Operational limitations:** the register must already be explicitly
+initialized. The caller remains responsible for authenticating every
+trusted input and archiving the returned register head/count in an
+independent rollback-resistant channel. The verified-bundle calculation
+and local SQLite append are sequential, not one distributed transaction.
+Other hosts, restored database copies and concurrent external
+anchor publication are not automatically coordinated. The old lower-
+level `record_review_session_use` remains available for compatibility,
+but direct use can bypass bundle verification and should not be used
+as a public ingestion entry point.
+
+All outcomes are review-only; no receipt issuance, user permission,
+custody approval, merge, deployment or automated restore is granted.
+GO-13 remains DRAFT / HOLD / DENY.
