@@ -34,7 +34,7 @@ class ArchiveCustodyTests(unittest.TestCase):
     def args(self):
         return (self.fx.archive, self.fx.fx.pin,
                 self.fx.archive_signer.public_key(), self.fx.exporters,
-                self.fx.fx.fx.fx.senders, self.fx.fx.fx.fx.receivers,
+                self.fx.fx.fx.fx.fx.senders, self.fx.fx.fx.fx.fx.receivers,
                 self.fx.fx.recipients)
 
     def prove(self):
