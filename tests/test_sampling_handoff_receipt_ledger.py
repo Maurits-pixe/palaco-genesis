@@ -1950,6 +1950,62 @@ class SamplingHandoffReceiptLedgerTests(unittest.TestCase):
             self.assertEqual(conn.execute(
                 "SELECT COUNT(*) FROM review_session_uses").fetchone()[0],0)
 
+    def test_session_use_readonly_inspection_accepts_pinned_history(self):
+        db,context,pin=self._session_use_register_fixture()
+        first=mod.record_review_session_use(db,mod.GENESIS,0,context,pin)
+        self.assertTrue(first["session_use_recorded"])
+        before=db.stat().st_size
+        result=mod.inspect_review_session_use_register(db,first["head_hash"],1)
+        self.assertTrue(result["session_register_valid"])
+        self.assertEqual(result["session_uses"],1)
+        self.assertEqual(result["head_hash"],first["head_hash"])
+        self.assertEqual(result["release_gate"],"HOLD")
+        self.assertFalse(result["authorization_granted"])
+        self.assertEqual(db.stat().st_size,before)
+
+    def test_session_use_readonly_inspection_rejects_stale_pins(self):
+        db,context,pin=self._session_use_register_fixture()
+        first=mod.record_review_session_use(db,mod.GENESIS,0,context,pin)
+        for head,count in ((mod.GENESIS,0),(first["head_hash"],0),
+                           ("f"*64,1)):
+            with self.subTest(head=head,count=count):
+                checked=mod.inspect_review_session_use_register(db,head,count)
+                self.assertFalse(checked["session_register_valid"])
+                self.assertEqual(checked["reason"],
+                                 "review-session-register-independent-pin-mismatch")
+
+    def test_session_use_readonly_inspection_rejects_tampering(self):
+        db,context,pin=self._session_use_register_fixture()
+        first=mod.record_review_session_use(db,mod.GENESIS,0,context,pin)
+        with sqlite3.connect(db) as conn:
+            conn.execute("UPDATE review_session_uses SET session_commitment_sha256=?",
+                         ("f"*64,))
+        result=mod.inspect_review_session_use_register(db,first["head_hash"],1)
+        self.assertFalse(result["session_register_valid"])
+        self.assertEqual(result["reason"],
+                         "review-session-register-integrity-failed")
+
+    def test_session_use_readonly_inspection_does_not_create_missing_db(self):
+        missing=self.db.with_name("missing-session-register.sqlite")
+        self.assertFalse(missing.exists())
+        result=mod.inspect_review_session_use_register(missing,mod.GENESIS,0)
+        self.assertFalse(result["session_register_valid"])
+        self.assertEqual(result["reason"],"missing-review-session-register")
+        self.assertFalse(missing.exists())
+
+    def test_session_use_readonly_inspection_denies_invalid_pins_or_schema(self):
+        db,context,pin=self._session_use_register_fixture()
+        for head,count in ((None,0),(mod.GENESIS,True),(mod.GENESIS,-1)):
+            with self.subTest(head=head,count=count):
+                result=mod.inspect_review_session_use_register(db,head,count)
+                self.assertEqual(result["reason"],
+                                 "missing-independent-session-register-pins")
+        with sqlite3.connect(db) as conn:
+            conn.execute("ALTER TABLE review_session_uses ADD COLUMN extra TEXT")
+        result=mod.inspect_review_session_use_register(db,mod.GENESIS,0)
+        self.assertFalse(result["session_register_valid"])
+        self.assertEqual(result["reason"],"invalid-review-session-register-schema")
+
     def test_registered_pending_only(self):
         first=self.record()
         self.assertTrue(first["recorded"])
