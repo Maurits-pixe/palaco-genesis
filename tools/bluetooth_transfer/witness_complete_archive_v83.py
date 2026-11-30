@@ -214,8 +214,13 @@ def inspect(directory: Path, independently_pinned_latest: str,
                     or event["receiver_id"] not in receipt_recipients):
                 raise EvidenceRejected("archive receiver binding mismatch")
             bundle = folder / "bundle"
+            original_manifest = bundle / "manifest.json"
+            if (bundle.is_symlink() or not bundle.is_dir()
+                    or original_manifest.is_symlink()
+                    or not original_manifest.is_file()):
+                raise EvidenceRejected("original archived manifest missing or unsafe")
             bundle_manifest = strictly_parse(
-                (bundle / "manifest.json").read_bytes(), BUNDLE_FIELDS)
+                original_manifest.read_bytes(), BUNDLE_FIELDS)
             exporter_id = bundle_manifest["exporter_id"]
             if type(exporter_id) is not str or exporter_id not in exporters:
                 raise EvidenceRejected("archived exporter not independently pinned")
