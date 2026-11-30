@@ -1810,6 +1810,78 @@ class SamplingHandoffReceiptLedgerTests(unittest.TestCase):
                          "bundle-review-session-commitment-mismatch")
         self.assertEqual(result["release_gate"],"HOLD")
 
+    def _session_use_register_fixture(self):
+        arguments,context,pin=self._session_bound_complete_bundle_fixture()
+        checked=mod.verify_review_anchor_complete_json_bundle_for_session(
+            *arguments,context,pin)
+        self.assertTrue(checked["advance_chain_valid"])
+        db=self.db.with_name("session-use.sqlite")
+        initialized=mod.initialize_review_session_use_register(db)
+        self.assertTrue(initialized["session_register_initialized"])
+        return db,context,pin
+
+    def test_session_use_register_accepts_first_pinned_use_without_authority(self):
+        db,context,pin=self._session_use_register_fixture()
+        result=mod.record_review_session_use(db,mod.GENESIS,0,context,pin)
+        self.assertTrue(result["session_use_recorded"])
+        self.assertEqual(result["session_uses"],1)
+        self.assertEqual(result["release_gate"],"HOLD")
+        self.assertFalse(result["authorization_granted"])
+        self.assertFalse(result["automatic_restore"])
+
+    def test_session_use_register_denies_reuse_even_with_updated_head_pin(self):
+        db,context,pin=self._session_use_register_fixture()
+        first=mod.record_review_session_use(db,mod.GENESIS,0,context,pin)
+        replay=mod.record_review_session_use(db,first["head_hash"],1,context,pin)
+        self.assertFalse(replay["session_use_recorded"])
+        self.assertEqual(replay["reason"],"review-session-id-replayed")
+        with sqlite3.connect(db) as conn:
+            self.assertEqual(conn.execute(
+                "SELECT COUNT(*) FROM review_session_uses").fetchone()[0],1)
+
+    def test_session_use_register_denies_stale_external_head_pin(self):
+        db,context,pin=self._session_use_register_fixture()
+        first=mod.record_review_session_use(db,mod.GENESIS,0,context,pin)
+        altered=dict(context,review_session_id="d"*64)
+        stale=mod.record_review_session_use(db,mod.GENESIS,0,altered,pin)
+        self.assertFalse(stale["session_use_recorded"])
+        self.assertEqual(stale["reason"],
+                         "review-session-register-independent-pin-mismatch")
+        valid=mod.record_review_session_use(
+            db,first["head_hash"],1,altered,pin)
+        self.assertTrue(valid["session_use_recorded"])
+        self.assertEqual(valid["session_uses"],2)
+
+    def test_session_use_register_denies_tampered_local_chain(self):
+        db,context,pin=self._session_use_register_fixture()
+        first=mod.record_review_session_use(db,mod.GENESIS,0,context,pin)
+        with sqlite3.connect(db) as conn:
+            conn.execute("UPDATE review_session_uses SET event_hash=?",
+                         ("f"*64,))
+        altered=dict(context,review_session_id="d"*64)
+        result=mod.record_review_session_use(
+            db,first["head_hash"],1,altered,pin)
+        self.assertFalse(result["session_use_recorded"])
+        self.assertEqual(result["reason"],
+                         "review-session-register-integrity-failed")
+
+    def test_session_use_register_requires_persistent_register_and_pins(self):
+        db,context,pin=self._session_use_register_fixture()
+        result=mod.record_review_session_use(":memory:",mod.GENESIS,
+                                             0,context,pin)
+        self.assertFalse(result["session_use_recorded"])
+        self.assertEqual(result["reason"],"review-session-register-write-failed")
+        for invalid in (True,None,-1):
+            with self.subTest(invalid=invalid):
+                result=mod.record_review_session_use(
+                    db,mod.GENESIS,invalid,context,pin)
+                self.assertEqual(result["reason"],
+                                 "missing-independent-session-use-pins")
+        result=mod.record_review_session_use(
+            db,None,0,context,pin)
+        self.assertEqual(result["reason"],
+                         "missing-independent-session-use-pins")
+
     def test_registered_pending_only(self):
         first=self.record()
         self.assertTrue(first["recorded"])
