@@ -1882,6 +1882,74 @@ class SamplingHandoffReceiptLedgerTests(unittest.TestCase):
         self.assertEqual(result["reason"],
                          "missing-independent-session-use-pins")
 
+    def test_verified_session_register_entry_accepts_valid_bundle_once(self):
+        arguments,context,session_pin=self._session_bound_complete_bundle_fixture()
+        db=self.db.with_name("verified-session-use.sqlite")
+        self.assertTrue(mod.initialize_review_session_use_register(
+            db)["session_register_initialized"])
+        result=mod.verify_and_record_review_session_use(
+            db,mod.GENESIS,0,*arguments,context,session_pin)
+        self.assertTrue(result["session_use_recorded"])
+        self.assertEqual(result["session_uses"],1)
+        self.assertEqual(result["state"],"pending-review")
+        self.assertEqual(result["release_gate"],"HOLD")
+        self.assertFalse(result["authorization_granted"])
+        replay=mod.verify_and_record_review_session_use(
+            db,result["head_hash"],1,*arguments,context,session_pin)
+        self.assertFalse(replay["session_use_recorded"])
+        self.assertEqual(replay["reason"],
+                         "session-register-review-session-id-replayed")
+
+    def test_verified_session_register_entry_rejects_invalid_scope_without_write(self):
+        arguments,context,session_pin=self._session_bound_complete_bundle_fixture()
+        db=self.db.with_name("verified-invalid-scope.sqlite")
+        self.assertTrue(mod.initialize_review_session_use_register(
+            db)["session_register_initialized"])
+        altered=dict(context,review_scope_sha256="d"*64)
+        with patch.object(mod,"record_review_session_use",
+                          side_effect=AssertionError("wrote unverified session")):
+            result=mod.verify_and_record_review_session_use(
+                db,mod.GENESIS,0,*arguments,altered,session_pin)
+        self.assertFalse(result["session_use_recorded"])
+        self.assertEqual(result["reason"],
+                         "bundle-review-bundle-review-session-commitment-mismatch")
+        with sqlite3.connect(db) as conn:
+            self.assertEqual(conn.execute(
+                "SELECT COUNT(*) FROM review_session_uses").fetchone()[0],0)
+
+    def test_verified_session_register_entry_rejects_bad_evidence_before_write(self):
+        arguments,context,session_pin=self._session_bound_complete_bundle_fixture()
+        db=self.db.with_name("verified-invalid-bundle.sqlite")
+        self.assertTrue(mod.initialize_review_session_use_register(
+            db)["session_register_initialized"])
+        altered=list(arguments)
+        altered[2]=[altered[2][0]+b" "]
+        with patch.object(mod,"record_review_session_use",
+                          side_effect=AssertionError("wrote unverified evidence")):
+            result=mod.verify_and_record_review_session_use(
+                db,mod.GENESIS,0,*altered,context,session_pin)
+        self.assertFalse(result["session_use_recorded"])
+        self.assertEqual(result["reason"],
+                         "bundle-review-complete-bundle-pin-mismatch")
+        with sqlite3.connect(db) as conn:
+            self.assertEqual(conn.execute(
+                "SELECT COUNT(*) FROM review_session_uses").fetchone()[0],0)
+
+    def test_verified_session_register_entry_preserves_head_pin_failure(self):
+        arguments,context,session_pin=self._session_bound_complete_bundle_fixture()
+        db=self.db.with_name("verified-invalid-head.sqlite")
+        self.assertTrue(mod.initialize_review_session_use_register(
+            db)["session_register_initialized"])
+        result=mod.verify_and_record_review_session_use(
+            db,"f"*64,0,*arguments,context,session_pin)
+        self.assertFalse(result["session_use_recorded"])
+        self.assertEqual(result["reason"],
+                         "session-register-review-session-register-independent-pin-mismatch")
+        self.assertEqual(result["release_gate"],"HOLD")
+        with sqlite3.connect(db) as conn:
+            self.assertEqual(conn.execute(
+                "SELECT COUNT(*) FROM review_session_uses").fetchone()[0],0)
+
     def test_registered_pending_only(self):
         first=self.record()
         self.assertTrue(first["recorded"])
