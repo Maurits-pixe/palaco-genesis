@@ -377,9 +377,12 @@ pub fn inspect_segment_signer_consistency(segment: &AuditSegmentEvidence<'_>) ->
     };
     if segment.evidence.len() != segment.receipts.len()
         || inspect_audit_evidence_budget(segment.evidence) != RestartInspection::ReviewOnly
+        || segment.receipts.iter().any(|receipt| receipt.digest == [0; 32])
     {
         return RestartInspection::Deny;
     }
+    // Even a stable signer cannot make a receipt with an absent content
+    // commitment reviewable when this helper is called independently.
     let baseline = first.trusted_key;
     if baseline.key_id.is_empty()
         || baseline.key_id.len() > MAX_KEY_ID_BYTES
@@ -1364,6 +1367,23 @@ mod tests {
             inspect_segment_signer_consistency(&previous),
             RestartInspection::ReviewOnly
         );
+        // Direct signer inspection must not overlook a missing receipt
+        // commitment merely because the original key identity is stable.
+        let absent_receipt_commitment = [ReviewReceipt {
+            digest: [0; 32],
+            ..receipts_previous[0]
+        }];
+        let absent_commitment_previous = AuditSegmentEvidence {
+            links: &links_previous,
+            receipts: &absent_receipt_commitment,
+            evidence: &evidence_previous,
+            expected: &expected_previous,
+        };
+        assert_eq!(
+            inspect_segment_signer_consistency(&absent_commitment_previous),
+            RestartInspection::Deny
+        );
+
         let mut gap_checkpoints = checkpoints_current;
         gap_checkpoints[0].sequence = 9;
         let gap_evidence = [RecoveryEvidence {
