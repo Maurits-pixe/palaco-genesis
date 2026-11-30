@@ -1391,3 +1391,96 @@ def verify_review_anchor_complete_json_bundle_for_session(
                 session_commitment_sha256=actual,
                 transitions=checked["transitions"],
                 head_hash=checked["head_hash"])
+
+
+REVIEW_SESSION_LEDGER_DOMAIN=b"PALACO-SAMPLING-REVIEW-SESSION-USE-V1\x00"
+
+
+def initialize_review_session_use_register(db):
+    """Explicitly create an empty LOCAL replay register; no trust is issued."""
+    def deny(reason):return _out(session_register_initialized=False,reason=reason)
+    try:
+        path=_path(db)
+        with sqlite3.connect(path,timeout=10) as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            conn.execute("""CREATE TABLE IF NOT EXISTS review_session_uses(
+                sequence INTEGER PRIMARY KEY,
+                review_session_id TEXT NOT NULL UNIQUE,
+                session_commitment_sha256 TEXT NOT NULL,
+                previous_hash TEXT NOT NULL,
+                event_hash TEXT NOT NULL)""")
+            conn.commit()
+    except (ValueError,sqlite3.Error,OSError):
+        return deny("invalid-review-session-register")
+    return _out(session_register_initialized=True,state="pending-review",
+                reason="local-session-register-initialized-not-authenticated")
+
+
+def record_review_session_use(db,expected_previous_head,
+                              expected_previous_count,review_context,
+                              expected_session_commitment_sha256):
+    """Atomically record one verified review-session use, never authorize it.
+
+    Call ONLY after full review-bundle verification. External head/count
+    pins must be authenticated independently. This records use, not
+    approval; a copied/rolled-back local DB cannot prove global uniqueness.
+    """
+    def deny(reason):return _out(session_use_recorded=False,reason=reason)
+    if (type(expected_previous_head) is not str
+        or not handoff.HEX.fullmatch(expected_previous_head)
+        or type(expected_previous_count) is not int
+        or not 0<=expected_previous_count<=MAX_RECORDS
+        or type(review_context) is not dict
+        or set(review_context)!=BUNDLE_REVIEW_SESSION_FIELDS
+        or any(type(review_context[field]) is not str
+               or not handoff.HEX.fullmatch(review_context[field])
+               for field in BUNDLE_REVIEW_SESSION_FIELDS)
+        or type(expected_session_commitment_sha256) is not str
+        or not handoff.HEX.fullmatch(expected_session_commitment_sha256)):
+        return deny("missing-independent-session-use-pins")
+    if expected_previous_count==MAX_RECORDS:
+        return deny("review-session-register-capacity-reached")
+    try:
+        path=_path(db)
+        with sqlite3.connect(path,timeout=10) as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            if conn.execute("PRAGMA integrity_check(1)").fetchone()[0]!="ok":
+                return deny("review-session-register-integrity-failed")
+            rows=conn.execute("""SELECT sequence,review_session_id,
+                session_commitment_sha256,previous_hash,event_hash
+                FROM review_session_uses ORDER BY sequence""").fetchall()
+            previous=GENESIS
+            used=set()
+            for sequence,session_id,commitment,link,event_hash in rows:
+                if (type(sequence) is not int or sequence!=len(used)+1
+                    or session_id in used or link!=previous
+                    or any(type(v) is not str or not handoff.HEX.fullmatch(v)
+                           for v in (session_id,commitment,link,event_hash))):
+                    return deny("review-session-register-integrity-failed")
+                encoded=json.dumps([sequence,session_id,commitment,link],
+                                   separators=(",",":"),allow_nan=False).encode("utf-8")
+                if hashlib.sha256(REVIEW_SESSION_LEDGER_DOMAIN+encoded).hexdigest()!=event_hash:
+                    return deny("review-session-register-integrity-failed")
+                used.add(session_id)
+                previous=event_hash
+            if len(rows)!=expected_previous_count or previous!=expected_previous_head:
+                return deny("review-session-register-independent-pin-mismatch")
+            session_id=review_context["review_session_id"]
+            if session_id in used:
+                return deny("review-session-id-replayed")
+            sequence=len(rows)+1
+            encoded=json.dumps([sequence,session_id,
+                expected_session_commitment_sha256,previous],
+                separators=(",",":"),allow_nan=False).encode("utf-8")
+            event_hash=hashlib.sha256(REVIEW_SESSION_LEDGER_DOMAIN+encoded).hexdigest()
+            conn.execute("""INSERT INTO review_session_uses
+                (sequence,review_session_id,session_commitment_sha256,
+                 previous_hash,event_hash) VALUES (?,?,?,?,?)""",
+                 (sequence,session_id,expected_session_commitment_sha256,
+                  previous,event_hash))
+            conn.commit()
+    except (ValueError,sqlite3.Error,OSError,TypeError,UnicodeError):
+        return deny("review-session-register-write-failed")
+    return _out(session_use_recorded=True,state="pending-review",
+                reason="local-review-session-use-recorded-no-authorization",
+                session_uses=sequence,head_hash=event_hash)
