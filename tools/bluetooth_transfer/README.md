@@ -1,4 +1,14 @@
-# PALACO Bluetooth Offline Transfer — v8.3 DRAFT / HOLD
+# PALACO Bluetooth Offline Transfer — v8.4 DRAFT / HOLD
+
+## v8.4 Archive custody quorum and conflict detection
+
+- `witness_archive_custody_v84.py` verifies the entire v8.3 full-original archive against a separately supplied lineage high-water digest and pinned archive/exporter/transfer/recipient signing keys, then computes a canonical SHA-256 digest of **all original archive file names and exact file bytes**.
+- A custody receipt is separately signed with Ed25519 by a pre-pinned custodian, binding a unique nonce, lineage digest, signed archive manifest SHA-256, complete inventory SHA-256, archive count and immutable **HOLD/DENY**. Two distinct signers out of a separately pinned 3-key roster are mandatory; **all supplied receipts** must agree, including the third (a conflicting signed witness vetoes).
+- A create-once local SQLite intake register uses `BEGIN IMMEDIATE` and uniqueness constraints on nonce, lineage high-water digest, and signed archive manifest digest. Readback re-verifies the complete archive plus the saved quorum signatures; replay, substituted archive files, duplicate signers and competing receipt records fail closed.
+- `test_witness_archive_custody_v84.py` adds 17 negative/positive regression cases. The Bluetooth Linux CI workflow includes them.
+- **Trust limitations:** three signing keys created in the same CI run are *not* independently operated storage/custody. This does not copy data to independently managed machines, prove persistent remote availability, perform a cross-system atomic transfer, guarantee race-free file snapshots, anchor the register to an independent anti-rollback service, or implement real Bluetooth transport. The recipient's signing process, local storage, and external high-water pin must be secured independently.
+- **GO-13 HOLD / authorization DENY.** Draft PR only. No merge, production installation, public release or deployment.
+
 
 ## v8.3 Complete original transfer bundle archival and independent history replay
 
