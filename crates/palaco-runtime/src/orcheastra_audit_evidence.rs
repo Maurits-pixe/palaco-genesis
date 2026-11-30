@@ -325,10 +325,14 @@ pub fn inspect_audit_receipt_fingerprints(
 ) -> RestartInspection {
     if inspect_audit_evidence_budget(evidence) != RestartInspection::ReviewOnly
         || receipts.len() != evidence.len()
+        || inspect_audit_receipt_source_binding(receipts, evidence) != RestartInspection::ReviewOnly
         || inspect_audit_evidence_payload_integrity(evidence) != RestartInspection::ReviewOnly
     {
         return RestartInspection::Deny;
     }
+    // Exact receipt bytes are not enough if adjacent original sources are
+    // disconnected, signer or recovery floors roll back, or counters differ.
+    // The standalone binding gate validates full source lineage and metadata.
     // A self-consistent receipt fingerprint is insufficient when the
     // original payload bytes do not match their claimed checkpoint digests.
     for (receipt, source) in receipts.iter().zip(evidence.iter()) {
@@ -1297,6 +1301,22 @@ mod tests {
                 floor: &floor,
             },
         ];
+        // Each receipt can match its own source bytes while two independently
+        // fingerprinted source bundles fail to form a continuous audit history.
+        let gap_fingerprint = super::fingerprint_review_receipt(
+            &gap_checkpoint,
+            &[b"gap"],
+            &gap_signed,
+            &trusted_key,
+            &floor,
+        )
+        .unwrap_or(receipts[0]);
+        let valid_individual_receipts = [receipts[0], gap_fingerprint];
+        assert_ne!(gap_fingerprint.digest, [0; 32]);
+        assert_eq!(
+            inspect_audit_receipt_fingerprints(&valid_individual_receipts, &gap_evidence),
+            RestartInspection::Deny
+        );
         let gap_receipts = [
             receipts[0],
             ReviewReceipt {
