@@ -325,9 +325,12 @@ pub fn inspect_audit_receipt_fingerprints(
 ) -> RestartInspection {
     if inspect_audit_evidence_budget(evidence) != RestartInspection::ReviewOnly
         || receipts.len() != evidence.len()
+        || inspect_audit_evidence_payload_integrity(evidence) != RestartInspection::ReviewOnly
     {
         return RestartInspection::Deny;
     }
+    // A self-consistent receipt fingerprint is insufficient when the
+    // original payload bytes do not match their claimed checkpoint digests.
     for (receipt, source) in receipts.iter().zip(evidence.iter()) {
         if fingerprint_review_receipt(
             source.checkpoints,
@@ -721,6 +724,30 @@ mod tests {
         };
         assert_eq!(
             inspect_audit_evidence_signers(&[unpaired_signer_source]),
+            RestartInspection::Deny
+        );
+        // A caller may forge a new matching receipt fingerprint from changed
+        // payload bytes without updating their original checkpoint digest.
+        // Direct fingerprint inspection must reject this discrepancy.
+        let tampered_payloads: &[&[u8]] = &[b"altered"];
+        let tampered_receipt = super::fingerprint_review_receipt(
+            &previous_checkpoints,
+            tampered_payloads,
+            &previous_signed,
+            &key,
+            &previous_floor,
+        )
+        .unwrap_or(fallback);
+        assert_ne!(tampered_receipt.digest, [0; 32]);
+        let tampered_source = RecoveryEvidence {
+            checkpoints: &previous_checkpoints,
+            payloads: tampered_payloads,
+            signed: &previous_signed,
+            trusted_key: &key,
+            floor: &previous_floor,
+        };
+        assert_eq!(
+            inspect_audit_receipt_fingerprints(&[tampered_receipt], &[tampered_source]),
             RestartInspection::Deny
         );
         let sources = [previous_source, current_source];
