@@ -377,7 +377,10 @@ pub fn inspect_segment_signer_consistency(segment: &AuditSegmentEvidence<'_>) ->
     };
     if segment.evidence.len() != segment.receipts.len()
         || inspect_audit_evidence_budget(segment.evidence) != RestartInspection::ReviewOnly
-        || segment.receipts.iter().any(|receipt| receipt.digest == [0; 32])
+        || segment
+            .receipts
+            .iter()
+            .any(|receipt| receipt.digest == [0; 32])
     {
         return RestartInspection::Deny;
     }
