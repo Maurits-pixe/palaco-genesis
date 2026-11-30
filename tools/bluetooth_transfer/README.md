@@ -1,4 +1,14 @@
-# PALACO Bluetooth Offline Transfer — v8.7 DRAFT / HOLD
+# PALACO Bluetooth Offline Transfer — v8.8 DRAFT / HOLD
+
+## v8.8 Complete signed publication dossier lineage and independently pinned rollback check
+
+- `witness_publication_lineage_v88.py` builds a **create-once local SQLite SHA-256-linked journal** for historical v8.7 sender-signed publication handoff packets and receiver-signed acknowledgements. It preserves each packet and acknowledgement's **exact canonical signed bytes** alongside the original external anchor sequence, predecessor, successor, nonce and signer identities.
+- The caller pins the **starting anchor sequence / predecessor / digest**, a separate **latest dossier-history SHA-256**, and independent sender, receiver and three-key anchor reviewer rosters. Each full replay verifies every historical 2-of-3 ANCHORED and PENDING attestation (including a conflicting third), the sender signature and exact receiver-acknowledgement binding. Successive entries must link predecessor-to-successor without missing sequence steps, duplicate nonces or conflicting hashes.
+- `append` first validates the source v8.7 dossier against the **current complete v8.5 custody journal** and then uses `BEGIN IMMEDIATE` plus full previous history replay to reject stale external pins and competing or replayed publication transfers. The history read is purely observational: no external anchor publication.
+- `test_witness_publication_lineage_v88.py` contributes 20 regression cases, covering two sequential dossiers, stale pins, restored database, deleted earlier event, changed embedded signatures with recomputed hashes, untrusted historic identities, conflicting third signed anchor attestation and changed source custody journal. Linux Bluetooth CI executes the suite.
+- **Limitations:** historical replay proves exact signed dossier continuity, **not continued presence of original v8.3 archive bytes** or that an external custodian actually accepted a publication. Caller-supplied pins and rosters must genuinely originate from independent protected storage; simultaneous rollback of all local records and external pins is not detected. The source register and this history journal are not atomically committed together. This module offers no real Bluetooth transport, permission, merge or release authority.
+- **GO-13 HOLD / authorization DENY**; Draft PR only. No merge, installation, publication or deployment.
+
 
 ## v8.7 Dual-signed, receiver-bound pending anchor publication dossier
 
