@@ -1737,6 +1737,79 @@ class SamplingHandoffReceiptLedgerTests(unittest.TestCase):
         self.assertEqual(result["reason"],
                          "transition-1-invalid-anchor-advance-evidence-json-type")
 
+    def _session_bound_complete_bundle_fixture(self):
+        manifests,pins,evidence,digests=self._complete_raw_anchor_bundle_fixture()
+        bundle_pin=mod._complete_bundle_commitment(
+            manifests,pins,evidence,digests,pins[-1])
+        context={"review_session_id":"a"*64,"reviewer_key_sha256":"b"*64,
+                 "review_scope_sha256":"c"*64}
+        session_pin=mod._bundle_review_session_commitment(bundle_pin,context)
+        arguments=(manifests,pins,evidence,digests,pins[-1],bundle_pin)
+        return arguments,context,session_pin
+
+    def test_bundle_review_session_accepts_authenticated_context_offline(self):
+        arguments,context,pin=self._session_bound_complete_bundle_fixture()
+        self.db.unlink()
+        result=mod.verify_review_anchor_complete_json_bundle_for_session(
+            *arguments,context,pin)
+        self.assertTrue(result["advance_chain_valid"])
+        self.assertEqual(result["review_session_id"],context["review_session_id"])
+        self.assertEqual(result["session_commitment_sha256"],pin)
+        self.assertEqual(result["state"],"pending-review")
+        self.assertEqual(result["release_gate"],"HOLD")
+        self.assertFalse(result["authorization_granted"])
+
+    def test_bundle_review_session_rejects_different_session_before_json(self):
+        arguments,context,pin=self._session_bound_complete_bundle_fixture()
+        altered=dict(context,review_session_id="d"*64)
+        with patch.object(mod.json,"loads",
+                          side_effect=AssertionError("decoded wrong session")):
+            result=mod.verify_review_anchor_complete_json_bundle_for_session(
+                *arguments,altered,pin)
+        self.assertFalse(result["advance_chain_valid"])
+        self.assertEqual(result["reason"],
+                         "bundle-review-session-commitment-mismatch")
+
+    def test_bundle_review_session_rejects_different_reviewer_or_scope(self):
+        arguments,context,pin=self._session_bound_complete_bundle_fixture()
+        for field in ("reviewer_key_sha256","review_scope_sha256"):
+            with self.subTest(field=field):
+                altered=dict(context)
+                altered[field]="d"*64
+                result=mod.verify_review_anchor_complete_json_bundle_for_session(
+                    *arguments,altered,pin)
+                self.assertFalse(result["advance_chain_valid"])
+                self.assertEqual(result["reason"],
+                                 "bundle-review-session-commitment-mismatch")
+                self.assertFalse(result["authorization_granted"])
+
+    def test_bundle_review_session_requires_exact_typed_context(self):
+        arguments,context,pin=self._session_bound_complete_bundle_fixture()
+        for invalid in (None,{},dict(context,review_session_id=True),
+                        dict(context,review_scope_sha256="broken"),
+                        dict(context,authorization_granted=True)):
+            with self.subTest(context=invalid):
+                result=mod.verify_review_anchor_complete_json_bundle_for_session(
+                    *arguments,invalid,pin)
+                self.assertFalse(result["advance_chain_valid"])
+                self.assertEqual(result["reason"],
+                                 "missing-independent-bundle-review-session-pins")
+        result=mod.verify_review_anchor_complete_json_bundle_for_session(
+            *arguments,context,None)
+        self.assertEqual(result["reason"],
+                         "missing-independent-bundle-review-session-pins")
+
+    def test_bundle_review_session_rejects_wrong_complete_bundle_pin(self):
+        arguments,context,pin=self._session_bound_complete_bundle_fixture()
+        altered=list(arguments)
+        altered[-1]="f"*64
+        result=mod.verify_review_anchor_complete_json_bundle_for_session(
+            *altered,context,pin)
+        self.assertFalse(result["advance_chain_valid"])
+        self.assertEqual(result["reason"],
+                         "bundle-review-session-commitment-mismatch")
+        self.assertEqual(result["release_gate"],"HOLD")
+
     def test_registered_pending_only(self):
         first=self.record()
         self.assertTrue(first["recorded"])
