@@ -1331,3 +1331,63 @@ def verify_review_anchor_complete_json_bundle_with_pin(
                 latest_receipts=checked["latest_receipts"],
                 head_hash=checked["head_hash"],
                 complete_bundle_sha256=actual)
+
+
+BUNDLE_REVIEW_SESSION_DOMAIN=b"PALACO-SAMPLING-HANDOFF-BUNDLE-REVIEW-SESSION-V1\x00"
+BUNDLE_REVIEW_SESSION_FIELDS={
+    "review_session_id","reviewer_key_sha256","review_scope_sha256"
+}
+
+
+def _bundle_review_session_commitment(bundle_sha256,review_context):
+    """Locally compute a context-bound digest, not independent authority."""
+    payload={"schema_version":"0.1.0",
+             "complete_bundle_sha256":bundle_sha256,
+             "review_context":review_context}
+    raw=json.dumps(payload,sort_keys=True,separators=(",",":"),
+                   ensure_ascii=False,allow_nan=False).encode("utf-8")
+    return hashlib.sha256(BUNDLE_REVIEW_SESSION_DOMAIN+raw).hexdigest()
+
+
+def verify_review_anchor_complete_json_bundle_for_session(
+        raw_manifests,authenticated_anchors,raw_evidence_records,
+        expected_evidence_sha256s,expected_latest_anchor,
+        expected_bundle_sha256,review_context,
+        expected_session_commitment_sha256):
+    """Recheck a full bundle under independently authenticated review context.
+
+    Session id, reviewer key fingerprint, review scope, bundle pin and
+    session commitment must be independently supplied and authenticated.
+    This stateless verifier does not consume a nonce or prevent replay
+    within the *same* review session; caller-owned state is required.
+    """
+    def deny(reason):return _out(advance_chain_valid=False,reason=reason)
+    if (type(review_context) is not dict
+        or set(review_context)!=BUNDLE_REVIEW_SESSION_FIELDS
+        or any(type(review_context[field]) is not str
+               or not handoff.HEX.fullmatch(review_context[field])
+               for field in BUNDLE_REVIEW_SESSION_FIELDS)
+        or type(expected_session_commitment_sha256) is not str
+        or not handoff.HEX.fullmatch(expected_session_commitment_sha256)):
+        return deny("missing-independent-bundle-review-session-pins")
+    if (type(expected_bundle_sha256) is not str
+        or not handoff.HEX.fullmatch(expected_bundle_sha256)):
+        return deny("missing-independent-complete-bundle-pin")
+    actual=_bundle_review_session_commitment(
+        expected_bundle_sha256,review_context)
+    if actual!=expected_session_commitment_sha256:
+        return deny("bundle-review-session-commitment-mismatch")
+    checked=verify_review_anchor_complete_json_bundle_with_pin(
+        raw_manifests,authenticated_anchors,raw_evidence_records,
+        expected_evidence_sha256s,expected_latest_anchor,
+        expected_bundle_sha256)
+    if not checked["advance_chain_valid"]:
+        return deny(checked["reason"])
+    return _out(advance_chain_valid=True,state="pending-review",
+                reason="externally-pinned-bundle-review-session-not-custody",
+                complete_bundle_sha256=expected_bundle_sha256,
+                review_session_id=review_context["review_session_id"],
+                review_scope_sha256=review_context["review_scope_sha256"],
+                session_commitment_sha256=actual,
+                transitions=checked["transitions"],
+                head_hash=checked["head_hash"])
