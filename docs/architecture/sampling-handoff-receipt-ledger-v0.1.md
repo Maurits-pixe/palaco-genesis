@@ -789,3 +789,28 @@ as a public ingestion entry point.
 All outcomes are review-only; no receipt issuance, user permission,
 custody approval, merge, deployment or automated restore is granted.
 GO-13 remains DRAFT / HOLD / DENY.
+
+## Independent read-only session-use ledger inspection (2026-11-30)
+
+`inspect_review_session_use_register(db, expected_head_hash,
+expected_session_count)` adds an independent **read-only**
+full-history validation path for the local review-session register.
+It refuses missing databases instead of creating them, opens SQLite
+with `mode=ro`, checks database integrity and the expected five
+schema columns, validates ordered sequential records, exact
+64-character hexadecimal identifiers/commitments, uniqueness of
+session IDs, and every domain-separated SHA-256 event-chain link.
+The reconstructed final event hash and exact record count must
+match **separately authenticated** independent checkpoints.
+
+Five regression methods cover a valid pinned register without
+modification, stale or incorrect head/count pins, altered local
+commitment evidence, nonexistent registers not created by inspection,
+and malformed pins or schema drift. Any failure returns HOLD/DENY
+rather than changing the local ledger or issuing authorization.
+
+This verifies only a **snapshot** of a local ledger; authenticity
+and anti-rollback depend on externally archived and authenticated
+head/count pins. Inspection cannot attest that no other local copy
+or conflicting multi-host session-use ledger exists. It cannot
+authorize custody, merge, recovery or deployment. GO-13 HOLD/DENY.
