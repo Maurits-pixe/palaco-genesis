@@ -1517,3 +1517,67 @@ def verify_and_record_review_session_use(
                 head_hash=written["head_hash"],
                 complete_bundle_sha256=expected_bundle_sha256,
                 session_commitment_sha256=expected_session_commitment_sha256)
+
+
+def inspect_review_session_use_register(
+        db,expected_head_hash,expected_session_count):
+    """Read-only full local session ledger audit against independent pins.
+
+    A valid digest chain verifies only this local snapshot. The supplied
+    head and exact count MUST come from a trusted, rollback-resistant
+    source independent of the database being inspected.
+    """
+    def deny(reason):return _out(session_register_valid=False,reason=reason)
+    if (type(expected_head_hash) is not str
+        or not handoff.HEX.fullmatch(expected_head_hash)
+        or type(expected_session_count) is not int
+        or not 0<=expected_session_count<=MAX_RECORDS):
+        return deny("missing-independent-session-register-pins")
+    try:
+        path=_path(db)
+        if not path.is_file():
+            return deny("missing-review-session-register")
+        # mode=ro prevents missing-file creation and any SQLite writes.
+        with sqlite3.connect(path.resolve().as_uri()+"?mode=ro",
+                             uri=True,timeout=10) as conn:
+            if conn.execute("PRAGMA integrity_check(1)").fetchone()[0]!="ok":
+                return deny("review-session-register-integrity-failed")
+            tables=conn.execute("""SELECT name FROM sqlite_master
+                WHERE type='table' AND name='review_session_uses'""").fetchall()
+            if len(tables)!=1:
+                return deny("missing-review-session-register-schema")
+            columns=conn.execute(
+                "PRAGMA table_info(review_session_uses)").fetchall()
+            if [(row[1],row[2]) for row in columns]!=[
+                ("sequence","INTEGER"),("review_session_id","TEXT"),
+                ("session_commitment_sha256","TEXT"),
+                ("previous_hash","TEXT"),("event_hash","TEXT")]:
+                return deny("invalid-review-session-register-schema")
+            rows=conn.execute("""SELECT sequence,review_session_id,
+                session_commitment_sha256,previous_hash,event_hash
+                FROM review_session_uses ORDER BY sequence""").fetchall()
+        if len(rows)>MAX_RECORDS:
+            return deny("review-session-register-capacity-exceeded")
+        previous=GENESIS
+        used=set()
+        for sequence,session_id,commitment,link,event_hash in rows:
+            if (type(sequence) is not int or sequence!=len(used)+1
+                or session_id in used or link!=previous
+                or any(type(value) is not str
+                       or not handoff.HEX.fullmatch(value)
+                       for value in (session_id,commitment,link,event_hash))):
+                return deny("review-session-register-integrity-failed")
+            encoded=json.dumps([sequence,session_id,commitment,link],
+                               separators=(",",":"),allow_nan=False).encode("utf-8")
+            if hashlib.sha256(
+                    REVIEW_SESSION_LEDGER_DOMAIN+encoded).hexdigest()!=event_hash:
+                return deny("review-session-register-integrity-failed")
+            used.add(session_id)
+            previous=event_hash
+        if len(rows)!=expected_session_count or previous!=expected_head_hash:
+            return deny("review-session-register-independent-pin-mismatch")
+    except (ValueError,sqlite3.Error,OSError,TypeError,UnicodeError):
+        return deny("review-session-register-read-failed")
+    return _out(session_register_valid=True,state="pending-review",
+                reason="pinned-readonly-review-session-register-not-custody",
+                session_uses=len(rows),head_hash=previous)
