@@ -575,7 +575,15 @@ pub fn inspect_transition_payload_integrity(
     if inspect_transition_evidence_budget(previous, current) != RestartInspection::ReviewOnly {
         return RestartInspection::Deny;
     }
+    // A standalone payload pass must also bind every accompanying receipt
+    // to the original source history. Matching bytes alone do not validate
+    // a fabricated receipt counter or an unannounced signer change.
     for segment in [previous, current] {
+        if inspect_audit_receipt_source_binding(segment.receipts, segment.evidence)
+            != RestartInspection::ReviewOnly
+        {
+            return RestartInspection::Deny;
+        }
         for source in segment.evidence {
             if inspect_restart_chain_payloads(
                 source.checkpoints,
@@ -3143,6 +3151,23 @@ mod tests {
             inspect_transition_payload_integrity(&previous, &current),
             RestartInspection::ReviewOnly
         );
+        // Correct original payloads cannot redeem an invented receipt tip
+        // in a direct transition integrity check.
+        let forged_payload_receipts = [ReviewReceipt {
+            checkpoint_sequence: receipts_current[0].checkpoint_sequence + 1,
+            ..receipts_current[0]
+        }];
+        let forged_payload_current = AuditSegmentEvidence {
+            links: &links_current,
+            receipts: &forged_payload_receipts,
+            evidence: &evidence_current,
+            expected: &expected_current,
+        };
+        assert_eq!(
+            inspect_transition_payload_integrity(&previous, &forged_payload_current),
+            RestartInspection::Deny
+        );
+
         assert_eq!(
             inspect_custodied_audit_transition(
                 &previous,
