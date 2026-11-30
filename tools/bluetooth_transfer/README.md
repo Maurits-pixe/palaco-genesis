@@ -1,4 +1,14 @@
-# PALACO Bluetooth Offline Transfer — v8.4 DRAFT / HOLD
+# PALACO Bluetooth Offline Transfer — v8.5 DRAFT / HOLD
+
+## v8.5 Hash-linked historical archive custody attestations
+
+- `witness_archive_custody_lineage_v85.py` adds a local create-once SQLite custody-history ledger. Each record binds the exact historical v8.4 quorum receipt bytes, the 3-key independently pinned roster, archive nonce, original archive/manifest/inventory SHA-256 commitments and the previous receipt-lineage hash.
+- `append` first independently verifies **the complete original v8.3 archive**, original historical receipt keys, and every supplied v8.4 custodian signature from the source register. Under `BEGIN IMMEDIATE` it then replays all previous events and signatures, checks a **separately retained expected high-water SHA-256**, and rejects duplicate nonce, archive head or signed manifest hash.
+- Every `inspect` replays the **complete** receipt history and verifies all signed 2-of-3 quorums, including a conflicting third signer, against the separately supplied trusted public key roster. Missing records, signatures, altered predecessor links, forged receipt bytes and wrong external anchors fail closed.
+- `test_witness_archive_custody_lineage_v85.py` contributes 18 tests, including multiple historical archives, third-custodian equivocation, replay, source alteration, missing earlier entry, forged historical signature, stale pin and whole-database restoration. Linux Bluetooth CI executes them.
+- **Critical limitations:** the lineage journal retains signed custody receipts and their digest commitments but **does not replicate the original archive files**. Reading its historical entries validates the signatures and chain links, not renewed remote availability of every archived original. The reference does not enforce actual independent custody, compare-and-swap publication to an external anchoring service, crash-safe cross-system synchronization, trusted time, physical write-once protection or real BLE transfer. If both local history and the supposedly independent high-watermark are rolled back, this module cannot detect it.
+- **GO-13 HOLD / authorization DENY**; Draft PR only. No merge, installation, public release or deployment.
+
 
 ## v8.4 Archive custody quorum and conflict detection
 
