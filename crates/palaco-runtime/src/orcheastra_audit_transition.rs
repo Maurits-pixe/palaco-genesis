@@ -407,6 +407,7 @@ pub fn inspect_segment_signer_consistency(segment: &AuditSegmentEvidence<'_>) ->
         if source.checkpoints.len() > MAX_CHAIN_CHECKPOINTS
             || receipt.checkpoint_count != source.checkpoints.len()
             || receipt.checkpoint_sequence != last_checkpoint.sequence
+            || receipt.registry_sequence != key.registry_sequence
             || inspect_restart_chain(source.checkpoints, Some(&source.signed.anchor))
                 != RestartInspection::ReviewOnly
             || key.revoked
@@ -1401,6 +1402,22 @@ mod tests {
         };
         assert_eq!(
             inspect_segment_signer_consistency(&shifted_signer_segment),
+            RestartInspection::Deny
+        );
+        // A receipt's registry revision must name the exact source key
+        // revision, even when both checkpoint counters and signer agree.
+        let mismatched_signer_registry_receipt = [ReviewReceipt {
+            registry_sequence: receipts_previous[0].registry_sequence + 1,
+            ..receipts_previous[0]
+        }];
+        let mismatched_signer_registry_segment = AuditSegmentEvidence {
+            links: &links_previous,
+            receipts: &mismatched_signer_registry_receipt,
+            evidence: &evidence_previous,
+            expected: &expected_previous,
+        };
+        assert_eq!(
+            inspect_segment_signer_consistency(&mismatched_signer_registry_segment),
             RestartInspection::Deny
         );
         // Direct signer inspection must not overlook a missing receipt
@@ -2783,7 +2800,7 @@ mod tests {
         };
         assert_eq!(
             inspect_segment_signer_consistency(&older_registry_segment),
-            RestartInspection::ReviewOnly
+            RestartInspection::Deny
         );
         assert_eq!(
             inspect_transition_signer_continuity(&previous, &older_registry_segment),
