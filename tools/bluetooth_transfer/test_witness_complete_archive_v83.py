@@ -9,7 +9,7 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from test_witness_receipt_lineage_v82 import ReceiptLineageTests, NONCE
 from verify_scm_ci_incident import EvidenceRejected
 from witness_complete_archive_v83 import prepare, inspect
-from witness_continuity_v63 import serialize
+from witness_continuity_v63 import serialize, public_id
 
 
 class CompleteArchiveTests(unittest.TestCase):
@@ -24,11 +24,13 @@ class CompleteArchiveTests(unittest.TestCase):
         self.archive = self.root / "archive"
         self.archive_signer = Ed25519PrivateKey.generate()
         self.bundles = {NONCE: self.fx.fx.fx.bundle}
+        first_exporter = self.fx.fx.fx.exporter.public_key()
+        self.exporters = {public_id(first_exporter): first_exporter}
         self.export()
 
     def export(self):
         prepare(self.archive, self.fx.journal, self.fx.pin, self.bundles,
-                self.archive_signer, self.fx.fx.fx.exporter.public_key(),
+                self.archive_signer, self.exporters,
                 self.fx.fx.fx.fx.senders, self.fx.fx.fx.fx.receivers,
                 self.fx.recipients)
 
@@ -36,7 +38,7 @@ class CompleteArchiveTests(unittest.TestCase):
         return inspect(
             self.archive, self.fx.pin if latest is None else latest,
             self.archive_signer.public_key() if signer is None else signer,
-            self.fx.fx.fx.exporter.public_key(),
+            self.exporters,
             self.fx.fx.fx.fx.senders, self.fx.fx.fx.fx.receivers,
             self.fx.recipients)
 
@@ -49,6 +51,10 @@ class CompleteArchiveTests(unittest.TestCase):
         other, nonce = self.fx.additional()
         self.fx.pin = self.fx.append(other, nonce)["latest_digest"]
         self.bundles[nonce] = other.fx.bundle
+        second_exporter = other.fx.exporter.public_key()
+        self.exporters[public_id(second_exporter)] = second_exporter
+        self.fx.fx.fx.fx.senders.update(other.fx.fx.senders)
+        self.fx.fx.fx.fx.receivers.update(other.fx.fx.receivers)
         self.archive = self.root / "two-bundles"
         self.export()
         self.assertEqual(self.receive()["count"], 2)
