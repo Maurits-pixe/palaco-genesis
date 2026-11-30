@@ -1,4 +1,14 @@
-# PALACO Bluetooth Offline Transfer — v8.2 DRAFT / HOLD
+# PALACO Bluetooth Offline Transfer — v8.3 DRAFT / HOLD
+
+## v8.3 Complete original transfer bundle archival and independent history replay
+
+- `witness_complete_archive_v83.py` creates a local **create-once archive** containing each original v8.0 transfer bundle (signed manifest plus every original entry byte), its corresponding v8.2 signed receipt lineage event, and one signed canonical top-level archive manifest. Archive export is intentionally bounded to **8 full historical receipts**, each containing up to **32 original handoff entries**.
+- Archive creation first verifies the entire source v8.2 receiver lineage with caller-pinned recipients and an **externally supplied latest lineage digest**. It then verifies each original v8.0 manifest, full file inventory, all embedded sender/receiver signatures and the distinct recipient's signed receipt, before copying exact bytes into a private staging folder and atomically renaming that folder into its final location.
+- `inspect` verifies the archive-signing key pinned outside the archive, checks every exact file and directory, requires the external lineage high-watermark, fully verifies each original v8.0 bundle and signed receipt, reconstructs the entire v8.2 receipt lineage into an **in-memory SQLite audit database**, and replays every historical receipt signature and hash link. Missing original documents, unexpected files, modified evidence, unknown keys and wrong anchors are denied.
+- `test_witness_complete_archive_v83.py` adds 16 regressions for single and multiple archived original bundles, missing or modified originals, incomplete history, invalid archive signature, stale external lineage anchor, unexpected directories, overwrite and changed source evidence.
+- **Critical limitations:** all three layers are local reference storage. The archive is not physically write-once, independently retained off-device, or anchored by an external service. The manifest signature does not guarantee completeness if the caller's external lineage head is compromised. Copy and source verification across directories are not a cross-system atomic transaction; symlink/TOCTOU hardening and remote custodian verification need separate review before any production use. Nothing authorizes execution or transport.
+- **GO-13 HOLD / authorization DENY**. Draft PR only. No merge, installation, public release or deployment.
+
 
 ## v8.2 Full signed receiver-receipt lineage with separately anchored high-watermark
 
