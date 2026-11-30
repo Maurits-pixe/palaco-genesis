@@ -1,4 +1,14 @@
-# PALACO Bluetooth Offline Transfer — v8.8 DRAFT / HOLD
+# PALACO Bluetooth Offline Transfer — v8.9 DRAFT / HOLD
+
+## v8.9 Signed complete publication-dossier history export and independent receiver replay
+
+- `witness_publication_export_v89.py` creates a **signed, create-once export folder** with an exact canonical Ed25519 manifest and every original v8.8 publication-dossier history event in ordered `dossier-NNNNNN.json` files, each named and SHA-256-bound in the manifest. The reference export is intentionally limited to **32 records of at most 8192 bytes each**.
+- Prior to export, the entire local v8.8 history is replayed under a consistent database snapshot against a caller-supplied, **independently retained latest history digest**, independent base checkpoint (sequence/previous/head) and pinned signer rosters. The output manifest itself is signed by a separately designated exporter key; creation uses an isolated staging folder and does not overwrite an existing export.
+- A receiver separately supplies its trusted exporter public key, independent high-water history digest, base anchor and sender/receiver/three-anchor-witness public keys. It checks the signed manifest, exact file set and byte hashes, rebuilds a **fresh in-memory SQLite history**, then reruns every v8.8 Ed25519 sender/receiver signature and all historical 2-of-3 anchor attestations, including any conflicting third witness. Re-signed or reordered evidence is not accepted without independently pinned matching history continuity.
+- `test_witness_publication_export_v89.py` adds **19 regressions** including zero/one/two-event history, missing/extra files, invalid signatures, wrong external pins, untrusted signers, symlinks, attempt to hide missing events by re-signing the manifest, and changed historic sender signature with recomputed file and outer-manifest hashes. The Bluetooth Linux CI workflow executes this suite.
+- **Limits:** this bundle contains the original *dossier history records*, not the historic v8.3 original archives. It does not prove real independent publication or retention by external custodians. Exporter and reviewer keys in CI are simulated, and no independent high-water service or BLE transport is implemented. The isolated folder rename does not by itself guarantee crash-safe hardware persistence, race-free source and destination custody, or an atomic cross-system commit. A compromised external pin together with local history can defeat rollback detection.
+- **GO-13 HOLD / authorization DENY**; Draft only. No merge, public release, installation, publication or deployment.
+
 
 ## v8.8 Complete signed publication dossier lineage and independently pinned rollback check
 
