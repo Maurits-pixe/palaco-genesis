@@ -275,7 +275,11 @@ pub fn inspect_audit_receipt_source_binding(
         {
             return RestartInspection::Deny;
         }
-        if receipt.checkpoint_count != source.checkpoints.len()
+        // A zero receipt digest is not a valid content commitment. Do not
+        // allow a direct metadata-only caller to treat such a placeholder
+        // as an admissible review receipt.
+        if receipt.digest == [0; 32]
+            || receipt.checkpoint_count != source.checkpoints.len()
             || receipt.checkpoint_sequence != last.sequence
             || receipt.checkpoint_sequence != source.signed.anchor.sequence
             || receipt.registry_sequence != source.trusted_key.registry_sequence
@@ -1912,6 +1916,16 @@ mod tests {
         }];
         assert_eq!(
             inspect_audit_receipt_source_binding(&receipts, &future_registry_source),
+            RestartInspection::Deny
+        );
+        // A receipt with plausible counters but an absent content
+        // commitment must fail even at the standalone metadata boundary.
+        let missing_commitment = [ReviewReceipt {
+            digest: [0; 32],
+            ..receipts[0]
+        }];
+        assert_eq!(
+            inspect_audit_receipt_source_binding(&missing_commitment, &evidence),
             RestartInspection::Deny
         );
         let wrong_count_receipt = [ReviewReceipt {
