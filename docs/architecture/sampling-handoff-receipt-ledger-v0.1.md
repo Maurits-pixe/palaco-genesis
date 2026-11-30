@@ -727,3 +727,32 @@ register must ensure independently issued unpredictable session IDs,
 anti-rollback persistence, expiration and nonce/single-use tracking.
 The verification result remains pending-review and grants no custody,
 automatic promotion, release, merge or deployment. GO-13 HOLD / DENY.
+
+## Local atomic review-session replay register (2026-11-30)
+
+`initialize_review_session_use_register(db)` explicitly initializes a
+persistent **local** SQLite register of review-session uses. After a
+complete, independently pinned bundle has passed the session-bound
+verifier, `record_review_session_use(db, expected_previous_head,
+expected_previous_count, review_context, expected_session_commitment_sha256)`
+can atomically record that session's use. The function opens an
+`BEGIN IMMEDIATE` transaction, checks SQLite integrity, reconstructs
+and validates its domain-separated SHA-256 event chain, checks the
+caller-authenticated previous head and exact count, and rejects any
+previously used session ID through both the validated history and
+a database UNIQUE constraint. A successful append returns the new
+head/count for independent archival; it **does not** issue a signed
+anchor, automatically authenticate the reviewed bundle, or authorize
+the review. Five regressions cover first use, replay denial, stale
+external head pins, local chain tampering and invalid registers/pins.
+
+**Critical trust boundary:** the write operation is separate from
+full bundle verification. The caller MUST first run the session-bound
+full bundle verifier and MUST authenticate the session commitment
+through an independent trust channel. The local SQLite file alone
+is mutable and could be copied, deleted or rolled back; the caller
+must independently archive its head/count checkpoints and coordinate
+any multiple-host registrations. This is local replay detection,
+not globally unique session issuance, strong rollback resistance,
+authorization, deployment, or proof of physical custody. GO-13 remains
+DRAFT / HOLD / DENY.
