@@ -1,4 +1,14 @@
-# PALACO Bluetooth Offline Transfer — v9.1 DRAFT / HOLD
+# PALACO Bluetooth Offline Transfer — v9.2 DRAFT / HOLD
+
+## v9.2 Signed receipt-history export and complete independent recipient replay
+
+- `witness_publication_receipt_archive_v92.py` creates a **create-once export folder** containing the exact original canonical v9.1 journal events, each of which embeds its **unaltered original v9.0 Ed25519 receiver-signed receipt bytes**. A separate export signing key signs a canonical manifest binding the complete ordered file inventory, SHA-256 per event and the independently supplied journal head.
+- A receiver supplies its **independently retained latest journal SHA-256**, a separately trusted exporter public key, and a pinned roster of all historic receiver signing keys. It checks the signed manifest and exact file set, reconstructs the journal into **fresh in-memory SQLite**, and replays **all** historic Ed25519 receiver signatures, sequence numbers, previous digest links and duplicate/conflicting receipt constraints.
+- The reference archive is limited to **32 journal events**, each at most 16384 bytes. It rejects missing/extra records, symlink entries, noncanonical JSON, forged signatures even with recomputed hashes, wrong public keys, stale history anchors and a re-signed truncated inventory.
+- `test_witness_publication_receipt_archive_v92.py` adds **19 positive/negative regressions**, including zero/one/two historical entries, deletion of an earlier event, forged receiver signatures, changed inventory, signed-manifest truncation attacks and source rollback. Linux Bluetooth CI runs the suite.
+- **Critical limitations:** the export contains the original *receiver receipt commitments*, not the full original v8.9 dossier files or v8.3 source archives. Cryptographic replay does **not** establish continuing availability at independently operated storage. External high-water pins and public keys must be independently managed; the reference does not implement tamper-proof storage, remote custody, atomic cross-system commits, race-free filesystem snapshots, BLE transport, or deployment authorization.
+- **GO-13 HOLD / authorization DENY.** Draft PR only. No merge, installation, public release, publication or deployment.
+
 
 ## v9.1 Full receiver-signed export receipt history with external rollback protection
 
