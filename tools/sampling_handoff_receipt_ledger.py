@@ -1484,3 +1484,36 @@ def record_review_session_use(db,expected_previous_head,
     return _out(session_use_recorded=True,state="pending-review",
                 reason="local-review-session-use-recorded-no-authorization",
                 session_uses=sequence,head_hash=event_hash)
+
+
+def verify_and_record_review_session_use(
+        db,expected_previous_register_head,expected_previous_register_count,
+        raw_manifests,authenticated_anchors,raw_evidence_records,
+        expected_evidence_sha256s,expected_latest_anchor,
+        expected_bundle_sha256,review_context,
+        expected_session_commitment_sha256):
+    """Require full pinned bundle review before recording a local session use.
+
+    No session registration occurs on verification failure. The register
+    append is atomic under its own SQLite transaction; this function
+    does not make external trust-anchor archival atomic with the write.
+    """
+    def deny(reason):return _out(session_use_recorded=False,reason=reason)
+    checked=verify_review_anchor_complete_json_bundle_for_session(
+        raw_manifests,authenticated_anchors,raw_evidence_records,
+        expected_evidence_sha256s,expected_latest_anchor,
+        expected_bundle_sha256,review_context,
+        expected_session_commitment_sha256)
+    if not checked["advance_chain_valid"]:
+        return deny("bundle-review-"+checked["reason"])
+    written=record_review_session_use(
+        db,expected_previous_register_head,expected_previous_register_count,
+        review_context,expected_session_commitment_sha256)
+    if not written["session_use_recorded"]:
+        return deny("session-register-"+written["reason"])
+    return _out(session_use_recorded=True,state="pending-review",
+                reason="verified-bundle-session-use-recorded-not-custody",
+                session_uses=written["session_uses"],
+                head_hash=written["head_hash"],
+                complete_bundle_sha256=expected_bundle_sha256,
+                session_commitment_sha256=expected_session_commitment_sha256)
