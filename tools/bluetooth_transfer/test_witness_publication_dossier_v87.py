@@ -170,7 +170,7 @@ class PublicationDossierTests(unittest.TestCase):
         self.fx.anchored_votes = self.fx.votes(
             "ANCHORED", 1, "0" * 64, self.fx.fx.pin)
         with self.assertRaises(EvidenceRejected):
-            self.fx.inspect([])
+            self.fx.inspect(self.pending)
 
     def test_stored_packet_mutation_denied(self):
         self.store()
