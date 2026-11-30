@@ -397,7 +397,7 @@ pub fn inspect_segment_signer_consistency(segment: &AuditSegmentEvidence<'_>) ->
     }
 
     let mut prior_registry_sequence = 0;
-    for source in segment.evidence {
+    for (source, receipt) in segment.evidence.iter().zip(segment.receipts.iter()) {
         let Some(last_checkpoint) = source.checkpoints.last() else {
             return RestartInspection::Deny;
         };
@@ -405,6 +405,8 @@ pub fn inspect_segment_signer_consistency(segment: &AuditSegmentEvidence<'_>) ->
         // A matching key and final anchor do not make an internally blocked,
         // revoked, uncommitted or broken checkpoint chain reviewable.
         if source.checkpoints.len() > MAX_CHAIN_CHECKPOINTS
+            || receipt.checkpoint_count != source.checkpoints.len()
+            || receipt.checkpoint_sequence != last_checkpoint.sequence
             || inspect_restart_chain(source.checkpoints, Some(&source.signed.anchor))
                 != RestartInspection::ReviewOnly
             || key.revoked
@@ -1370,6 +1372,36 @@ mod tests {
         assert_eq!(
             inspect_segment_signer_consistency(&previous),
             RestartInspection::ReviewOnly
+        );
+        // A legitimate signer cannot make an invented checkpoint count
+        // or tip sequence in a receipt consistent with its original source.
+        let inflated_signer_receipt = [ReviewReceipt {
+            checkpoint_count: receipts_previous[0].checkpoint_count + 1,
+            ..receipts_previous[0]
+        }];
+        let inflated_signer_segment = AuditSegmentEvidence {
+            links: &links_previous,
+            receipts: &inflated_signer_receipt,
+            evidence: &evidence_previous,
+            expected: &expected_previous,
+        };
+        assert_eq!(
+            inspect_segment_signer_consistency(&inflated_signer_segment),
+            RestartInspection::Deny
+        );
+        let shifted_signer_receipt = [ReviewReceipt {
+            checkpoint_sequence: receipts_previous[0].checkpoint_sequence + 1,
+            ..receipts_previous[0]
+        }];
+        let shifted_signer_segment = AuditSegmentEvidence {
+            links: &links_previous,
+            receipts: &shifted_signer_receipt,
+            evidence: &evidence_previous,
+            expected: &expected_previous,
+        };
+        assert_eq!(
+            inspect_segment_signer_consistency(&shifted_signer_segment),
+            RestartInspection::Deny
         );
         // Direct signer inspection must not overlook a missing receipt
         // commitment merely because the original key identity is stable.
