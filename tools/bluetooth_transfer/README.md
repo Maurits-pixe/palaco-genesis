@@ -1,4 +1,13 @@
-# PALACO Bluetooth Offline Transfer — v9.2 DRAFT / HOLD
+# PALACO Bluetooth Offline Transfer — v9.3 DRAFT / HOLD
+
+## v9.3 Receiver-signed exact v9.2 archive intake with replay denial
+
+- `witness_publication_receipt_intake_v93.py` first independently verifies the **complete v9.2 signed receipt-history archive** against an externally retained latest SHA-256, independently pinned archive-exporter public key and all historical recipient public keys. The receiving party then signs an exact canonical commitment binding a caller nonce, manifest-file SHA-256, ordered whole-file inventory SHA-256, archive history head, record count, archive exporter and designated receiver identity, with immutable **HOLD/DENY**.
+- A create-once SQLite reference register uses `BEGIN IMMEDIATE` and uniqueness on nonce, independently pinned history SHA-256 and exact signed-manifest SHA-256. A second intake for the same history is denied even under a different nonce, newly generated export signature or changed recipient. Readback revalidates the full archive and original receiver signature, not merely the stored digest.
+- `test_witness_publication_receipt_intake_v93.py` adds **20 positive and negative regression tests** for full intake, registered readback, duplicate nonce, new nonce on same history, re-signed archive conflict, forged receiver signature, untrusted exporter or receiving key, wrong historical receiver roster, stale external high-water digest and modified/missing/extra original archive files or stored register fields.
+- **Limits:** this is a local reference intake, not proof of durable independent storage or external acknowledgement; no real Bluetooth transfer, remote archival custody or protected external high-water service has been implemented. Two filesystem reads during verification are not an atomic filesystem snapshot, and the local register does not itself prevent rollback if the separate high-water anchor is compromised. It contains original *receipt-history commitments*, not historic v8.9 full dossiers or v8.3 original source archives.
+- **GO-13 HOLD / authorization DENY.** Draft PR only. No merge, installation, public release, publication or deployment.
+
 
 ## v9.2 Signed receipt-history export and complete independent recipient replay
 
