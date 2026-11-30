@@ -36,7 +36,7 @@ class CustodyLineageTests(unittest.TestCase):
             self.path, fx.register, fx.fx.archive, nonce,
             fx.fx.fx.pin, self.pin if expected is None else expected,
             fx.fx.archive_signer.public_key(), fx.fx.exporters,
-            fx.fx.fx.fx.fx.senders, fx.fx.fx.fx.fx.receivers,
+            fx.fx.fx.fx.fx.fx.senders, fx.fx.fx.fx.fx.fx.receivers,
             fx.fx.fx.recipients, self.fx.pinned)
 
     def read(self, latest=None, roster=None):
