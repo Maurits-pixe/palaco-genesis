@@ -93,7 +93,7 @@ def _copy_original(bundle: Path, destination: Path) -> None:
 def prepare(destination: Path, source_lineage: Path,
             independently_pinned_latest: str, bundles: dict[str, Path],
             archive_signer: Ed25519PrivateKey,
-            exporter: Ed25519PublicKey,
+            exporters: dict[str, Ed25519PublicKey],
             senders: dict[str, Ed25519PublicKey],
             handoff_receivers: dict[str, Ed25519PublicKey],
             receipt_recipients: dict[str, Ed25519PublicKey]) -> None:
@@ -119,9 +119,14 @@ def prepare(destination: Path, source_lineage: Path,
             folder.mkdir()
             _copy_original(bundle, folder / "bundle")
             evidence = base64.b64decode(doc["receipt_b64"], validate=True)
+            bundle_manifest = strictly_parse(
+                (folder / "bundle" / "manifest.json").read_bytes(), BUNDLE_FIELDS)
+            exporter_id = bundle_manifest["exporter_id"]
+            if type(exporter_id) is not str or exporter_id not in exporters:
+                raise EvidenceRejected("original bundle exporter not independently pinned")
             verified = verify_receipt(
                 folder / "bundle", evidence, nonce, doc["latest_digest"],
-                exporter, senders, handoff_receivers,
+                exporters[exporter_id], senders, handoff_receivers,
                 receipt_recipients[doc["receiver_id"]])
             if (verified["manifest_sha256"] != doc["manifest_sha256"]
                     or verified["inventory_sha256"] != doc["inventory_sha256"]):
@@ -147,7 +152,7 @@ def prepare(destination: Path, source_lineage: Path,
 
 def inspect(directory: Path, independently_pinned_latest: str,
             trusted_archive_signer: Ed25519PublicKey,
-            exporter: Ed25519PublicKey,
+            exporters: dict[str, Ed25519PublicKey],
             senders: dict[str, Ed25519PublicKey],
             handoff_receivers: dict[str, Ed25519PublicKey],
             receipt_recipients: dict[str, Ed25519PublicKey]) -> dict:
@@ -209,12 +214,17 @@ def inspect(directory: Path, independently_pinned_latest: str,
                     or event["receiver_id"] not in receipt_recipients):
                 raise EvidenceRejected("archive receiver binding mismatch")
             bundle = folder / "bundle"
+            bundle_manifest = strictly_parse(
+                (bundle / "manifest.json").read_bytes(), BUNDLE_FIELDS)
+            exporter_id = bundle_manifest["exporter_id"]
+            if type(exporter_id) is not str or exporter_id not in exporters:
+                raise EvidenceRejected("archived exporter not independently pinned")
             verified = inspect_bundle(bundle, event["latest_digest"],
-                                      exporter, senders, handoff_receivers)
+                                      exporters[exporter_id], senders, handoff_receivers)
             signed_receipt = base64.b64decode(event["receipt_b64"], validate=True)
             received = verify_receipt(
                 bundle, signed_receipt, event["nonce"], event["latest_digest"],
-                exporter, senders, handoff_receivers,
+                exporters[exporter_id], senders, handoff_receivers,
                 receipt_recipients[event["receiver_id"]])
             if (verified["latest_digest"] != received["latest_digest"]
                     or received["inventory_sha256"] != event["inventory_sha256"]
