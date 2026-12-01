@@ -719,6 +719,20 @@ mod tests {
         }
     }
 
+    // Test-only witness: accepts only the preceding endpoint and records
+    // calls. A rejected current endpoint must deny the full transition.
+    struct FirstOnlyWitness(AuditChainExpectation, std::cell::Cell<usize>);
+    impl AuditCustodyWitness for FirstOnlyWitness {
+        fn verify_expectation(&self, expected: &AuditChainExpectation) -> CustodyVerdict {
+            self.1.set(self.1.get() + 1);
+            if *expected == self.0 {
+                CustodyVerdict::Verified
+            } else {
+                CustodyVerdict::Denied
+            }
+        }
+    }
+
     struct CountingWitness(std::cell::Cell<usize>);
     impl AuditCustodyWitness for CountingWitness {
         fn verify_expectation(&self, _expected: &AuditChainExpectation) -> CustodyVerdict {
@@ -3073,6 +3087,20 @@ mod tests {
             inspect_transition_monotonicity(&previous, &current),
             RestartInspection::ReviewOnly
         );
+        // Both independently supplied custody endpoints must be verified:
+        // acceptance of the previous segment cannot authorize the next.
+        let first_only_witness =
+            FirstOnlyWitness(expected_previous, std::cell::Cell::new(0));
+        assert_eq!(
+            inspect_custodied_audit_transition(
+                &previous,
+                &current,
+                Some(&first_only_witness),
+                &verifier,
+            ),
+            RestartInspection::Deny
+        );
+        assert_eq!(first_only_witness.1.get(), 2);
         let witness = TestWitness([expected_previous, expected_current]);
         assert_eq!(
             inspect_custodied_audit_transition(&previous, &current, Some(&witness), &verifier),
