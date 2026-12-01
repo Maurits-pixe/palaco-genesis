@@ -160,7 +160,7 @@ class SignedReceiptHistoryLineageTests(unittest.TestCase):
 
     def test_source_receipt_mutation_denied(self):
         with sqlite3.connect(self.fx.register) as con:
-            con.execute("UPDATE received_intake_exports SET receipt=x'0102'")
+            con.execute("UPDATE received_receipt_history_exports SET receipt=x'0102'")
         with self.assertRaises(EvidenceRejected):
             self.save()
 
