@@ -1,4 +1,13 @@
-# PALACO Bluetooth Offline Transfer — v9.5 DRAFT / HOLD
+# PALACO Bluetooth Offline Transfer — v9.6 DRAFT / HOLD
+
+## v9.6 Receiver-signed exact v9.5 archive-intake export with replay rejection
+
+- `witness_publication_archive_intake_v96.py` independently verifies the **entire v9.5 signed archive-intake history export** against a caller-retained latest SHA-256, independently pinned exporter key and historical recipient roster. The receiving party creates a canonical Ed25519 signature binding the exact export-manifest SHA-256, SHA-256 of the entire ordered file inventory, latest chain head, event count, nonce, exporter and receiver public-key identities. All outcomes remain **HOLD/DENY**.
+- A create-once local SQLite register uses `BEGIN IMMEDIATE` and uniqueness on nonce, independently pinned history head and exact manifest hash. A repeat receipt for the same history is refused **even under a different nonce and a newly re-signed manifest**. Every readback rechecks the full original export and receiver signature, not just stored metadata.
+- `test_witness_publication_archive_intake_v96.py` adds **20 regression cases** covering correct receipt and readback, duplicate and alternate nonces, replaced signer, wrong external history anchor, missing trust roster, forged signature, missing/extra/altered original files and tampered stored receipt/inventory or receiver. Linux Bluetooth CI runs them.
+- **Trust limitations:** this local reference receipt **does not** prove that an independently operated remote system retained any files. The v9.5 export contains v9.4 signed receipt commitments but not original v9.2 archive files or v8.3 original source archives. Neither actual Bluetooth transfer nor independently controlled durable storage, external high-water service, cross-system atomic transactions or race-free filesystem snapshots are implemented; independent keys and high-water marks must be genuinely preserved out of band.
+- **GO-13 HOLD / authorization DENY.** Draft PR only. No merge, installation, public release, publication or deployment.
+
 
 ## v9.5 Signed complete archive-intake history export and independent replay
 
