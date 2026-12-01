@@ -582,9 +582,12 @@ pub fn inspect_transition_payload_integrity(
     // change, or disconnected checkpoint boundary between the two segments.
     // A standalone payload pass must bind every receipt to its exact
     // original-source fingerprint, not just its counters and metadata.
+    // Audit-chain links and expected endpoints must also match those receipts.
     // These checks are deterministic and invoke no external verifier.
     for segment in [previous, current] {
-        if inspect_audit_receipt_source_binding(segment.receipts, segment.evidence)
+        if inspect_bound_audit_receipts(segment.links, segment.receipts, Some(segment.expected))
+            != RestartInspection::ReviewOnly
+            || inspect_audit_receipt_source_binding(segment.receipts, segment.evidence)
             != RestartInspection::ReviewOnly
             || inspect_audit_receipt_fingerprints(segment.receipts, segment.evidence)
                 != RestartInspection::ReviewOnly
@@ -3221,6 +3224,12 @@ mod tests {
             evidence: &evidence_current,
             expected: &wrong_expected,
         };
+        // Exact payloads and receipts are insufficient if the expected
+        // audit-chain endpoint does not bind to those submitted links.
+        assert_eq!(
+            inspect_transition_payload_integrity(&previous, &wrong_current),
+            RestartInspection::Deny
+        );
         assert_eq!(
             inspect_custodied_audit_transition(
                 &previous,
