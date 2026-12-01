@@ -756,6 +756,25 @@ mod tests {
         }
     }
 
+    // Deliberately test-only: accepts the first segment's message and
+    // rejects the second. Real signature authentication is external.
+    struct FirstOnlyVerifier(Vec<u8>, std::cell::Cell<usize>);
+    impl Ed25519Verifier for FirstOnlyVerifier {
+        fn verify(
+            &self,
+            _key: &[u8; 32],
+            message: &[u8],
+            _signature: &[u8; 64],
+        ) -> SignatureVerdict {
+            self.1.set(self.1.get() + 1);
+            if message == self.0.as_slice() {
+                SignatureVerdict::Valid
+            } else {
+                SignatureVerdict::Invalid
+            }
+        }
+    }
+
     struct RejectVerifier;
     impl Ed25519Verifier for RejectVerifier {
         fn verify(
@@ -3144,6 +3163,23 @@ mod tests {
             ),
             RestartInspection::Deny
         );
+        assert_eq!(never_called.0.get(), 0);
+        // Verify both source signatures before consulting any custody
+        // witness: a valid first signature cannot mask a rejected second.
+        let first_only_verifier = FirstOnlyVerifier(
+            anchor_message_v2(&signed_previous.anchor, &key).unwrap_or_default(),
+            std::cell::Cell::new(0),
+        );
+        assert_eq!(
+            inspect_custodied_audit_transition(
+                &previous,
+                &current,
+                Some(&never_called),
+                &first_only_verifier,
+            ),
+            RestartInspection::Deny
+        );
+        assert_eq!(first_only_verifier.1.get(), 2);
         assert_eq!(never_called.0.get(), 0);
         // The second segment's corrupted bytes must be rejected before any
         // verifier call on the otherwise valid first segment.
