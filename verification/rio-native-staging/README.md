@@ -14,7 +14,7 @@ npm ci --prefix native-staging --ignore-scripts --no-audit --no-fund
 npm run test:ci
 ```
 
-`test:ci` executes regression/PGlite tests, native standalone assertions, the native multi-connection suite and the One source/composition/statement-issuer/software-signer/lifecycle/handover/key-and-registry/cancellation/reporting/controller/history/service/draining checks described below. Any failed phase, incomplete scenario count or missing evidence fails the process. `evidence/CI-RESULT-v314.json` binds results to the PR source head, source-file hashes and transcript hashes. CI uploads only synthetic result files and test transcripts; no database directory, passwords or private keys are uploaded. The fixture's permissive single-tenant RLS policies are unsuitable for production.
+`test:ci` executes regression/PGlite tests, native standalone assertions, the native multi-connection suite and the One source/composition/statement-issuer/software-signer/lifecycle/handover/key-and-registry/cancellation/reporting/controller/history/service/draining checks described below. Any failed phase, incomplete scenario count or missing evidence fails the process. `evidence/CI-RESULT-v315.json` binds results to the PR source head, source-file hashes and transcript hashes. CI uploads only synthetic result files and test transcripts; no database directory, passwords or private keys are uploaded. The fixture's permissive single-tenant RLS policies are unsuitable for production.
 
 ## Source continuity and status
 
@@ -732,4 +732,39 @@ Ten focused tests check port separation/exact configuration, unchanged validated
 
 The private projection is still created only by the disposable v313 fixture. This adds no real One IdP, enrollment, production schema compatibility, migration, public deployment or remote TLS evidence. Source drain is not an authorization or OS isolation boundary. Earlier SQL policy/lease trust, signed-source freshness, receipt-domain and software-key custody limits remain unchanged.
 
-test:ci now uses run-ci-v314.mjs, requires all six new native records and all preserved suites, and writes evidence/CI-RESULT-v314.json. AI review through three lenses by one assistant: TRIAS separates authentication facts from source lifecycle control and issuance; ORACLE requires actual backend settlement and refusal before providers; MENTOR gives the host one terminal completion promise without confusing source drain with pool disposal. These are not independent approvals. DRAFT; acceptance HOLD; authorization NONE; productionReady false.
+The preserved run-ci-v314.mjs requires all six new native records and all preserved suites, and writes evidence/CI-RESULT-v314.json. AI review through three lenses by one assistant: TRIAS separates authentication facts from source lifecycle control and issuance; ORACLE requires actual backend settlement and refusal before providers; MENTOR gives the host one terminal completion promise without confusing source drain with pool disposal. These are not independent approvals. DRAFT; acceptance HOLD; authorization NONE; productionReady false.
+
+
+## Fixed PostgreSQL inspection-host assembly (v315)
+
+createRioPostgresInspectionHostV315 composes the existing v314 PostgreSQL session source, v309 managed inspection service, v310 host lifecycle and v311 direct HTTPS bridge. It binds the source to the private bridge context itself and gives its authenticated-session callback to the managed service. Caller-supplied source/context/authentication/inspection substitutes are not accepted. The asynchronous constructor completes actual signer key/registry assessment before returning; session/One SQL leases and host stop/disposal callbacks are not invoked during successful construction.
+
+| Configuration | Contract |
+| --- | --- |
+| Root, exactly 12 own data fields | tenantRef, allowedOrigin, issuerKey, privateSigningKey, readIssuerKeyState, acquireSessionReadConnection, acquireOneReadConnection, receiptServices, now, limits, stopHttpAdmission, releaseHostResources |
+| Limits, exactly five fields | requestTimeoutMs 10–30000; maxConcurrentInspections, maxConcurrentSignatures, maxConcurrentSessionLookups and maxConcurrentTransportRequests each 1–16 |
+| Shared dependencies | One tenant/origin/clock and issuer register; preserved independent source/receipt key pins and exact receipt-service contract |
+| External host ownership | Caller configures the actual HTTPS listener, strict parsing/certificate/timeouts and dedicated SQL leases/pools; its stop and disposal callbacks confirm those external actions |
+
+Root data/callbacks and nested limits are captured before asynchronous assessment. v309 snapshots issuer/receipt/pin data before its first await. Configuration accessors and unexpected override fields are refused. Failed assembly closes any privately constructed source/service/bridge before rejecting with a fixed message; it does not dispose caller-owned resources or create a listener. The temporary root private-key configuration reference is cleared after the assembly attempt; software signer custody limits remain unchanged.
+
+| Public port | Available operations |
+| --- | --- |
+| transport | handleIncoming for a paired native IncomingMessage/ServerResponse |
+| control | getStatus and one stable aggregate close promise |
+| signerControl | getStatus, getLastAttemptResult, retireGeneration, installReplacement and cancelReplacement |
+| Internal only | Bound Fetch inspection route, transport context, raw authenticated-session source and source/service/bridge close ports |
+
+The listener should receive only transport.handleIncoming. Trusted management code receives the control/signerControl ports. There is no raw signing operation or signer-only close path. Selected management preserves controller/history binding, key correspondence, shared-registry checks and generation retirement. Once aggregate close begins, mutation commands are refused before command getters or providers, including reentrant commands from a host callback.
+
+Aggregate close first makes host admission terminal, closes owned bridge/source admission and invokes the trusted external listener-stop callback. It starts the managed service drain concurrently. The combined admission barrier uses allSettled: a rejected external stop cannot bypass still-pending bridge/source completion. All barriers must settle, and owned source/transport counts must be zero before admission stop is confirmed. v310 then confirms service/signer drain before invoking releaseHostResources once.
+
+The aggregate completion resolves with frozen host/source/service/transport status. A failed external stop produces HELD and skips disposal after owned drains settle. A failed disposal produces HELD with resource release unconfirmed. Repeated or reentrant close shares the same completion; there is no automatic retry. Own source CLOSED confirms tracked callback settlement, and external stop/disposal confirmations still rely on trusted host callback semantics. A never-settling callback keeps completion pending. No forced timeout, universal pool-release proof or OS isolation is supplied.
+
+Twelve focused tests cover exact/static/accessor rejection; assessed frozen port surfaces; initial registry failure without host-resource effects; native transport and missing-session guards; capture across asynchronous initialization; terminal close and management refusal; pending external stop; stop/disposal failures; reentrant close; pending replacement assessment; and shared-registry/history-preserving signer management.
+
+Six additional native scenarios use the single new factory with actual certificate-checked local TLS 1.3, the private PostgreSQL projection, One SQL reader, signed source and Ed25519 receipt chain. They verify complete inspection; transport/cookie refusal before projection acquisition; real SQL-registry signer replacement through the same transport; external listener-stop failure while an actual backend is retained; returned HTTPS 504 followed by source/service/transport drain before real resource disposal; and private terminal status with unchanged One/key/projection state. The stop-failure helper deliberately leaves the disposable listener running, while its owned bridge refuses further HTTP requests with 503; the main host is restored for normal shutdown. This tests the distinction between owned admission closure and unconfirmed external listener stop.
+
+The session projection and existing One column contracts are still synthetic disposable fixtures. The factory adds no One login, enrollment, production migration, public listener/certificate deployment or remote TLS evidence. Real current One compatibility and production key custody remain unverified. Earlier lease/policy trust, session freshness/continuity, receipt-domain and software-key limits are preserved.
+
+test:ci uses run-ci-v315.mjs, requires all six new native records and all preserved suites, and writes evidence/CI-RESULT-v315.json. AI review through three lenses by one assistant: TRIAS binds the private context/source to the selected transport and separates lifecycle/signer ports from authentication authority; ORACLE requires actual SQL-registry replacement and retained-backend evidence after a failed external stop; MENTOR gives the host one assembly and completion while preserving HELD for unconfirmed external effects. These are not independent approvals. DRAFT; acceptance HOLD; authorization NONE; productionReady false.
