@@ -17,7 +17,7 @@ from witness_publication_archive_intake_lineage_v97 import initialize as initial
 
 class IntakeReceiptHistoryExportTests(unittest.TestCase):
     def setUp(self):
-        self.fx = SignedIntakeExportLineageTests(methodName="test_empty_history")
+        self.fx = SignedIntakeExportLineageTests(methodName="test_empty_history_genesis")
         self.fx.setUp()
         self.addCleanup(self.fx.doCleanups)
         self.fx.pin = self.fx.save()["latest_digest"]
