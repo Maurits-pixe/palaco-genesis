@@ -1,4 +1,13 @@
-# PALACO Bluetooth Offline Transfer — v9.4 DRAFT / HOLD
+# PALACO Bluetooth Offline Transfer — v9.5 DRAFT / HOLD
+
+## v9.5 Signed complete archive-intake history export and independent replay
+
+- `witness_publication_archive_export_v95.py` creates a **create-once signed export directory** containing every original canonical v9.4 intake-history event, including its **unaltered original v9.3 Ed25519 receiver-signed archive receipt**. A separate export identity signs the canonical manifest with exact ordered filenames, SHA-256 for each event, count and the caller's independently retained latest journal SHA-256.
+- Independent verification requires an **externally pinned history head**, an **independently trusted exporter public key**, and a pinned roster of historic receiving public keys. The receiver checks the exact file set, signed manifest, SHA-256 inventory, event order and sizes; reconstructs a **fresh in-memory SQLite history**; and replays **all** historic Ed25519 receiver signatures, sequence numbers, predecessor hashes and duplicate/conflicting receipt constraints.
+- Bounded reference: **32 exported records**, each up to **16,384 bytes**. `test_witness_publication_archive_export_v95.py` adds **19 positive/negative regressions**, including zero/one/two events, missing/extra file, symlink, invalid manifest or historical receiver signature with recomputed hashes, re-signed truncation attempt, altered signed inventory and stale external head. The Bluetooth Linux workflow runs them.
+- **Limitations:** the export contains original **receipt commitments**, not all v9.2 archive bytes or historic v8.3 original source files. A valid verified receipt does **not** prove continued independent physical custody. The signed export does not implement a protected external high-water service, real Bluetooth transmission, production release, atomic cross-system commits, or race-free hardware durable file publication; externally pinned keys and high-watermarks must be truly independent.
+- **GO-13 HOLD / authorization DENY.** Draft PR only. No merge, installation, public release, publication or deployment.
+
 
 ## v9.4 Complete signed archive-intake history and independently pinned rollback checks
 
