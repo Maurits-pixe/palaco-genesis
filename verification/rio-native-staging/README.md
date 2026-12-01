@@ -14,7 +14,7 @@ npm ci --prefix native-staging --ignore-scripts --no-audit --no-fund
 npm run test:ci
 ```
 
-`test:ci` executes regression/PGlite tests, native standalone assertions, the native multi-connection suite and the One source/composition/statement-issuer/software-signer/lifecycle/handover/key-and-registry/cancellation/reporting/controller/history/service/draining checks described below. Any failed phase, incomplete scenario count or missing evidence fails the process. `evidence/CI-RESULT-v317.json` binds results to the PR source head, source-file hashes and transcript hashes. CI uploads only synthetic result files and test transcripts; no database directory, passwords or private keys are uploaded. The fixture's permissive single-tenant RLS policies are unsuitable for production.
+`test:ci` executes regression/PGlite tests, native standalone assertions, the native multi-connection suite and the One source/composition/statement-issuer/software-signer/lifecycle/handover/key-and-registry/cancellation/reporting/controller/history/service/draining checks described below. Any failed phase, incomplete scenario count or missing evidence fails the process. `evidence/CI-RESULT-v318.json` binds results to the PR source head, source-file hashes and transcript hashes. CI uploads only synthetic result files and test transcripts; no database directory, passwords or private keys are uploaded. The fixture's permissive single-tenant RLS policies are unsuitable for production.
 
 ## Source continuity and status
 
@@ -815,6 +815,34 @@ Six native scenarios use the new runtime with actual certificate-checked TLS and
 
 These native fault signals are explicit trusted host reports. No OS listener failure is induced and no raw Node error event is injected. The common latch's native-observation mapping is covered by focused tests; native OS event delivery remains unverified. Each runtime owns a separately registered fixture resource connection, closed after its own drain; the shared receipt-query connection belongs to the surrounding fixture and is closed after both runtime lifetimes. This evidence does not certify every possible host resource/pool.
 
-All prior local-listener, session/lease/policy, receipt-domain and software-key limits persist. There is still no real One IdP/login/enrollment, production schema compatibility, public deployment or remote TLS evidence. test:ci uses run-ci-v317.mjs, requires all six new native records and preserved suites, and writes evidence/CI-RESULT-v317.json.
+All prior local-listener, session/lease/policy, receipt-domain and software-key limits persist. There is still no real One IdP/login/enrollment, production schema compatibility, public deployment or remote TLS evidence. The preserved run-ci-v317.mjs requires all six new native records and preserved suites, and writes evidence/CI-RESULT-v317.json.
 
 AI review through three lenses by one assistant: TRIAS binds fault notification to one runtime lifetime without granting identity/issuance authority; ORACLE distinguishes a trusted notification from an induced OS fault and requires actual socket/provider settlement; MENTOR preserves one first report and terminal completion without stale commands or silent late-close success. These are not independent approvals. DRAFT; acceptance HOLD; authorization NONE; productionReady false.
+
+
+## Controllable asynchronous startup (v318)
+
+createRioLoopbackStartupV318 returns a frozen controller synchronously after root/TLS validation and starts the existing host assessment in an internal tracked task. Its ready promise, aggregate control and selected signerControl are available while that assessment is pending. The exact port/TLS/host configuration and local listener limits remain the v316/v317 contracts. This is a new API; earlier asynchronous constructors are preserved.
+
+| Startup outcome | Meaning of ready | Listener/resource handling |
+| --- | --- | --- |
+| PENDING | Promise not yet fulfilled; actual startup task is still running | Host assessment or listener bind is pending |
+| STARTED | Fixed immutable startup result confirms a successful listen | Current operational state is read from control.getStatus |
+| CANCELLED | Close was requested before ready; admitted startup work and cleanup have settled | A stop during assessment skips listener bind and closes the constructed host |
+| FAILED | Initialization failed; fixed startup result includes cleanupState | No raw exception diagnostic; constructed host is closed, unassembled caller resources remain caller-owned |
+
+The ready promise resolves once with STARTED, CANCELLED or FAILED; asynchronous provider/bind failures are represented as data rather than rejected promises. Invalid root/port/TLS configuration still throws synchronously before provider work. Nested host validation is performed by the preserved assembly and can produce FAILED. Status exposes startup outcome, phase, inFlight, closeRequestedBeforeReady, failureObserved and cleanupState, plus existing listener/host/failure status.
+
+control.close sets admission/cancellation intent synchronously and always returns one aggregate completion promise. While initial registry/key assessment is pending, startup remains tracked and close remains pending until the actual callback and private construction settle. A successful assessment after that stop request closes its constructed host without invoking listen. There is no forced provider abort, artificial timeout or abandoned startup promise. A never-returning callback keeps both readiness and close pending, while status shows STOPPING and no listener binding.
+
+If listen was already requested before close, its actual listening/error result is awaited and then the listener is stopped. A brief loopback bind can therefore occur in that race; authentication dispatch is blocked while startup is pending or close is requested, and completion still waits actual socket/host drain. This bind-in-progress cancellation timing is not separately exercised by the native scenarios. No successful readiness is reported after a pre-ready stop.
+
+Selected signer mutation and host fault reports are refused before readiness without command getters or provider work. After STARTED, v317 runtime-scoped fault reporting and v315 management remain available. A runtime fault does not rewrite the historical STARTED ready result; live/terminal status can become HELD while ready retains its original startup observation. Fault reports are sealed before aggregate close resolves.
+
+Construction failures set fixed HTTPS_RUNTIME_STARTUP_FAILED and terminal HELD. cleanupState distinguishes CLOSED/HELD for an assembled host, NOT_ASSEMBLED when no host was returned, and NOT_CONFIRMED if cleanup itself cannot be confirmed. Caller-owned resources are not disposed merely because an assembly that never returned a host failed. Registered host resources are disposed only after their own constructed host drain.
+
+Six focused tests cover synchronous exact/accessor/port/PEM/callback validation and fixed TLS parsing errors before provider/resource effects. Six native scenarios add a reachable synchronous controller while an actual SQL-backed issuer-register callback retains its backend; stop before readiness with no bind and actual deferred cleanup; an injected provider exception after real register SQL, yielding a fixed FAILED result without unassembled resource disposal; successful readiness and actual certificate-checked TLS/projection/One/receipt inspection; runtime fault shutdown while SQL is held after HTTP 504 without rewriting STARTED; and settled private startup outcomes with unchanged One/key/projection state.
+
+The failed-provider scenario injects a host callback exception after successful SQL, not a PostgreSQL engine fault. Each constructed host has a separately registered fixture resource connection. The fixture explicitly disposes the unassembled failed startup's caller-owned connection, and owns the shared receipt-query connection until all startup lifetimes finish. No native OS listener fault is induced. Existing session/lease/policy, receipt-domain, local-only and software-key limits persist; real One login/IdP/enrollment, production schema compatibility, public deployment and remote TLS remain unverified.
+
+test:ci uses run-ci-v318.mjs, requires all six new native records and preserved suites, and writes evidence/CI-RESULT-v318.json. AI review through three lenses by one assistant: TRIAS withholds transport and mutation admission before readiness without issuing authority; ORACLE requires a real held registry backend, no bind before cancelled assessment settlement and explicit cleanup ownership; MENTOR separates startup observations from operational status and gives the owner a usable stop control while actual work remains pending. These are not independent approvals. DRAFT; acceptance HOLD; authorization NONE; productionReady false.
