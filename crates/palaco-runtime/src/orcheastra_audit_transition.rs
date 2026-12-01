@@ -775,8 +775,8 @@ mod tests {
         }
     }
 
-    // Deliberately test-only: accepts the first segment's message and
-    // rejects the second. Real signature authentication is external.
+    // Deliberately test-only: accepts one selected anchor message and
+    // rejects the other. Real signature authentication is external.
     struct FirstOnlyVerifier(Vec<u8>, std::cell::Cell<usize>);
     impl Ed25519Verifier for FirstOnlyVerifier {
         fn verify(
@@ -3239,6 +3239,24 @@ mod tests {
             RestartInspection::Deny
         );
         assert_eq!(first_only_verifier.1.get(), 2);
+        assert_eq!(never_called.0.get(), 0);
+        // Rejecting the preceding signature must short-circuit the second
+        // signature and all custody callbacks, even when the second message
+        // would otherwise be accepted by this test-only adapter.
+        let second_only_verifier = FirstOnlyVerifier(
+            anchor_message_v2(&signed_current.anchor, &key).unwrap_or_default(),
+            std::cell::Cell::new(0),
+        );
+        assert_eq!(
+            inspect_custodied_audit_transition(
+                &previous,
+                &current,
+                Some(&never_called),
+                &second_only_verifier,
+            ),
+            RestartInspection::Deny
+        );
+        assert_eq!(second_only_verifier.1.get(), 1);
         assert_eq!(never_called.0.get(), 0);
         // The second segment's corrupted bytes must be rejected before any
         // verifier call on the otherwise valid first segment.
