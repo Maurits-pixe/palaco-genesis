@@ -14,7 +14,7 @@ npm ci --prefix native-staging --ignore-scripts --no-audit --no-fund
 npm run test:ci
 ```
 
-`test:ci` executes regression/PGlite tests, native standalone assertions, the native multi-connection suite and the One source/composition/statement-issuer/software-signer/lifecycle/handover/key-and-registry/cancellation/reporting/controller/history/service/draining checks described below. Any failed phase, incomplete scenario count or missing evidence fails the process. `evidence/CI-RESULT-v319.json` binds results to the PR source head, source-file hashes and transcript hashes. CI uploads only synthetic result files and test transcripts; no database directory, passwords or private keys are uploaded. The fixture's permissive single-tenant RLS policies are unsuitable for production.
+`test:ci` executes regression/PGlite tests, native standalone assertions, the native multi-connection suite and the One source/composition/statement-issuer/software-signer/lifecycle/handover/key-and-registry/cancellation/reporting/controller/history/service/draining checks described below. Any failed phase, incomplete scenario count or missing evidence fails the process. `evidence/CI-RESULT-v320.json` binds results to the PR source head, source-file hashes and transcript hashes. CI uploads only synthetic result files and test transcripts; no database directory, passwords or private keys are uploaded. The fixture's permissive single-tenant RLS policies are unsuitable for production.
 
 ## Source continuity and status
 
@@ -873,6 +873,36 @@ Eight focused tests cover exact/canonical configuration, scoped purpose contexts
 
 The native provider reacts to AbortSignal after real SQL but intentionally waits a separate fixture cleanup gate before releasing its PostgreSQL client. This proves stop delivery and actual callback settlement are distinct. A cooperative and an ignored initial cancellation leave no assembled host; the fixture explicitly disposes those caller-owned connections. The unrelated-error startup is also unassembled and fixture-owned. The one constructed runtime releases its registered connection through normal host drain; the shared receipt-query connection remains fixture-owned.
 
-No PostgreSQL engine fault or OS listener fault is induced. Prior local-only listener, bind-in-progress timing, session/lease/policy, receipt-domain and software-key limits persist. There is still no real One IdP/login/enrollment, production schema compatibility, public deployment or remote TLS evidence. test:ci uses run-ci-v319.mjs, requires all six new native records and preserved suites, and writes evidence/CI-RESULT-v319.json.
+No PostgreSQL engine fault or OS listener fault is induced. Prior local-only listener, bind-in-progress timing, session/lease/policy, receipt-domain and software-key limits persist. There is still no real One IdP/login/enrollment, production schema compatibility, public deployment or remote TLS evidence. The preserved run-ci-v319.mjs requires all six new native records and preserved suites, and writes evidence/CI-RESULT-v319.json.
 
 AI review through three lenses by one assistant: TRIAS binds cooperative stop to the configured issuer provider and one runtime without granting authority; ORACLE requires a real backend to remain held after signal delivery and distinguishes ignored stop from unrelated failure; MENTOR exposes stop cooperation without claiming forced cancellation or hiding ownership obligations. These are not independent approvals. DRAFT; acceptance HOLD; authorization NONE; productionReady false.
+
+
+## Immutable listener bind outcome (v320)
+
+createRioLoopbackStartupV320 preserves the v319 startup controller and records one bounded listener-bind attempt. The frozen report is scoped to runtimeId, literal 127.0.0.1 and the configured fixed port. It is included in current status and the immutable ready result. It is a historical observation, not current listener health, readiness by itself or authority.
+
+| Bind report state | Meaning |
+| --- | --- |
+| NOT_ATTEMPTED | No call to listen has been made |
+| PENDING | One listen call has begun, without its terminal event yet |
+| BOUND | Native listening event was observed |
+| FAILED | Native listen failure was observed; fixed issue retained |
+
+Only one attempt may begin. The first terminal result is retained; later success/failure callbacks cannot overwrite it and there is no reset/retry. closeRequestedAtOutcome records stop intent at the terminal bind event, not later control activity. Earlier frozen snapshots are not mutated by a transition.
+
+Native EADDRINUSE maps to HTTPS_ADDRESS_IN_USE and EACCES to HTTPS_BIND_PERMISSION_DENIED. Unknown codes map to HTTPS_BIND_NOT_CONFIRMED. No raw Error, code, message or stack is retained. The permission/unknown mappings are covered by focused tests; native evidence induces the occupied-port case only. See the official Node [listen/error contract](https://nodejs.org/download/release/latest-v24.x/docs/api/net.html#serverlisten).
+
+The runtime captures both asynchronous error events and synchronous listen exceptions through this mapping. A failed bind explicitly excludes cancellation classification, so later stop intent cannot erase a genuine bind failure. Startup still ends FAILED/HELD after actual constructed-host disposal. The record remains visible during SETTLING while registered resource release is pending; ready and aggregate close still await that real cleanup.
+
+A ready result with BOUND records successful binding at startup. After normal close the historical report remains BOUND while current listener state is STOPPED and new connections are refused. Callers must inspect current status for operational health. A stop during assessment that prevents listen retains NOT_ATTEMPTED and can yield CANCELLED; it does not invent a failed or successful bind.
+
+Eight focused tests cover exact/canonical scope, one pending attempt and immutable prior snapshot, historical bound retention, fixed failure categories, failed-result retention after later stop/success, malformed/out-of-order callbacks, close intent recorded without readiness authority, and captured scope without evaluating unknown diagnostic objects.
+
+Six native scenarios use an actual occupied loopback port and PostgreSQL: normalized bind failure while a registered resource backend is deliberately retained; close during that failed-start cleanup preserving FAILED readiness and the same report; fresh successful runtime with actual certificate-checked TLS/projection/One/receipt inspection; normal listener stop while SQL remains held after HTTP 504 with immutable BOUND history; cancellation before bind retaining NOT_ATTEMPTED; and private terminal reports with unchanged One/key/projection state and explicit resource ownership.
+
+The close-after-failure scenario requests stop while disposal is pending after the native bind failure. It does not claim to schedule a stop in the interval before the native error event. Bind-in-progress cancellation timing and post-bind OS listener faults remain unverified. The fixture reserves a real loopback TCP port for the collision and releases it after failed-attempt cleanup; it is not an existing production service.
+
+No forced provider completion, automatic retry or authority is added. Constructed hosts release their registered fixture connections after drain; the cancelled unassembled attempt's connection remains fixture-owned. Existing local-only, session/lease/policy, receipt-domain and software-key limits persist. Real One login/IdP/enrollment, production schema compatibility, public deployment and remote TLS remain unverified.
+
+test:ci uses run-ci-v320.mjs, requires all six new native records and preserved suites, and writes evidence/CI-RESULT-v320.json. AI review through three lenses by one assistant: TRIAS binds the observation to one listener attempt without authorizing runtime actions; ORACLE requires a real occupied port and actual delayed resource release rather than inferred completion; MENTOR separates historical binding from live listener health and preserves the original failure through close. These are not independent approvals. DRAFT; acceptance HOLD; authorization NONE; productionReady false.
