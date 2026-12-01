@@ -1,4 +1,13 @@
-# PALACO Bluetooth Offline Transfer — v9.3 DRAFT / HOLD
+# PALACO Bluetooth Offline Transfer — v9.4 DRAFT / HOLD
+
+## v9.4 Complete signed archive-intake history and independently pinned rollback checks
+
+- `witness_publication_archive_lineage_v94.py` adds a **create-once SQLite SHA-256-linked journal** recording each exact original v9.3 Ed25519-signed archive receipt as canonical base64, its specific receiver and exporter public-key identities, archive-history high-water SHA-256, full inventory and manifest SHA-256, unique nonce and previous journal digest. Every historical read replays **all** stored Ed25519 receiver signatures and chain links against a caller-supplied, independently retained latest journal SHA-256 and independently pinned recipient roster.
+- Before a new append, the implementation independently verifies the entire **current v9.2 archive** and the source v9.3 receipt register (including all historic recipient signatures contained in the archive), then uses SQLite `BEGIN IMMEDIATE` to recheck the complete prior receipt history against the external high-water digest. Duplicate nonces, archive histories and manifests, manipulated historical receipts, missing/reordered events, forked or rolled-back registers and changed recipient keys are rejected.
+- `test_witness_publication_archive_lineage_v94.py` adds **19 positive/negative regressions**, including two successive distinct archives, wrong or stale external head, incomplete history, recomputed hash after forged recipient signature, altered signed inventory, wrong recipient key, source register manipulation and full local database restoration. The Bluetooth Linux CI workflow runs these tests.
+- **Critical limitations:** this local history preserves original **signed receipt commitments**, not all v9.2 original archive bytes. Historical signature verification does not prove continued independent physical storage. External high-water pins and signing keys must genuinely be managed independently; simultaneous rollback of both defeats this check. There is no cross-database atomic commit, actual BLE transfer, protected external anchoring service or permission to release.
+- **GO-13 HOLD / authorization DENY.** Draft PR only. No merge, installation, public release, publication or deployment.
+
 
 ## v9.3 Receiver-signed exact v9.2 archive intake with replay denial
 
