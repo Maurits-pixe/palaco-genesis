@@ -1,4 +1,13 @@
-# PALACO Bluetooth Offline Transfer — v10.1 DRAFT / HOLD
+# PALACO Bluetooth Offline Transfer — v10.2 DRAFT / HOLD
+
+## v10.2 Receiver-signed exact v10.1 receipt-history archive intake
+
+- `witness_publication_receipt_archive_intake_v102.py` independently reconstructs and verifies the **entire v10.1 signed archive** against an externally retained latest history SHA-256, independently pinned archive-exporter public key and all historical receipt-signing public keys. It then creates a canonical **Ed25519 receiver-signed receipt** binding an explicit nonce, exact signed manifest-file SHA-256, complete ordered file inventory SHA-256, historical chain head, record count, archive exporter and receiver public-key identities and **HOLD/DENY**.
+- A create-once local SQLite register with `BEGIN IMMEDIATE` and UNIQUE nonce, history-head and manifest-digest controls prevents duplicate, competing and replayed receipts, **including re-signed archives with different nonces but the same independently pinned history head**. Every stored-receipt readback rechecks the full original archive and designated receiver signature.
+- `test_witness_publication_receipt_archive_intake_v102.py` adds **20 positive and negative regression cases** for valid intake and readback, duplicate and alternative nonces, wrong exporter/receiver public keys, stale external high-water digest, missing historical recipient roster, forged signed acknowledgment, missing/extra/tampered archive files, and modified stored receipts/inventory/receiver identity.
+- **Trust limitations:** this local reference does not implement BLE transport, external high-water storage, independently durable off-device custody, race-free filesystem snapshots, cross-database atomic handoff, or authority to publish. v10.1 contains original historical **signed receipt commitments**, not all prior underlying source files. A valid receipt cannot prove an independent custodian still possesses those original files.
+- **GO-13 HOLD / authorization DENY.** Draft PR only. No merge, installation, public release, publication or deployment.
+
 
 ## v10.1 Signed complete v10.0 receipt-history export and independently pinned verification
 
