@@ -76,9 +76,10 @@ export function createRioLoopbackStartupV319(configuration){
  async function finishClose(){await settleOwnedStop();latch.seal();resolveCompletion(getStatus());}
  function close(){
   if(!closing){
-   closing=true;issuerReads.requestStop();
+   closing=true;
    if(startupInFlight)closeRequestedBeforeReady=true;
-   else void finishClose();
+   issuerReads.requestStop();
+   if(!startupInFlight)void finishClose();
   }
   return completion;
  }

@@ -242,7 +242,9 @@ test('v319 cooperative issuer-read stop with actual PostgreSQL cleanup and TLS',
         gate.context=context;gate.pid=(await c.query('SELECT pg_backend_pid() AS pid')).rows[0].pid;
         if(cooperative){
           if(context.signal.aborted)aborted.resolve();
-          else context.signal.addEventListener('abort',()=>aborted.resolve(),{once:true});
+          else context.signal.addEventListener('abort',()=>{
+            gate.closeIntentAtSignal=runtime.control.getStatus().startup.closeRequestedBeforeReady;aborted.resolve();
+          },{once:true});
         }
         entered.resolve();if(cooperative)await aborted.promise;await cleanup.promise;
         if(unexpected)throw Error('SYNTHETIC_PRIVATE_UNRELATED_ERROR');
@@ -282,7 +284,7 @@ test('v319 cooperative issuer-read stop with actual PostgreSQL cleanup and TLS',
     await scenario('cooperative stop wakes provider but cancellation waits actual callback cleanup before readiness',async()=>{
       try{
         const closed=runtime.control.close();assert.strictEqual(runtime.control.close(),closed);
-        await initialGate.aborted.promise;let readyDone=false,closeDone=false;
+        await initialGate.aborted.promise;assert.equal(initialGate.closeIntentAtSignal,true);let readyDone=false,closeDone=false;
         void runtime.ready.then(()=>{readyDone=true;});void closed.then(()=>{closeDone=true;});await flush();
         const s=runtime.control.getStatus();assert.equal(s.state,'STOPPING');assert.equal(s.issuerReads.stopRequested,true);
         assert.equal(s.issuerReads.initialReadsInFlight,1);assert.equal(s.issuerReads.initialCancellationSettled,false);
