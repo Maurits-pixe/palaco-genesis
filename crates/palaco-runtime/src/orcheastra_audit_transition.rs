@@ -1925,9 +1925,11 @@ mod tests {
             evidence: &repeated_evidence,
             expected: &expected_previous,
         };
+        // Repeating the same source and floor is a replay, not valid signer
+        // continuity. The direct signer gate must fail closed.
         assert_eq!(
             inspect_segment_signer_consistency(&repeated_segment),
-            RestartInspection::ReviewOnly
+            RestartInspection::Deny
         );
         let changed_middle_key = TrustedKey {
             key_id: "unannounced-key",
