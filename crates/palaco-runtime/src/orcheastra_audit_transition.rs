@@ -588,7 +588,7 @@ pub fn inspect_transition_payload_integrity(
         if inspect_bound_audit_receipts(segment.links, segment.receipts, Some(segment.expected))
             != RestartInspection::ReviewOnly
             || inspect_audit_receipt_source_binding(segment.receipts, segment.evidence)
-            != RestartInspection::ReviewOnly
+                != RestartInspection::ReviewOnly
             || inspect_audit_receipt_fingerprints(segment.receipts, segment.evidence)
                 != RestartInspection::ReviewOnly
         {
