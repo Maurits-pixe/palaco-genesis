@@ -1,4 +1,13 @@
-# PALACO Bluetooth Offline Transfer — v10.2 DRAFT / HOLD
+# PALACO Bluetooth Offline Transfer — v10.3 DRAFT / HOLD
+
+## v10.3 Full history of v10.2 receiver-signed archive receipts, independently pinned rollback detection
+
+- `witness_publication_receipt_archive_lineage_v103.py` adds a **create-once, SHA-256-linked SQLite journal** retaining the exact original canonical v10.2 Ed25519 receiver-signed receipt bytes. Each event binds the v10.1 archive-history high-water SHA-256, full manifest SHA-256, ordered inventory digest, trusted export and receiver identities, nonce, event sequence and predecessor event digest. Every historical read replays **every** receiver signature, canonical event, predecessor/hash link and uniqueness constraint against an **independently retained latest journal SHA-256** and pinned public-key roster.
+- Before a new append, the implementation independently verifies the **complete v10.1 signed receipt-history archive** and its registered v10.2 receiving acknowledgment. Under SQLite `BEGIN IMMEDIATE` the full existing intake history is reverified against the externally retained previous head. Duplicate nonces, archive history and manifest digests, altered historic signatures, missing events, forked or rolled-back history are rejected.
+- `test_witness_publication_receipt_archive_lineage_v103.py` adds **19 positive/negative regressions**, including two successive distinct archives, wrong or stale independently pinned head, removed or mutated events, forged historic Ed25519 signatures despite recomputed local hashes, untrusted recipient keys, altered source register, missing original archive file and database restoration. Linux Bluetooth CI runs them.
+- **Trust limits:** the journal retains signed receipt commitments, NOT original v10.1 export bytes or earlier source files. Historical signature verification does not prove that independent remote custody exists. The external journal pin and signing-key roster must actually be managed independently. This reference does not implement a protected external checkpoint service, BLE file transfer, remote persistence, cross-database atomic handoff, or publication authorization.
+- **GO-13 HOLD / authorization DENY.** Draft PR only. No merge, installation, public release, publication or deployment.
+
 
 ## v10.2 Receiver-signed exact v10.1 receipt-history archive intake
 
