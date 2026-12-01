@@ -50,8 +50,8 @@ class SignedIntakeExportLineageTests(unittest.TestCase):
     def second(self):
         # Extend v9.4 history, export the second v9.5 archive, then
         # independently sign it into a distinct v9.6 local receipt register.
-        source, archive, nonce, history = self.fx.fx.second()
-        self.fx.fx.pin = self.fx.fx.save(source, archive, nonce,
+        source, archive, nonce, history = self.fx.fx.fx.second()
+        self.fx.fx.fx.pin = self.fx.fx.fx.save(source, archive, nonce,
                                         history)["latest_digest"]
         self.fx.fx.bundle = self.fx.fx.root / "second-intake-history-export"
         self.fx.fx.export()
