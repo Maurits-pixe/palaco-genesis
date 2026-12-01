@@ -1,4 +1,13 @@
-# PALACO Bluetooth Offline Transfer — v9.9 DRAFT / HOLD
+# PALACO Bluetooth Offline Transfer — v10.0 DRAFT / HOLD
+
+## v10.0 Full v9.9 receiver-signed receipt history with independent rollback verification
+
+- `witness_publication_receipt_history_lineage_v100.py` introduces a **create-once, SHA-256-linked SQLite journal** containing each exact canonical v9.9 Ed25519 receiver-signed receipt in its original bytes. Every event binds the exact signed v9.8 history-export manifest SHA-256, canonical inventory digest, separately retained source high-water SHA-256, source exporter, recipient, unique nonce, event sequence and previous event digest.
+- `append` first independently verifies the **complete current v9.8 receipt-history export** and the source v9.9 receipt register. Under SQLite `BEGIN IMMEDIATE`, it fully replays all preceding receiver signatures and hash links against the **independently retained expected journal head** before extending the history. Duplicate nonce, source-history head and export manifest are rejected. `inspect` rechecks **every historical Ed25519 recipient signature** and canonical event, detects missing/reordered/forked events, and rejects rollback against the independent head.
+- `test_witness_publication_receipt_history_lineage_v100.py` adds **19 positive/negative regressions**, including two successive distinct source archives, changed original receipts, forged historical signatures even after recomputing local hashes, altered inventory, untrusted recipient roster, missing records, stale caller-pinned head and restored local database. Bluetooth Linux CI runs these tests.
+- **Critical trust boundary:** these history entries retain **signed receipt commitments**, NOT the complete underlying v9.8 archive bytes. Historical re-verification proves signature and hash integrity, not continuing remote file custody. External high-water marks and trusted signing keys must actually be managed out of band. There is no hardware-backed external checkpoint service, BLE file transfer, independent durable custody, crash-safe cross-system atomic transaction or approval for production release.
+- **GO-13 HOLD / authorization DENY.** Draft PR only. No merge, installation, public release, publication or deployment.
+
 
 ## v9.9 Receiver-signed exact v9.8 receipt-history archive intake
 
