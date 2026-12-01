@@ -52,24 +52,8 @@ class SignedArchiveLineageTests(unittest.TestCase):
         # receiver history, then export a distinct v9.2 archive.
         hist = self.fx.fx.fx
         source, export, nonce, new_dossier_history = hist.second()
-        hist.pin = hist.save(source, export, nonce, new_dossier_history)["latest_digest"]
-        self.fx.fx.bundle = self.fx.fx.root / "next-dossier-export"
-        self.fx.fx.export()
-        from witness_publication_receipt_v90 import (
-            initialize as init_v90, record as record_v90)
-        source_90 = self.root / "next-v90-receipt.sqlite3"
-        init_v90(source_90)
-        receipt_nonce = "4" * 64
-        raw_v90 = self.fx.fx.fx.fx.sign(receipt_nonce)
-        # fx.fx is ReceiptArchiveTests, its fx is DossierReceiptLineageTests,
-        # whose fx is DossierReceiptTests and whose common() returns v8.9.
-        doc_fx = hist.fx
-        raw_v90 = doc_fx.sign(receipt_nonce)
-        common = doc_fx.common()
-        record_v90(source_90, common[0], raw_v90, receipt_nonce,
-                   *common[1:], doc_fx.recipient.public_key())
-        hist.pin = hist.save(source_90, common[0], receipt_nonce,
-                             common[1])["latest_digest"]
+        hist.pin = hist.save(source, export, nonce,
+                            new_dossier_history)["latest_digest"]
         self.fx.fx.bundle = self.fx.fx.root / "next-receipt-archive"
         self.fx.fx.export()
         newer_nonce = "2" * 64
