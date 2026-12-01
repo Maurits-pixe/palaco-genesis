@@ -165,7 +165,7 @@ class SignedReceiptHistoryLineageTests(unittest.TestCase):
             self.save()
 
     def test_missing_original_export_file_denied(self):
-        (self.fx.fx.bundle / "intake-000001.json").unlink()
+        (self.fx.fx.bundle / "export-receipt-000001.json").unlink()
         with self.assertRaises(EvidenceRejected):
             self.save()
 
