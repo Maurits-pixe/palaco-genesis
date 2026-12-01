@@ -3089,8 +3089,7 @@ mod tests {
         );
         // Both independently supplied custody endpoints must be verified:
         // acceptance of the previous segment cannot authorize the next.
-        let first_only_witness =
-            FirstOnlyWitness(expected_previous, std::cell::Cell::new(0));
+        let first_only_witness = FirstOnlyWitness(expected_previous, std::cell::Cell::new(0));
         assert_eq!(
             inspect_custodied_audit_transition(
                 &previous,
