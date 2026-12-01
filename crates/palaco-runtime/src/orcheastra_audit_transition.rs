@@ -377,6 +377,7 @@ pub fn inspect_segment_signer_consistency(segment: &AuditSegmentEvidence<'_>) ->
     };
     if segment.evidence.len() != segment.receipts.len()
         || inspect_audit_evidence_budget(segment.evidence) != RestartInspection::ReviewOnly
+        || inspect_audit_evidence_floors(segment.evidence) != RestartInspection::ReviewOnly
         || segment
             .receipts
             .iter()
@@ -384,8 +385,9 @@ pub fn inspect_segment_signer_consistency(segment: &AuditSegmentEvidence<'_>) ->
     {
         return RestartInspection::Deny;
     }
-    // Even a stable signer cannot make a receipt with an absent content
-    // commitment reviewable when this helper is called independently.
+    // A stable signer does not validate an impossible or rollbacked recovery
+    // floor. Require floor feasibility before direct signer review.
+    // An absent receipt commitment is also inadmissible.
     let baseline = first.trusted_key;
     if baseline.key_id.is_empty()
         || baseline.key_id.len() > MAX_KEY_ID_BYTES
@@ -2014,6 +2016,10 @@ mod tests {
             inspect_segment_snapshot_continuity(&elevated_floor_segment),
             RestartInspection::Deny
         );
+        assert_eq!(
+            inspect_segment_signer_consistency(&elevated_floor_segment),
+            RestartInspection::Deny
+        );
         // A floor registry revision cannot exceed its source's registry.
         let elevated_registry_floor = RecoveryFloor {
             registry_sequence: 4,
@@ -2034,6 +2040,10 @@ mod tests {
         };
         assert_eq!(
             inspect_segment_snapshot_continuity(&elevated_registry_segment),
+            RestartInspection::Deny
+        );
+        assert_eq!(
+            inspect_segment_signer_consistency(&elevated_registry_segment),
             RestartInspection::Deny
         );
         // Direct snapshot-continuity review must enforce audit resource
