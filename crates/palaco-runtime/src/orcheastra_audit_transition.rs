@@ -3200,8 +3200,6 @@ mod tests {
             inspect_transition_payload_integrity(&previous, &wrong_fingerprint_current),
             RestartInspection::Deny
         );
-
-
         assert_eq!(
             inspect_custodied_audit_transition(
                 &previous,
