@@ -580,12 +580,14 @@ pub fn inspect_transition_payload_integrity(
     // Complete source and junction checks precede any payload hashing:
     // individually valid payload chains must not conceal a rollback, signer
     // change, or disconnected checkpoint boundary between the two segments.
-    // A standalone payload pass must also bind every accompanying receipt
-    // to the original source history. Matching bytes alone do not validate
-    // a fabricated receipt counter or an unannounced signer change.
+    // A standalone payload pass must bind every receipt to its exact
+    // original-source fingerprint, not just its counters and metadata.
+    // These checks are deterministic and invoke no external verifier.
     for segment in [previous, current] {
         if inspect_audit_receipt_source_binding(segment.receipts, segment.evidence)
             != RestartInspection::ReviewOnly
+            || inspect_audit_receipt_fingerprints(segment.receipts, segment.evidence)
+                != RestartInspection::ReviewOnly
         {
             return RestartInspection::Deny;
         }
@@ -3180,6 +3182,25 @@ mod tests {
             inspect_transition_payload_integrity(&previous, &forged_payload_current),
             RestartInspection::Deny
         );
+        // An unchanged source and valid segment boundary cannot redeem
+        // a nonzero but forged receipt fingerprint in a direct payload call.
+        let mut forged_fingerprint = receipts_current[0].digest;
+        forged_fingerprint[0] ^= 1;
+        let wrong_fingerprint_receipts = [ReviewReceipt {
+            digest: forged_fingerprint,
+            ..receipts_current[0]
+        }];
+        let wrong_fingerprint_current = AuditSegmentEvidence {
+            links: &links_current,
+            receipts: &wrong_fingerprint_receipts,
+            evidence: &evidence_current,
+            expected: &expected_current,
+        };
+        assert_eq!(
+            inspect_transition_payload_integrity(&previous, &wrong_fingerprint_current),
+            RestartInspection::Deny
+        );
+
 
         assert_eq!(
             inspect_custodied_audit_transition(
