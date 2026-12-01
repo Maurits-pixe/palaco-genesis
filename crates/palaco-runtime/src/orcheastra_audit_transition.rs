@@ -625,6 +625,11 @@ pub fn inspect_custodied_audit_transition(
     witness: Option<&impl AuditCustodyWitness>,
     verifier: &impl Ed25519Verifier,
 ) -> RestartInspection {
+    // Missing custody authority is a terminal configuration error. Deny
+    // before invoking any caller-supplied signature verifier.
+    if witness.is_none() {
+        return RestartInspection::Deny;
+    }
     // Deterministic source preflight must precede external custody callbacks.
     if inspect_audit_evidence_budget(previous.evidence) != RestartInspection::ReviewOnly
         || inspect_audit_evidence_budget(current.evidence) != RestartInspection::ReviewOnly
@@ -3127,6 +3132,20 @@ mod tests {
             ),
             RestartInspection::Deny
         );
+        // Absence of the custody witness must fail before any signature
+        // callback; do not perform externally delegated work on a request
+        // that is already guaranteed to be denied.
+        let missing_witness_verifier = CountingVerifier(std::cell::Cell::new(0));
+        assert_eq!(
+            inspect_custodied_audit_transition(
+                &previous,
+                &current,
+                None::<&TestWitness>,
+                &missing_witness_verifier,
+            ),
+            RestartInspection::Deny
+        );
+        assert_eq!(missing_witness_verifier.0.get(), 0);
         assert_eq!(
             inspect_custodied_audit_transition(
                 &previous,
