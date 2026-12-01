@@ -1,4 +1,13 @@
-# PALACO Bluetooth Offline Transfer — v9.8 DRAFT / HOLD
+# PALACO Bluetooth Offline Transfer — v9.9 DRAFT / HOLD
+
+## v9.9 Receiver-signed exact v9.8 receipt-history archive intake
+
+- `witness_publication_receipt_history_intake_v99.py` first independently replays the **complete v9.8 signed v9.7 receipt-history export** against an independently retained SHA-256 chain head, pinned exporter's public key and all historical receipt signers. Its recipient-signed canonical Ed25519 receipt binds an explicit nonce, exact signed manifest-file SHA-256, canonical SHA-256 inventory of **every** historical record, historic high-water digest, count, exporter and recipient identities and **HOLD/DENY**.
+- A create-once local SQLite intake register uses `BEGIN IMMEDIATE` and UNIQUE constraints for nonce, historic high-water digest and manifest digest. A new nonce or a newly signed exporter manifest cannot bypass history-level duplicate denial. Readback revalidates the full original export and signed receiver receipt.
+- `test_witness_publication_receipt_history_intake_v99.py` provides **20 regression cases** covering correct signed receipt and readback, duplicate and alternative nonces, substituted exporter and receiver keys, stale history anchor, missing historic roster, forged signed acknowledgment, missing, added or modified original records, and tampering with stored receipt, inventory or receiver.
+- **Trust boundaries:** this is a local reference intake. Neither real Bluetooth transmission, independently controlled durable remote storage, atomic cross-device transfer, protected external high-water management nor race-free filesystem snapshots are implemented. The original signed history records commit to past evidence; they do not prove an independent custodian still possesses original v9.5 archive bytes. A compromised external pin defeats local rollback detection.
+- **GO-13 HOLD / authorization DENY.** Draft PR only. No merge, installation, public release, publication or deployment.
+
 
 ## v9.8 Signed full v9.7 export-receipt history archive with independent verifier
 
