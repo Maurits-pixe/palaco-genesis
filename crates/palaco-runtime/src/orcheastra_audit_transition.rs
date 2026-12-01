@@ -3100,6 +3100,19 @@ mod tests {
             RestartInspection::Deny
         );
         assert_eq!(first_only_witness.1.get(), 2);
+        // Rejecting the preceding endpoint must short-circuit custody:
+        // the next endpoint must never be consulted after the first denial.
+        let second_only_witness = FirstOnlyWitness(expected_current, std::cell::Cell::new(0));
+        assert_eq!(
+            inspect_custodied_audit_transition(
+                &previous,
+                &current,
+                Some(&second_only_witness),
+                &verifier,
+            ),
+            RestartInspection::Deny
+        );
+        assert_eq!(second_only_witness.1.get(), 1);
         let witness = TestWitness([expected_previous, expected_current]);
         assert_eq!(
             inspect_custodied_audit_transition(&previous, &current, Some(&witness), &verifier),
