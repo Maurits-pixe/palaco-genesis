@@ -183,7 +183,7 @@ def append(path: Path, source_register: Path, export: Path, nonce: str,
     with closing(source_connect(source_register)) as source:
         source.execute("BEGIN")
         row = source.execute(
-            "SELECT receipt FROM received_intake_exports WHERE "
+            "SELECT receipt FROM received_receipt_history_exports WHERE "
             "nonce=? AND latest_digest=?",
             (nonce, independently_pinned_export_head)).fetchone()
         if row is None or type(row[0]) is not bytes:
