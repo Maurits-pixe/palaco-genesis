@@ -572,9 +572,14 @@ pub fn inspect_transition_payload_integrity(
     previous: &AuditSegmentEvidence<'_>,
     current: &AuditSegmentEvidence<'_>,
 ) -> RestartInspection {
-    if inspect_transition_evidence_budget(previous, current) != RestartInspection::ReviewOnly {
+    if inspect_transition_evidence_budget(previous, current) != RestartInspection::ReviewOnly
+        || inspect_transition_snapshot_link(previous, current) != RestartInspection::ReviewOnly
+    {
         return RestartInspection::Deny;
     }
+    // Complete source and junction checks precede any payload hashing:
+    // individually valid payload chains must not conceal a rollback, signer
+    // change, or disconnected checkpoint boundary between the two segments.
     // A standalone payload pass must also bind every accompanying receipt
     // to the original source history. Matching bytes alone do not validate
     // a fabricated receipt counter or an unannounced signer change.
@@ -1210,6 +1215,10 @@ mod tests {
             inspect_transition_snapshot_link(&previous, &rollback_checkpoint_segment),
             RestartInspection::Deny
         );
+        assert_eq!(
+            inspect_transition_payload_integrity(&previous, &rollback_checkpoint_segment),
+            RestartInspection::Deny
+        );
         let rollback_registry_floor = RecoveryFloor {
             registry_sequence: 2,
             ..floor_current
@@ -1233,6 +1242,10 @@ mod tests {
         );
         assert_eq!(
             inspect_transition_snapshot_link(&previous, &rollback_registry_segment),
+            RestartInspection::Deny
+        );
+        assert_eq!(
+            inspect_transition_payload_integrity(&previous, &rollback_registry_segment),
             RestartInspection::Deny
         );
         // A valid hash junction does not permit an unexpected signer rotation.
