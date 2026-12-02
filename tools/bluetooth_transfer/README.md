@@ -1,4 +1,13 @@
-# PALACO Bluetooth Offline Transfer — v10.3 DRAFT / HOLD
+# PALACO Bluetooth Offline Transfer — v10.4 DRAFT / HOLD
+
+## v10.4 Signed full v10.3 receipt-intake history export and independent replay
+
+- `witness_publication_receipt_archive_export_v104.py` creates a **create-once signed archival directory** with every original canonical v10.3 receipt-intake history event and the embedded unmodified **v10.2 Ed25519 receiver-signed receipt bytes**. A separate export Ed25519 key signs the canonical manifest, binding the complete ordered filename inventory, SHA-256 per event, event count and externally retained v10.3 history head.
+- Independent inspection requires an **externally retained history SHA-256**, a separately trusted exporter's Ed25519 public key and a roster of all historic receipt recipients. It validates the complete signed manifest and exact file set, builds a fresh **in-memory SQLite journal**, then replays all historical Ed25519 receiving signatures, sequence numbers, predecessor hashes, canonical event hashes and uniqueness checks. Missing, added, tampered, symlinked and re-signed truncated archives are refused.
+- The reference archive is bounded to **32 historical records, 16,384 bytes per record and an 8192-byte manifest**. `test_witness_publication_receipt_archive_export_v104.py` adds **19 positive/negative regressions**, including zero/one/two historical entries, wrong exporter/recipient key, forged historic receiver signature even with recalculated SHA-256, stale independent pin, changed signed inventory and missing earlier events.
+- **Critical trust limitation:** this is a transport-independent archival verification prototype. It exports signed receipt commitments, NOT original v10.1 or earlier source archive bytes. No independently durable remote storage, protected external high-water service, actual BLE transfer, race-free filesystem snapshots, crash-safe cross-system atomic receipt or production authorization is implemented. External trust anchors must genuinely be retained independently.
+- **GO-13 HOLD / authorization DENY.** Draft PR only. No merge, installation, public release, publication or deployment.
+
 
 ## v10.3 Full history of v10.2 receiver-signed archive receipts, independently pinned rollback detection
 
