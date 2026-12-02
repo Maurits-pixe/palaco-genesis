@@ -1,4 +1,13 @@
-# PALACO Bluetooth Offline Transfer — v10.4 DRAFT / HOLD
+# PALACO Bluetooth Offline Transfer — v10.5 DRAFT / HOLD
+
+## v10.5 Receiver-signed exact v10.4 archive-lineage export intake
+
+- `witness_publication_archive_lineage_intake_v105.py` independently verifies the **complete v10.4 signed archive-lineage export** against a caller's separately retained high-water SHA-256, independently pinned export signer and historical receiving Ed25519 keys. The receiving party signs an exact canonical acknowledgment binding nonce, manifest SHA-256, ordered whole-file inventory SHA-256, event count, independently pinned history head, exporter and receiver public-key identities, **HOLD/DENY**.
+- A create-once SQLite intake register uses `BEGIN IMMEDIATE` and unique nonce, history-head and manifest-hash constraints; repeat receipt of the same chain is refused even with a new nonce and newly signed export manifest. Stored receipts are rechecked against the entire original export, not just stored metadata.
+- `test_witness_publication_archive_lineage_intake_v105.py` adds **20 positive and negative regressions** for valid intake/readback, duplicate and alternative nonces, wrong exporter/receiver public keys, stale independently retained head, missing historic roster, forged receiving signature, missing/added/modified archive files, and modified stored receipts/inventory/receiver identity.
+- **Trust boundaries:** a signed receipt proves the signed commitments and verified local reference, **not** independent durable remote custody or continued availability of original archive bytes. There is no actual BLE transport, external high-water storage, independently durable custody, race-free filesystem snapshot, atomic cross-device transfer or production authority. External trust keys and high-water marks must be genuinely preserved independently.
+- **GO-13 HOLD / authorization DENY.** Draft PR only. No merge, installation, public release, publication or deployment.
+
 
 ## v10.4 Signed full v10.3 receipt-intake history export and independent replay
 
