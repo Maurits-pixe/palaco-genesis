@@ -14,7 +14,7 @@ npm ci --prefix native-staging --ignore-scripts --no-audit --no-fund
 npm run test:ci
 ```
 
-`test:ci` executes regression/PGlite tests, native standalone assertions, the native multi-connection suite and the One source/composition/statement-issuer/software-signer/lifecycle/handover/key-and-registry/cancellation/reporting/controller/history/service/draining checks described below. Any failed phase, incomplete scenario count or missing evidence fails the process. `evidence/CI-RESULT-v320.json` binds results to the PR source head, source-file hashes and transcript hashes. CI uploads only synthetic result files and test transcripts; no database directory, passwords or private keys are uploaded. The fixture's permissive single-tenant RLS policies are unsuitable for production.
+`test:ci` executes regression/PGlite tests, native standalone assertions, the native multi-connection suite and the One source/composition/statement-issuer/software-signer/lifecycle/handover/key-and-registry/cancellation/reporting/controller/history/service/draining checks described below. Any failed phase, incomplete scenario count or missing evidence fails the process. `evidence/CI-RESULT-v321.json` binds results to the PR source head, source-file hashes and transcript hashes. CI uploads only synthetic result files and test transcripts; no database directory, passwords or private keys are uploaded. The fixture's permissive single-tenant RLS policies are unsuitable for production.
 
 ## Source continuity and status
 
@@ -905,4 +905,35 @@ The close-after-failure scenario requests stop while disposal is pending after t
 
 No forced provider completion, automatic retry or authority is added. Constructed hosts release their registered fixture connections after drain; the cancelled unassembled attempt's connection remains fixture-owned. Existing local-only, session/lease/policy, receipt-domain and software-key limits persist. Real One login/IdP/enrollment, production schema compatibility, public deployment and remote TLS remain unverified.
 
-test:ci uses run-ci-v320.mjs, requires all six new native records and preserved suites, and writes evidence/CI-RESULT-v320.json. AI review through three lenses by one assistant: TRIAS binds the observation to one listener attempt without authorizing runtime actions; ORACLE requires a real occupied port and actual delayed resource release rather than inferred completion; MENTOR separates historical binding from live listener health and preserves the original failure through close. These are not independent approvals. DRAFT; acceptance HOLD; authorization NONE; productionReady false.
+The preserved run-ci-v320.mjs requires all six new native records and preserved suites, and writes evidence/CI-RESULT-v320.json. AI review through three lenses by one assistant: TRIAS binds the observation to one listener attempt without authorizing runtime actions; ORACLE requires a real occupied port and actual delayed resource release rather than inferred completion; MENTOR separates historical binding from live listener health and preserves the original failure through close. These are not independent approvals. DRAFT; acceptance HOLD; authorization NONE; productionReady false.
+
+
+## Observable startup budget without premature completion (v321)
+
+createRioDeadlineStartupV321 supervises the preserved v320 controller with configuration exactly startupTimeoutMs and runtimeConfiguration. The timeout is an integer 10–30000 ms; runtimeConfiguration is the existing fixed-port/TLS/host configuration. Root/TLS errors remain synchronous. The wrapper returns a frozen controller, ready promise, aggregate control and selected signerControl. The underlying controller and private timer are not exposed.
+
+The budget uses process performance.now independently from the caller's authentication clock. A scheduled check requests cooperative close when elapsed startup time reaches the budget. The stop observation is immediately visible, but ready and close remain pending until the actual underlying startup/provider/cleanup work settles. A nonreturning provider is still not force-completed.
+
+| Budget observation | Meaning |
+| --- | --- |
+| ARMED | Startup result has not been observed and no owner stop has disarmed the budget |
+| EXCEEDED | Elapsed startup budget was observed; cooperative stop requested |
+| OWNER_STOPPED | Owner requested close before expiry; automatic expiry is disarmed |
+| SETTLED_WITHIN_BUDGET | An underlying startup result arrived within budget; this does not assert that it succeeded |
+| CLOCK_FAILED | Trusted elapsed-time observation could not be confirmed; stop requested with a fixed issue |
+
+Readiness observation checks elapsed time again, so a delayed timer callback cannot silently accept an over-budget result. Owner close before ready disarms a still-armed budget and waits actual closure; an already observed exceeded budget is not erased by a later owner close. Pending signer mutations/fault commands are withheld until the wrapper has reported STARTED.
+
+The wrapper ready result contains its own outcome, underlyingOutcome, final cleanupState, historical binding report and budget snapshot. A clean underlying cancellation after budget expiry becomes TIMED_OUT only after actual cleanup. Underlying FAILED, unconfirmed/HELD cleanup or a failed clock/close request has failure priority and becomes FAILED alongside the deadline observation. Unexpected provider exceptions are therefore not relabeled as ordinary timeouts. Manual pre-ready owner stop becomes CANCELLED after real drain. A successful STARTED result remains historical during later normal runtime close.
+
+Status separates budget observation, readyResultAvailable, closeCompletionConfirmed and current underlying runtime state. An exceeded budget stays STOPPING while actual work is pending and becomes HELD once its real close/result barriers settle. No deadline observation claims provider completion, valid identity or authorization. Fixed budget/clock issues contain no provider Error diagnostics.
+
+This is scheduled supervision, not a hard real-time execution boundary. Node timers can be delayed by event-loop work. If the underlying runtime has already bound before the wrapper observes a late result, it is closed and its original binding evidence is retained. That delayed-observation/bind timing is not separately exercised by native evidence. Existing bind-in-progress timing and trusted host callback limits also remain. See official Node [timers](https://nodejs.org/download/release/latest-v24.x/docs/api/timers.html) and [performance timing](https://nodejs.org/download/release/latest-v24.x/docs/api/perf_hooks.html) contracts.
+
+Eight focused budget tests cover exact/canonical configuration, exact threshold and single stop request, owner disarm, elapsed recheck at readiness, timely settlement disarm, minimized clock/close exceptions without fabricated cleanup, captured metadata and reentrant observation. Six native scenarios add a real 1500-ms startup budget while a PostgreSQL registry backend is held; delayed TIMED_OUT readiness after actual cooperative cleanup; unexpected provider failure after expiry retaining FAILED; owner stop before a 2000-ms budget with real cleanup still pending; timely readiness and actual certificate-checked TLS/projection/One/receipt inspection followed by normal SQL drain; and private terminal outcomes with explicit resource ownership and unchanged One/key/projection state.
+
+The native budget expires during initial SQL-backed assessment, before binding. Provider cleanup is held separately after its AbortSignal is observed. Three unassembled attempts remain fixture-owned and are explicitly disposed; the one constructed host releases its own registered fixture connection. A provider exception after real SQL is injected; no engine or post-bind OS listener fault is induced. Successful readiness disarms this startup-only budget; an inspection HTTP 504 and later close do not reactivate it.
+
+There is no automatic restart, forced provider cancellation, real One IdP/login/enrollment, production schema compatibility, public deployment or remote TLS evidence. Prior local-only, session/lease/policy, receipt-domain and software-key limits persist. test:ci uses run-ci-v321.mjs, requires all six new native records and preserved suites, and writes evidence/CI-RESULT-v321.json.
+
+AI review through three lenses by one assistant: TRIAS treats deadline observation as operational evidence without granting identity/issuance authority; ORACLE requires a real backend to remain held after the budget expires and keeps unrelated failure separate; MENTOR makes stalled startup visible without pretending that stop delivery completed actual work. These are not independent approvals. DRAFT; acceptance HOLD; authorization NONE; productionReady false.
