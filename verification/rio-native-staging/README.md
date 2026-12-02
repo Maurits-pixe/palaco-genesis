@@ -14,7 +14,7 @@ npm ci --prefix native-staging --ignore-scripts --no-audit --no-fund
 npm run test:ci
 ```
 
-`test:ci` executes regression/PGlite tests, native standalone assertions, the native multi-connection suite and the One source/composition/statement-issuer/software-signer/lifecycle/handover/key-and-registry/cancellation/reporting/controller/history/service/draining checks described below. Any failed phase, incomplete scenario count or missing evidence fails the process. `evidence/CI-RESULT-v321.json` binds results to the PR source head, source-file hashes and transcript hashes. CI uploads only synthetic result files and test transcripts; no database directory, passwords or private keys are uploaded. The fixture's permissive single-tenant RLS policies are unsuitable for production.
+`test:ci` executes regression/PGlite tests, native standalone assertions, the native multi-connection suite and the One source/composition/statement-issuer/software-signer/lifecycle/handover/key-and-registry/cancellation/reporting/controller/history/service/draining checks described below. Any failed phase, incomplete scenario count or missing evidence fails the process. `evidence/CI-RESULT-v322.json` binds results to the PR source head, source-file hashes and transcript hashes. CI uploads only synthetic result files and test transcripts; no database directory, passwords or private keys are uploaded. The fixture's permissive single-tenant RLS policies are unsuitable for production.
 
 ## Source continuity and status
 
@@ -937,3 +937,40 @@ The native budget expires during initial SQL-backed assessment, before binding. 
 There is no automatic restart, forced provider cancellation, real One IdP/login/enrollment, production schema compatibility, public deployment or remote TLS evidence. Prior local-only, session/lease/policy, receipt-domain and software-key limits persist. test:ci uses run-ci-v321.mjs, requires all six new native records and preserved suites, and writes evidence/CI-RESULT-v321.json.
 
 AI review through three lenses by one assistant: TRIAS treats deadline observation as operational evidence without granting identity/issuance authority; ORACLE requires a real backend to remain held after the budget expires and keeps unrelated failure separate; MENTOR makes stalled startup visible without pretending that stop delivery completed actual work. These are not independent approvals. DRAFT; acceptance HOLD; authorization NONE; productionReady false.
+
+
+## Stop budget observes actual drain without replacing it (v322)
+
+createRioStopBudgetStartupV322 adds a separate stop budget to the v321 supervisor behavior over the preserved v320 runtime. Configuration has exactly startupTimeoutMs, stopTimeoutMs and runtimeConfiguration. Both budgets are integer 10–30000 ms and use private monotonic performance timing independently of the caller's authentication clock.
+
+The startup budget remains unchanged. The stop budget is idle during startup and healthy operation. It begins once when this supervisor requests underlying close: owner close, automatic startup-budget expiry, failed-start readiness observation or an accepted trusted-host fault report. For owner/automatic startup stop it is armed before the underlying close dispatches issuer abort. Repeated close calls return the same aggregate promise and never restart the budget.
+
+| Stop observation | Meaning |
+| --- | --- |
+| IDLE | This supervisor has not requested underlying close |
+| WAITING | Close was requested; actual startup/close barriers have not both settled |
+| OVERDUE | Stop elapsed time reached the budget; actual completion is still pending |
+| SETTLED_WITHIN_BUDGET | Both real barriers settled before the observed threshold |
+| SETTLED_OVERDUE | Both real barriers eventually settled; the original overdue observation remains |
+| CLOCK_FAILED | Stop timing could not be confirmed; settlementObserved separately records actual barrier settlement |
+
+The first overdueAtElapsedMs is retained across drain stages. settledAtElapsedMs records later actual aggregate settlement. settlementObserved is false during overdue work and true only when underlying close and the supervisor's ready result are both available. Settlement itself checks elapsed time, so delayed timer delivery cannot silently turn a late close into an in-budget result. Budget observations include fixed HTTPS_STOP_BUDGET_EXCEEDED or HTTPS_STOP_CLOCK_NOT_CONFIRMED issues, runtimeId and bounded timing metadata, without raw provider errors or callbacks.
+
+An overdue timer only records an observation. It does not resolve readiness/close, repeat stop, detach work, destroy extra resources, restart the runtime or force cancellation. Live status remains STOPPING while work is pending. After actual late settlement the supervisor is HELD with closeCompletionConfirmed true and the underlying runtime's independent terminal status. A clean timely close remains CLOSED. Operational timing concerns never become identity/issuance authority.
+
+The current status includes stopBudget alongside the existing startup deadline and underlying runtime counters. This lets the owner distinguish a held initial registry callback, pending source/service drain and pending registered resource release without treating any single counter as universal resource proof. The immutable startup ready result remains historical: STARTED stays STARTED through a later overdue close, and unexpected pre-ready provider failures stay FAILED. An already observed startup expiry remains separate from a stop-budget overrun.
+
+The budget measures supervisor-initiated stop observation, not every internal OS event or provider action. An accepted trusted-host fault report is supervised when the wrapper receives the report result; native internal post-bind listener faults are not independently detected by this new timer until this supervisor requests close. No native OS listener fault is induced by this increment. Existing failure-latch/native listener limitations remain. Scheduled timing is not a hard real-time cutoff; event-loop delay can postpone the overdue observation. A nonreturning provider keeps aggregate completion pending indefinitely, with the overdue observation visible once JavaScript can run.
+
+Eight focused cases cover exact/canonical configuration without accessor effects, idle state without fabricated work, one start and exact threshold/first-observation retention, timely disarm, elapsed recheck at settlement, late settlement history, minimized clock failure and captured private configuration. Six new native scenarios use real PostgreSQL and HTTPS:
+
+1. Automatic startup expiry arms the stop budget before issuer abort, while an actual registry backend stays held beyond the stop budget and both completion barriers remain pending.
+2. Actual cooperative cleanup precedes TIMED_OUT readiness and SETTLED_OVERDUE; both startup and stop observations remain visible.
+3. Owner stop with a held registry callback becomes overdue; an unrelated provider exception after release stays FAILED, with unassembled resources still caller-owned.
+4. A healthy TLS/projection/One/receipt inspection is followed by HTTP 504 and a held SQL release. The same overdue stop budget spans that actual drain and a subsequent held registered-resource callback without reset.
+5. A fresh runtime closes before its separate stop budget, with actual registered resource release preceding SETTLED_WITHIN_BUDGET.
+6. All four scoped lifetimes settle with private bounded status, explicit resource ownership and unchanged One/key/projection state.
+
+The disposable fixture explicitly owns two unassembled resource connections and the shared receipt-query connection. Two constructed hosts release only their registered connections after their real source/service/transport drain. Host callback settlement is still a trusted boundary; no universal pool proof, real One IdP/login/enrollment, production schema compatibility, public deployment or remote TLS is claimed. Prior receipt-domain, local-only and software-key limitations persist.
+
+test:ci uses run-ci-v322.mjs, requires all six new native records plus every preserved suite, and writes evidence/CI-RESULT-v322.json. AI review through three lenses by one assistant: TRIAS binds stop timing to one runtime without creating authority; ORACLE requires a real backend and actual registered resource to remain held across overdue stages; MENTOR separates a useful overdue signal from actual completion and retains startup history and provider failure priority. These are not independent approvals. DRAFT; acceptance HOLD; authorization NONE; productionReady false.

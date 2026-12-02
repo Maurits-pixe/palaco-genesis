@@ -1,12 +1,12 @@
 {
-  "name": "palaco-rio-startup-deadline-v321",
+  "name": "palaco-rio-stop-budget-v322",
   "version": "0.0.0-draft",
   "private": true,
   "scripts": {
     "test": "node --test tests/*.test.mjs staging/isolated-postgres-v276.test.mjs staging/outcome-atomicity-v279.test.mjs",
     "test:native": "npm --prefix native-staging test",
     "test:parallel": "node --test native-staging/native-postgres-v281.test.mjs",
-    "test:ci": "node scripts/run-ci-v321.mjs",
+    "test:ci": "node scripts/run-ci-v322.mjs",
     "test:one-native": "node --test native-staging/one-session-reader-v295.test.mjs",
     "test:one-signed-native": "node --test native-staging/one-signed-source-v296.test.mjs",
     "test:signed-one-entry-native": "node --test native-staging/signed-one-composition-v297.test.mjs",
@@ -33,6 +33,7 @@
     "test:loopback-startup-native": "node --test native-staging/loopback-startup-v318.test.mjs",
     "test:cooperative-issuer-stop-native": "node --test native-staging/cooperative-issuer-stop-v319.test.mjs",
     "test:listener-bind-outcome-native": "node --test native-staging/listener-bind-outcome-v320.test.mjs",
-    "test:startup-deadline-native": "node --test native-staging/startup-deadline-v321.test.mjs"
+    "test:startup-deadline-native": "node --test native-staging/startup-deadline-v321.test.mjs",
+    "test:stop-budget-native": "node --test native-staging/stop-budget-v322.test.mjs"
   }
 }
