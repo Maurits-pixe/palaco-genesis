@@ -14,7 +14,7 @@ npm ci --prefix native-staging --ignore-scripts --no-audit --no-fund
 npm run test:ci
 ```
 
-`test:ci` executes regression/PGlite tests, native standalone assertions, the native multi-connection suite and the One source/composition/statement-issuer/software-signer/lifecycle/handover/key-and-registry/cancellation/reporting/controller/history/service/draining checks described below. Any failed phase, incomplete scenario count or missing evidence fails the process. `evidence/CI-RESULT-v322.json` binds results to the PR source head, source-file hashes and transcript hashes. CI uploads only synthetic result files and test transcripts; no database directory, passwords or private keys are uploaded. The fixture's permissive single-tenant RLS policies are unsuitable for production.
+`test:ci` executes regression/PGlite tests, native standalone assertions, the native multi-connection suite and the One source/composition/statement-issuer/software-signer/lifecycle/handover/key-and-registry/cancellation/reporting/controller/history/service/draining checks described below. Any failed phase, incomplete scenario count or missing evidence fails the process. `evidence/CI-RESULT-v323.json` binds results to the PR source head, source-file hashes and transcript hashes. CI uploads only synthetic result files and test transcripts; no database directory, passwords or private keys are uploaded. The fixture's permissive single-tenant RLS policies are unsuitable for production.
 
 ## Source continuity and status
 
@@ -973,4 +973,35 @@ Eight focused cases cover exact/canonical configuration without accessor effects
 
 The disposable fixture explicitly owns two unassembled resource connections and the shared receipt-query connection. Two constructed hosts release only their registered connections after their real source/service/transport drain. Host callback settlement is still a trusted boundary; no universal pool proof, real One IdP/login/enrollment, production schema compatibility, public deployment or remote TLS is claimed. Prior receipt-domain, local-only and software-key limitations persist.
 
-test:ci uses run-ci-v322.mjs, requires all six new native records plus every preserved suite, and writes evidence/CI-RESULT-v322.json. AI review through three lenses by one assistant: TRIAS binds stop timing to one runtime without creating authority; ORACLE requires a real backend and actual registered resource to remain held across overdue stages; MENTOR separates a useful overdue signal from actual completion and retains startup history and provider failure priority. These are not independent approvals. DRAFT; acceptance HOLD; authorization NONE; productionReady false.
+The preserved run-ci-v322.mjs requires all six v322 native records plus earlier suites, and writes evidence/CI-RESULT-v322.json. AI review through three lenses by one assistant: TRIAS binds stop timing to one runtime without creating authority; ORACLE requires a real backend and actual registered resource to remain held across overdue stages; MENTOR separates a useful overdue signal from actual completion and retains startup history and provider failure priority. These are not independent approvals. DRAFT; acceptance HOLD; authorization NONE; productionReady false.
+
+
+## Internal stop notices start supervision before cleanup finishes (v323)
+
+createRioObservedStopStartupV323 keeps the exact v322 configuration: startupTimeoutMs, stopTimeoutMs and runtimeConfiguration. It uses createRioLoopbackStartupV323, an additive version of the preserved v320 runtime with a first-stop observation. Earlier modules and runners remain unchanged.
+
+This closes a concrete timing gap. The v322 supervisor observed its own close requests, but an autonomous native bind failure could start underlying disposal and leave ready pending without starting the supervisor's stop budget. The v323 core now publishes one immutable stop-intent notice before its own issuer stop and owned cleanup. Its observation promise does not wait for readiness or cleanup and cannot resolve either of those completion barriers.
+
+| First stop source | Core trigger | Observation timing |
+| --- | --- | --- |
+| OWNER_CLOSE | Configured public close control | First close intent, before issuer abort dispatch |
+| STARTUP_FAILURE | Core initialization catch, including native bind failure | Before core owned cleanup is awaited |
+| LISTENER_FAILURE | Preserved listener-failure latch requests close | Before core-owned listener/service shutdown |
+
+The frozen notice contains runtimeId, fixed source, startup phase and observedAtMonotonicMs from the process performance clock, plus HOLD/NONE markers. It contains no Error, provider facts, signal or close capability. The first valid notice is retained; later owner close or secondary failure never overwrites it. This is an in-process observation, not durable signed proof or a causal diagnosis of every underlying fault.
+
+The core returns a stopInitiated observation promise and exposes the retained notice in its status. The supervisor keeps that lower controller private, observes the promise and begins awaiting the same real aggregate close automatically. For an internally initiated stop, its elapsed stop clock starts from the core's captured monotonic timestamp, so delay in delivering the promise observation does not reset elapsed time. The observer never marks an internal failure as owner cancellation.
+
+For supervisor-initiated owner/startup-budget close, the stop budget is still armed before calling core close. The later core notice enriches status without restarting that budget. An accepted trusted-host fault report relies on the same core notice rather than a separate wrapper close request. Current supervisor status includes stopInitiation, stopBudget, startup deadline and the preserved runtime counters. Historical STARTED readiness and failure priority remain unchanged.
+
+All actual work is still awaited. Overdue core cleanup leaves ready/close pending, then eventually produces SETTLED_OVERDUE after real settlement. A native occupied-port failure remains FAILED. A trusted listener-failure report remains HELD after drain, with its original report. A clean timely owner close remains CLOSED. Stop observation and timer expiry do not force callbacks, retry startup or issue authority.
+
+Eight focused cases cover exact canonical scope/accessors, pending notice without fabricated cleanup, malformed event refusal, synchronous first-report visibility and promise identity, first-source/timestamp retention, immutable older snapshots and ignored later diagnostic objects, all three fixed sources and independent captured scopes.
+
+Six native scenarios add a real occupied loopback port and held registered-resource disposal with no owner close before overdue observation; later owner close preserving the internal startup-failure notice through actual cleanup; successful certificate-checked TLS/projection/One/receipt inspection followed by HTTP 504 and a trusted-host listener-failure signal while real SQL stays held; the same fault notice and overdue timestamp through SQL release and a subsequent held registered resource; an independent timely owner close; and private scoped terminal reports with unchanged One/key/projection state.
+
+The listener-failure scenario uses the explicit trusted-host signal and is labeled accordingly. No post-bind native OS listener fault is induced, and event-loop delay remains possible. The new core catch observes failures only when they reach that catch: private host assembly can perform its own cleanup before propagating a failure, and this increment does not observe every earlier assembly-internal operation. Static root/TLS errors remain synchronous before a returned runtime. The occupied port belongs to the disposable fixture.
+
+Three constructed hosts release their own registered fixture connections after actual drain. The shared receipt-query connection remains fixture-owned. Trusted callback settlement, selected synthetic One schema, receipt-domain, local-only and software-key limits persist; real One IdP/login/enrollment, production schema compatibility, public deployment and remote TLS remain unverified.
+
+test:ci uses run-ci-v323.mjs, retains every earlier suite and requires all six new native records, writing evidence/CI-RESULT-v323.json. AI review through three lenses by one assistant: TRIAS binds first-stop observations to a runtime without adding authority; ORACLE requires a real occupied port and live resource during autonomous cleanup before any owner close; MENTOR preserves the first cause and historical readiness while giving useful stop supervision before completion. These are not independent approvals. DRAFT; acceptance HOLD; authorization NONE; productionReady false.
