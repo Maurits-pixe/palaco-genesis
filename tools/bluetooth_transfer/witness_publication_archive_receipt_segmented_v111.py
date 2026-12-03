@@ -32,7 +32,7 @@ SEGMENT_FIELDS = {"sequence", "first", "last", "count", "previous_segment",
                   "events", "decision", "authorization"}
 SEGMENT_SIZE = 32
 MAX_ROOT_BYTES = 131072
-MAX_SEGMENT_BYTES = 131072
+MAX_SEGMENT_BYTES = 1048576
 MAX_TOTAL_EVENTS = min(MAX_EVENTS, 10000)
 ZERO = "0" * 64
 
