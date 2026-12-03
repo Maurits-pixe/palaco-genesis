@@ -65,6 +65,35 @@ class SegmentedSignedReceiptExportTests(unittest.TestCase):
         self.export()
         self.assertEqual(self.verify()["count"], 2)
 
+    def test_two_linked_segments_and_missing_prior_segment(self):
+        from unittest.mock import patch
+        import witness_publication_archive_receipt_segmented_v111 as module
+        source, archive, nonce, head = self.fx.second()
+        self.pin = self.fx.save(source, archive, nonce, head)["latest_digest"]
+        self.bundle = self.root / "linked-segments"
+        with patch.object(module, "SEGMENT_SIZE", 1):
+            self.export()
+            self.assertEqual(self.verify()["segments"], 2)
+            (self.bundle / "segment-000001.json").unlink()
+            with self.assertRaises(EvidenceRejected):
+                self.verify()
+
+    def test_two_linked_segments_reordering_denied(self):
+        from unittest.mock import patch
+        import witness_publication_archive_receipt_segmented_v111 as module
+        source, archive, nonce, head = self.fx.second()
+        self.pin = self.fx.save(source, archive, nonce, head)["latest_digest"]
+        self.bundle = self.root / "reordered-segments"
+        with patch.object(module, "SEGMENT_SIZE", 1):
+            self.export()
+            a = self.bundle / "segment-000001.json"
+            b = self.bundle / "segment-000002.json"
+            first, second = a.read_bytes(), b.read_bytes()
+            a.write_bytes(second)
+            b.write_bytes(first)
+            with self.assertRaises(EvidenceRejected):
+                self.verify()
+
     def test_existing_directory_refused(self):
         with self.assertRaises(EvidenceRejected):
             self.export()
