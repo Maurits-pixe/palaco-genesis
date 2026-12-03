@@ -1,4 +1,13 @@
-# PALACO Bluetooth Offline Transfer — v10.7 DRAFT / HOLD
+# PALACO Bluetooth Offline Transfer — v10.8 DRAFT / HOLD
+
+## v10.8 Independently verified receiver-signed exact v10.7 receipt-history archive intake
+
+- `witness_publication_archive_receipt_intake_v108.py` independently reconstructs the **entire v10.7 signed export** against a caller's separately retained history high-water SHA-256, trusted Ed25519 archive exporter and the pinned roster of all historic receipt-signing public keys. It then signs an exact canonical **Ed25519 receiver acknowledgment** binding nonce, original signed manifest SHA-256, complete ordered file-inventory SHA-256, history head, record count, archive exporter and receiver public-key identities, and **HOLD/DENY**.
+- A create-once local SQLite register enforces uniqueness of nonce, source history digest and manifest digest under `BEGIN IMMEDIATE`. Repeat receipt of the same chain is refused even with another nonce or re-signed archive manifest. Readback revalidates the original archive contents and the recipient signature rather than trusting stored receipt fields.
+- `test_witness_publication_archive_receipt_intake_v108.py` adds **20 positive/negative regressions**, including successful signing/readback, duplicate and alternative nonces, wrong exporter/receiver public keys, stale external high-water digest, missing historic recipient roster, forged receiving signature, missing/extra/tampered archive files, and modified stored receipts/inventory/receiver identity.
+- **Trust limitations:** an intake acknowledgment proves the cryptographic history commitments and locally observed signed receipt, **not** independent durable remote custody or continued availability of original archive bytes. There is no actual BLE transport, external high-water checkpoint service, independently durable off-device storage, race-free filesystem snapshots, cross-database atomic delivery or production release authority.
+- **GO-13 HOLD / authorization DENY.** Draft PR only. No merge, installation, public release, publication or deployment.
+
 
 ## v10.7 Independently verifiable signed export of the complete v10.6 archive-receipt history
 
