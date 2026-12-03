@@ -14,7 +14,7 @@ npm ci --prefix native-staging --ignore-scripts --no-audit --no-fund
 npm run test:ci
 ```
 
-`test:ci` executes regression/PGlite tests, native standalone assertions, the native multi-connection suite and the One source/composition/statement-issuer/software-signer/lifecycle/handover/key-and-registry/cancellation/reporting/controller/history/service/draining checks described below. Any failed phase, incomplete scenario count or missing evidence fails the process. `evidence/CI-RESULT-v323.json` binds results to the PR source head, source-file hashes and transcript hashes. CI uploads only synthetic result files and test transcripts; no database directory, passwords or private keys are uploaded. The fixture's permissive single-tenant RLS policies are unsuitable for production.
+`test:ci` executes regression/PGlite tests, native standalone assertions, the native multi-connection suite and the One source/composition/statement-issuer/software-signer/lifecycle/handover/key-and-registry/cancellation/reporting/controller/history/service/draining checks described below. Any failed phase, incomplete scenario count or missing evidence fails the process. `evidence/CI-RESULT-v324.json` binds results to the PR source head, source-file hashes and transcript hashes. CI uploads only synthetic result files and test transcripts; no database directory, passwords or private keys are uploaded. The fixture's permissive single-tenant RLS policies are unsuitable for production.
 
 ## Source continuity and status
 
@@ -1004,4 +1004,35 @@ The listener-failure scenario uses the explicit trusted-host signal and is label
 
 Three constructed hosts release their own registered fixture connections after actual drain. The shared receipt-query connection remains fixture-owned. Trusted callback settlement, selected synthetic One schema, receipt-domain, local-only and software-key limits persist; real One IdP/login/enrollment, production schema compatibility, public deployment and remote TLS remain unverified.
 
-test:ci uses run-ci-v323.mjs, retains every earlier suite and requires all six new native records, writing evidence/CI-RESULT-v323.json. AI review through three lenses by one assistant: TRIAS binds first-stop observations to a runtime without adding authority; ORACLE requires a real occupied port and live resource during autonomous cleanup before any owner close; MENTOR preserves the first cause and historical readiness while giving useful stop supervision before completion. These are not independent approvals. DRAFT; acceptance HOLD; authorization NONE; productionReady false.
+The preserved run-ci-v323.mjs retains earlier suites and requires all six v323 native records, writing evidence/CI-RESULT-v323.json. AI review through three lenses by one assistant: TRIAS binds first-stop observations to a runtime without adding authority; ORACLE requires a real occupied port and live resource during autonomous cleanup before any owner close; MENTOR preserves the first cause and historical readiness while giving useful stop supervision before completion. These are not independent approvals. DRAFT; acceptance HOLD; authorization NONE; productionReady false.
+
+
+## Closure settlement is separate from confirmed drain (v324)
+
+createRioClosureAssessedStartupV324 keeps the exact v323 configuration and uses the preserved v323 core. It adds a frozen closureAssessment to current and aggregate-close status. That field stays null until readiness and actual close barriers have both settled. The original closeCompletionConfirmed flag remains a statement about those returned barriers, not independent proof that every resource was released.
+
+The assessment examines the settled startup/issuer/listener counters, source/service/transport/signer drain facts and the registered host-resource release disposition. It accepts the fixed status formats, consistent canonical runtime scope and HOLD/NONE markers. Missing/mismatched terminal scope or pending barriers produce no assessment. Incomplete known drain facts produce fixed issues rather than a successful drain result. No input callback, provider Error or private object is copied into the assessment.
+
+| Assessment drain | Meaning |
+| --- | --- |
+| CONFIRMED | Known tracked components are closed with zero work and registered release callback completed successfully |
+| NOT_CONFIRMED | One or more required drain/release facts could not be confirmed, even if close returned |
+| NOT_ASSEMBLED | No host was returned; unassembled caller-owned resources remain outside this assessment |
+
+registeredResourceRelease separately reports CALLBACK_CONFIRMED, NOT_CONFIRMED or NOT_ASSEMBLED. resourceScope is REGISTERED_HOST_RESOURCES_ONLY and physicalResourceVerification is always NOT_PROVIDED. This module reads runtime facts; it does not inspect every actual connection, pool or resource. A successful trusted release callback remains a trust boundary. The native fixture can inspect its own PostgreSQL backend separately without granting the module universal physical-resource verification.
+
+operationalState remains separate from drain. A trusted listener failure or earlier overdue stop can leave operational HELD after all tracked drain and registered release have been confirmed. Conversely, a settled release callback that throws yields NOT_CONFIRMED, even when source/service/transport/signer are already closed. A callback that physically disconnects its fixture connection and then throws still leaves its registered release unconfirmed. Settlement and a subset of disconnected resources do not override the failed callback contract.
+
+The first final assessment is captured after actual aggregate settlement and remains frozen. Repeated close returns the same completion promise and never retries resource disposal. Later fixture/manual cleanup does not rewrite a recorded unconfirmed assessment. Historical STARTED readiness also remains unchanged. This increment adds no resource-repair authority or automatic recovery.
+
+Unassembled cancellation reports NOT_ASSEMBLED with UNASSEMBLED_CALLER_RESOURCES_OUTSIDE_SCOPE. It waits actual initial-provider cleanup before recording that disposition. It does not dispose or confirm caller-owned resources merely because no host was assembled.
+
+Eight focused cases cover pending-barrier refusal, complete scoped callback-confirmed drain without physical-pool proof, operational HELD with confirmed drain, failed resource release without diagnostic leakage, every tracked outstanding counter, unassembled caller resources, malformed/misbound/accessor/authority-marker refusal and immutable minimized snapshots.
+
+Six native scenarios add a healthy certificate-checked TLS/projection/One/receipt inspection and actual normal closure; a registered resource callback throwing before disconnect with its real backend still live; repeated close without a second disposal call and explicit fixture cleanup that cannot rewrite the assessment; a callback throwing after actual PostgreSQL disconnect yet remaining conservatively unconfirmed; unassembled cancellation while the initial registry callback and caller resource stay held until explicit cleanup; and an automatically closed trusted-host listener-failure runtime that remains operationally HELD after confirmed drain.
+
+The fixture uses five independent runtimes. Four registered release callbacks run once each: two complete successfully and two throw; the unassembled attempt has no callback invocation. Three resource connections are physically released inside callbacks, including the callback that throws afterward. Two connections are explicitly disposed by the fixture: the failed-before-release connection and the unassembled caller-owned connection. All these ownership and backend observations belong to the synthetic fixture.
+
+A resource callback exception is injected, not a PostgreSQL engine fault. The listener failure uses the explicit trusted-host signal; no native OS listener fault is induced. The shared receipt-query connection remains fixture-owned. Earlier stop timing and private assembly limitations persist. Real One IdP/login/enrollment, production schema compatibility, public deployment and remote TLS remain unverified; receipt-domain, local-only and software-key limits are unchanged.
+
+test:ci uses run-ci-v324.mjs, retains every earlier suite and requires all six new native records, writing evidence/CI-RESULT-v324.json. AI review through three lenses by one assistant: TRIAS prevents settled cleanup metadata from granting authority or universal pool assurance; ORACLE requires a real live backend after failed-before-release and distinguishes failed-after-disconnect; MENTOR separates operational hold, callback settlement and confirmed tracked drain while preserving the original assessment. These are not independent approvals. DRAFT; acceptance HOLD; authorization NONE; productionReady false.
