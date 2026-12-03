@@ -1,3 +1,9 @@
+## PALACO Bluetooth v11.1 — signed segmented historical receipt export (DRAFT / HOLD)
+
+`witness_publication_archive_receipt_segmented_v111.py` exports the complete v10.9 signed intake-receipt journal into create-once, canonically encoded, SHA-256 chained segments of at most 32 events. The Ed25519-signed root manifest binds the ordered inventory, exact segment SHA-256 digests, independently retained journal head, count and exporter identity. Verification requires an independently supplied exporter public key, externally pinned history head and historical recipient-key roster; it rejects gaps, duplicate/reordered or extra segments and altered receipt bytes. It reconstructs a fresh SQLite journal and replays *all* original v10.8 Ed25519 signatures through the existing v10.9 verifier. Size limits: at most 10,000 events, at most 1 MiB per segment and 128 KiB for the root manifest. Export and verification are bounded reference operations, not streaming or hardware custody. Negative regressions live in `test_witness_publication_archive_receipt_segmented_v111.py` and are wired into the Linux Bluetooth workflow.
+
+**Trust limitations:** The external history pin, exporter trust key and historical recipient roster MUST be provisioned independently of the export directory. An attacker controlling all those trust sources can re-sign fabricated histories. No independent physical custody, remote durability, original archive retention, production authorization or Bluetooth transfer is established. The root signature and local filesystem rename do not prove physical availability or cross-device atomic custody. All successful results remain **HOLD / DENY**; **GO-13 HOLD** forbids merge and deployment.
+
 # PALACO Bluetooth Offline Transfer — v11.0 DRAFT / HOLD
 
 ## v11.0 Signed, independently verifiable full v10.9 receipt-history export
