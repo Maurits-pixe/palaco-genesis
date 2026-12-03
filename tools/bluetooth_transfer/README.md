@@ -1,4 +1,13 @@
-# PALACO Bluetooth Offline Transfer — v10.5 DRAFT / HOLD
+# PALACO Bluetooth Offline Transfer — v10.6 DRAFT / HOLD
+
+## v10.6 SHA-256-linked history of v10.5 receiver-signed archive acknowledgments
+
+- `witness_publication_archive_lineage_history_v106.py` creates a **create-once, SHA-256-linked SQLite journal** retaining the exact original canonical v10.5 Ed25519 receiver-signed acknowledgment bytes for the independently verified v10.4 archive export. Every event binds the v10.4 history head, exact manifest SHA-256, full ordered inventory digest, export signer, receiving signer, nonce, event sequence and previous event digest.
+- `append` independently verifies the current **complete v10.4 history export** and its stored v10.5 receipt before entering a SQLite `BEGIN IMMEDIATE` transaction. It replays the **entire preceding journal** against a separately retained previous head and pinned receiver public-key roster. Duplicate nonces, archive history and manifest digests, missing or reordered history and forged original Ed25519 signatures are rejected. `inspect` repeats all historical checks and fails closed on rollback against an independent pinned head.
+- `test_witness_publication_archive_lineage_history_v106.py` adds **19 positive/negative regressions**, including two successive distinct archives, manipulated historical signatures even after recomputing local hashes, a restored database, missing early events, altered receipt commitments, stale external pin, substituted receiver roster and missing original export files. Bluetooth Linux CI runs the suite.
+- **Trust limitations:** historical receipt commitments do NOT retain the original v10.4 archive files or prove independent remote durable custody. The external SHA-256 history pin and trust-key roster must be genuinely preserved independently; joint rollback of both the journal and the external pin is not prevented. This reference lacks BLE file transport, external independent checkpoint service, crash-safe cross-system atomic storage and production authorization.
+- **GO-13 HOLD / authorization DENY.** Draft PR only. No merge, installation, public release, publication or deployment.
+
 
 ## v10.5 Receiver-signed exact v10.4 archive-lineage export intake
 
