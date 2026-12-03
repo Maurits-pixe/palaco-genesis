@@ -14,7 +14,7 @@ npm ci --prefix native-staging --ignore-scripts --no-audit --no-fund
 npm run test:ci
 ```
 
-`test:ci` executes regression/PGlite tests, native standalone assertions, the native multi-connection suite and the One source/composition/statement-issuer/software-signer/lifecycle/handover/key-and-registry/cancellation/reporting/controller/history/service/draining checks described below. Any failed phase, incomplete scenario count or missing evidence fails the process. `evidence/CI-RESULT-v324.json` binds results to the PR source head, source-file hashes and transcript hashes. CI uploads only synthetic result files and test transcripts; no database directory, passwords or private keys are uploaded. The fixture's permissive single-tenant RLS policies are unsuitable for production.
+`test:ci` executes regression/PGlite tests, native standalone assertions, the native multi-connection suite and the One source/composition/statement-issuer/software-signer/lifecycle/handover/key-and-registry/cancellation/reporting/controller/history/service/draining checks described below. Any failed phase, incomplete scenario count or missing evidence fails the process. `evidence/CI-RESULT-v325.json` binds results to the PR source head, source-file hashes and transcript hashes. CI uploads only synthetic result files and test transcripts; no database directory, passwords or private keys are uploaded. The fixture's permissive single-tenant RLS policies are unsuitable for production.
 
 ## Source continuity and status
 
@@ -1035,4 +1035,30 @@ The fixture uses five independent runtimes. Four registered release callbacks ru
 
 A resource callback exception is injected, not a PostgreSQL engine fault. The listener failure uses the explicit trusted-host signal; no native OS listener fault is induced. The shared receipt-query connection remains fixture-owned. Earlier stop timing and private assembly limitations persist. Real One IdP/login/enrollment, production schema compatibility, public deployment and remote TLS remain unverified; receipt-domain, local-only and software-key limits are unchanged.
 
-test:ci uses run-ci-v324.mjs, retains every earlier suite and requires all six new native records, writing evidence/CI-RESULT-v324.json. AI review through three lenses by one assistant: TRIAS prevents settled cleanup metadata from granting authority or universal pool assurance; ORACLE requires a real live backend after failed-before-release and distinguishes failed-after-disconnect; MENTOR separates operational hold, callback settlement and confirmed tracked drain while preserving the original assessment. These are not independent approvals. DRAFT; acceptance HOLD; authorization NONE; productionReady false.
+The preserved run-ci-v324.mjs retains earlier suites and requires all six v324 native records, writing evidence/CI-RESULT-v324.json. AI review through three lenses by one assistant: TRIAS prevents settled cleanup metadata from granting authority or universal pool assurance; ORACLE requires a real live backend after failed-before-release and distinguishes failed-after-disconnect; MENTOR separates operational hold, callback settlement and confirmed tracked drain while preserving the original assessment. These are not independent approvals. DRAFT; acceptance HOLD; authorization NONE; productionReady false.
+
+
+## Overdue closure cross-checks (v325 verification increment)
+
+This increment adds native integration coverage and strict evidence checks for the existing createRioClosureAssessedStartupV324 runtime. It does not change the runtime, assessment helper or stop-budget implementation. It closes the verification gap between the separately tested overdue-stop and closure-assessment contracts.
+
+The new fixture crosses a real 100 ms stop budget while registered resource callbacks or initial provider cleanup remain deliberately held. The original overdue timestamp must survive actual later callback settlement. closureAssessment stays null and closeCompletionConfirmed stays false until the actual barriers settle; physical disconnect alone cannot substitute for callback settlement.
+
+| Native path after stop becomes overdue | Final assessment | Operational state |
+| --- | --- | --- |
+| Registered release callback later throws before disconnect | NOT_CONFIRMED; actual backend remains live until fixture cleanup | HELD |
+| Backend disconnects but callback stays pending, then throws | No early assessment; afterward NOT_CONFIRMED | HELD |
+| Registered callback eventually completes actual release | CONFIRMED tracked drain; original stop-budget issue retained | HELD |
+| Initial callback cleanup eventually acknowledges cancellation; no host assembled | NOT_ASSEMBLED; caller-owned connection stays outside scope | HELD |
+
+All four final assessments retain stopBudgetState SETTLED_OVERDUE. A successful late drain does not erase the operational budget hold. A failed late release does not become confirmed merely because the stop deadline or close callback has settled. Repeated close never retries disposal, and later explicit fixture cleanup cannot rewrite a recorded unconfirmed assessment. Historical STARTED readiness is retained for the three constructed hosts; the unassembled attempt remains CANCELLED.
+
+Six native scenarios cover actual certificate-checked TLS/projection/One/receipt inspection followed by a live held registered resource beyond the stop budget; failed-before-release after overdue, no retry and immutable assessment through manual fixture cleanup; actual backend disconnect followed by a still-pending callback beyond the budget and conservative failure afterward; successful late release with operational HELD separated from confirmed drain; overdue initial cancellation with actual registry cleanup awaited and caller resource excluded; and scoped terminal outcomes with private bounded status and unchanged One/key/projection state.
+
+The disposable fixture uses four independent runtimes. Three registered release callbacks run once each and the unassembled attempt has zero invocations. Two callbacks throw and one completes successfully. Two connections are physically disconnected inside callbacks; two are explicitly released by the fixture. The shared receipt-query connection remains fixture-owned. A gate after disconnect demonstrates that actual callback settlement is still awaited even when the fixture can already observe its one backend has disappeared.
+
+Callback exceptions are injected; no PostgreSQL engine, native bind collision or post-bind OS listener fault is induced by this suite. There is no trusted-host listener-failure signal in this increment. The successful late close is held by its stop budget alone. Scheduled timing is not a hard real-time cutoff. The assessment still verifies known runtime facts and callback confirmation only: physicalResourceVerification remains NOT_PROVIDED and resourceScope stays REGISTERED_HOST_RESOURCES_ONLY.
+
+Earlier runtime/private assembly, local-only binding, session/lease/policy, receipt-domain and software-key limits persist. There is no new real One IdP/login/enrollment, production schema compatibility, public deployment or remote TLS evidence. test:ci uses run-ci-v325.mjs, preserves all earlier checks and requires six new native records, writing evidence/CI-RESULT-v325.json.
+
+AI review through three lenses by one assistant: TRIAS keeps overdue timing, recorded closure and resource authority distinct without changing runtime powers; ORACLE requires a real live backend before failed release and a real disappeared backend while the later callback remains pending; MENTOR gives the same operational HELD state distinct useful drain dispositions and preserves the original assessment. These are not independent approvals. DRAFT; acceptance HOLD; authorization NONE; productionReady false.
