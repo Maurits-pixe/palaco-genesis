@@ -60,6 +60,7 @@ class SegmentedSignedReceiptExportTests(unittest.TestCase):
 
     def test_two_events_contiguous(self):
         source, archive, nonce, head = self.fx.second()
+        self.fx.pin = self.pin
         self.pin = self.fx.save(source, archive, nonce, head)["latest_digest"]
         self.bundle = self.root / "two-events"
         self.export()
@@ -69,6 +70,7 @@ class SegmentedSignedReceiptExportTests(unittest.TestCase):
         from unittest.mock import patch
         import witness_publication_archive_receipt_segmented_v111 as module
         source, archive, nonce, head = self.fx.second()
+        self.fx.pin = self.pin
         self.pin = self.fx.save(source, archive, nonce, head)["latest_digest"]
         self.bundle = self.root / "linked-segments"
         with patch.object(module, "SEGMENT_SIZE", 1):
@@ -82,6 +84,7 @@ class SegmentedSignedReceiptExportTests(unittest.TestCase):
         from unittest.mock import patch
         import witness_publication_archive_receipt_segmented_v111 as module
         source, archive, nonce, head = self.fx.second()
+        self.fx.pin = self.pin
         self.pin = self.fx.save(source, archive, nonce, head)["latest_digest"]
         self.bundle = self.root / "reordered-segments"
         with patch.object(module, "SEGMENT_SIZE", 1):
@@ -104,7 +107,7 @@ class SegmentedSignedReceiptExportTests(unittest.TestCase):
 
     def test_untrusted_export_signer_refused(self):
         with self.assertRaises(EvidenceRejected):
-            self.verify(signer=Ed25519PrivateKey.generate())
+            self.verify(signer=Ed25519PrivateKey.generate().public_key())
 
     def test_missing_segment_refused(self):
         (self.bundle / "segment-000001.json").unlink()
