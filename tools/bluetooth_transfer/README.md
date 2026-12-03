@@ -1,4 +1,13 @@
-# PALACO Bluetooth Offline Transfer — v10.8 DRAFT / HOLD
+# PALACO Bluetooth Offline Transfer — v10.9 DRAFT / HOLD
+
+## v10.9 SHA-256-linked history of v10.8 receiver-signed archive acknowledgments
+
+- `witness_publication_archive_receipt_lineage_v109.py` creates a **create-once SHA-256-linked SQLite journal** retaining the exact original canonical **v10.8 Ed25519 receiver-signed acknowledgment bytes**, individually binding the verified v10.7 export-history head, complete original manifest SHA-256, ordered whole-inventory digest, receiving and exporting signer identities, unique nonce, event sequence and previous event digest.
+- `append` first independently verifies the current **complete v10.7 signed export archive** and its registered v10.8 receiving receipt. Inside `BEGIN IMMEDIATE`, it fully replays all preceding original receiver signatures and hash links against a **separately retained, caller-pinned previous history head** and trusted historical receiver public-key roster. Duplicate nonces, exported historical heads and manifest hashes, forged signatures, missing events and forked or rolled-back history are rejected. `inspect` repeats all historical checks and matches the externally retained latest head.
+- `test_witness_publication_archive_receipt_lineage_v109.py` adds **19 positive/negative regressions**, including two different signed receipt archives, stale externally pinned history, forged historical Ed25519 signature despite recalculated local hashes, altered inventory, untrusted signer roster, missing records, tampered original intake receipt, removed archive evidence and rollback after database restoration.
+- **Trust limitations:** the linked journal preserves original signed **receipt commitments**, not actual original v10.7 archived files, nor independent durable receipt custody. External high-water hash and trusted signer keys must actually be managed outside the mutable local machine. This reference does not implement BLE transport, external protected checkpoints, cross-system atomic storage, independent remote archival custody or production authorization.
+- **GO-13 HOLD / authorization DENY.** Draft PR only. No merge, installation, public release, publication or deployment.
+
 
 ## v10.8 Independently verified receiver-signed exact v10.7 receipt-history archive intake
 
