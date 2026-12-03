@@ -40,7 +40,7 @@ CREATE TABLE custody_inspection_cycles (
 );
 """
 MAX_CYCLES = 10000
-MAX_EVENT_BYTES = 275000
+MAX_EVENT_BYTES = 400000
 
 
 def initialize(path: Path) -> None:
