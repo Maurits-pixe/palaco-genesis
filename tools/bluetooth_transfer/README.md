@@ -1,4 +1,13 @@
-# PALACO Bluetooth Offline Transfer — v10.6 DRAFT / HOLD
+# PALACO Bluetooth Offline Transfer — v10.7 DRAFT / HOLD
+
+## v10.7 Independently verifiable signed export of the complete v10.6 archive-receipt history
+
+- `witness_publication_archive_receipt_export_v107.py` creates a **create-once signed archival directory** with every original canonical v10.6 journal event containing the exact unmodified **v10.5 Ed25519 receiver-signed receipt bytes**. An independent export signer signs a canonical manifest binding the ordered filename inventory, SHA-256 per event, event count and externally retained high-water digest.
+- An independent verifier needs only the export directory, a **separately preserved v10.6 history head**, an independently trusted exporter Ed25519 public key and all historical receipt-recipient public keys. It authenticates the manifest signature, exact complete file set and canonical hashes, reconstructs the full history in **fresh in-memory SQLite**, and re-verifies all historical Ed25519 receiving signatures, sequence/predecessor/event digests and duplicate/conflicting register checks. Removed, added, modified, symlinked or re-signed truncated archives are rejected against the independent pinned head.
+- `test_witness_publication_archive_receipt_export_v107.py` adds **19 positive/negative regressions**, including zero/one/two historic receipts, replaced export signer and historical recipient roster, forged original receipt signature even with recalculated SHA-256, stale external high-water, altered manifest inventory and omitted earlier records. Linux Bluetooth CI runs them.
+- **Trust limitations:** an export of signed historical receipt commitments does NOT contain all original underlying v10.4 or earlier archived files or prove independent durable off-device custody. No BLE transfer, protected external high-water service, cross-system atomic storage, race-free filesystem snapshots, independent remote storage or production authorization is implemented. Historical public keys and external pins must actually remain independently controlled.
+- **GO-13 HOLD / authorization DENY.** Draft PR only. No merge, installation, public release, publication or deployment.
+
 
 ## v10.6 SHA-256-linked history of v10.5 receiver-signed archive acknowledgments
 
