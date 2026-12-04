@@ -51,6 +51,7 @@ class HistoricalCheckpointWitnessEpochTests(unittest.TestCase):
     def append_rotated(self):
         self.append_first()
         second = self.fx.second_checkpoint()
+        second["witnesses"] = self.roster2
         receipts = [sign_receipt(2, self.fx.head,
                                 digest(second["checkpoint"]), key)
                     for key in (self.b, self.c)]
