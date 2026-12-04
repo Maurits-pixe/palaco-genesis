@@ -83,8 +83,14 @@ def analyze(journal: Path, archive: Path,
     if count == prior_cycles:
         if local_head != independently_pinned_prior_head:
             raise EvidenceRejected("same-length conflict against independently pinned head")
-        if independently_approved_next_registry != independently_pinned_prior_registry:
-            raise EvidenceRejected("no local write, no new registry may be accepted")
+        # Registry commitments also bind the *expected cycle count*.  A
+        # projected unchanged epoch therefore has a different hash at N+1
+        # even though its actual roster is identical at N.  Reject any
+        # projected signer/epoch change before its first local inspection.
+        projected, projected_digest = _registry(proposed_epochs, prior_cycles + 1)
+        if (projected_digest != independently_approved_next_registry
+                or projected != prior_descriptors):
+            raise EvidenceRejected("no local write, no new roster epoch may be accepted")
         classification = SYNC
         epochs = prior_epochs
     else:
@@ -121,7 +127,8 @@ def analyze(journal: Path, archive: Path,
     return {"prior_cycles": prior_cycles, "prior_head": independently_pinned_prior_head,
             "prior_registry": independently_pinned_prior_registry,
             "next_cycles": count, "candidate_head": local_head,
-            "next_registry": independently_approved_next_registry,
+            "next_registry": (independently_pinned_prior_registry if classification == SYNC
+                              else independently_approved_next_registry),
             "archive_head": independently_pinned_archive_head,
             "root_sha256": _archive_root(archive),
             "classification": classification,
