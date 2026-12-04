@@ -14,7 +14,7 @@ npm ci --prefix native-staging --ignore-scripts --no-audit --no-fund
 npm run test:ci
 ```
 
-`test:ci` executes regression/PGlite tests, native standalone assertions, the native multi-connection suite and the One source/composition/statement-issuer/software-signer/lifecycle/handover/key-and-registry/cancellation/reporting/controller/history/service/draining checks described below. Any failed phase, incomplete scenario count or missing evidence fails the process. `evidence/CI-RESULT-v328.json` binds results to the PR source head, source-file hashes and transcript hashes. CI uploads only synthetic result files and test transcripts; no database directory, passwords or private keys are uploaded. The fixture's permissive single-tenant RLS policies are unsuitable for production.
+`test:ci` executes regression/PGlite tests, native standalone assertions, the native multi-connection suite and the One source/composition/statement-issuer/software-signer/lifecycle/handover/key-and-registry/cancellation/reporting/controller/history/service/draining checks described below. Any failed phase, incomplete scenario count or missing evidence fails the process. `evidence/CI-RESULT-v329.json` binds results to the PR source head, source-file hashes and transcript hashes. CI uploads only synthetic result files and test transcripts; no database directory, passwords or private keys are uploaded. The fixture's permissive single-tenant RLS policies are unsuitable for production.
 
 ## Source continuity and status
 
@@ -1145,6 +1145,33 @@ Four constructed runtimes invoke registered release once each: three complete su
 
 The NOT_CONFIRMED host-close exceptional branch is covered by focused synthetic status inputs, not native rejection of the preserved host close promise. Native resource callback failure produces the known HELD disposition. The initial callback and resource exceptions are injected after real SQL; no PostgreSQL engine fault is induced. The native bind failure uses a disposable occupied loopback port. The listener-failure path is the explicit trusted-host signal; no post-bind native OS fault is induced.
 
-Earlier timing/private assembly, callback trust, receipt-domain, local-only and software-key limits persist; real One IdP/login/enrollment, production schema compatibility, public deployment and remote TLS remain unverified. test:ci uses run-ci-v328.mjs, preserves all earlier checks and requires six new native records, writing evidence/CI-RESULT-v328.json.
+Earlier timing/private assembly, callback trust, receipt-domain, local-only and software-key limits persist; real One IdP/login/enrollment, production schema compatibility, public deployment and remote TLS remain unverified. The preserved run-ci-v328.mjs preserves earlier checks and requires six v328 native records, writing evidence/CI-RESULT-v328.json.
 
 AI review through three lenses by one assistant: TRIAS prevents unknown cleanup or startup failure from becoming a healthy aggregate result without adding powers; ORACLE distinguishes actual failed initialization, real bind failure, held resource release and explicit host-close uncertainty inputs; MENTOR preserves historical readiness and current cleanup separately so failure, cancellation and drained-but-held states remain understandable. These are not independent approvals. DRAFT; acceptance HOLD; authorization NONE; productionReady false.
+
+
+## Coherent sealed listener-failure record (v329)
+
+createRioListenerCoherentStartupV329 keeps the existing configuration and v323 runtime. Its assessor assessRioListenerCoherentClosureV329 checks the final listener-failure latch before delegating to the preserved v328 cleanup, v327 budget, v326 context and v324 drain rules.
+
+The complete seven-field rio-listener-failure-latch-status-v317 must be present in the same runtime scope with sealed true, a boolean closeRequestThrew flag and HOLD/NONE markers. report must be null or the exact seven-field rio-listener-failure-report-v317. A retained report has the same scope, one fixed TRUSTED_HOST_REPORT/NATIVE_LISTENER_EVENT source, a bounded LISTENING/STOPPING/STOPPED/UNKNOWN phase and HTTPS_LISTENER_ERROR_OBSERVED.
+
+The retained report must agree with the listener errorObserved boolean. A recorded failure requires both root and underlying runtime operational HELD. A close-request exception cannot appear without a retained report. A first-stop source LISTENER_FAILURE likewise requires the report to remain present. Unsealed, incomplete, misbound, accessor-controlled or contradictory facts produce no usable assessment; resource cleanup actions are unchanged.
+
+The output format is rio-listener-coherent-closure-assessment-v329. It adds listenerFacts COHERENT, listenerFault RECORDED/NOT_RECORDED and its own frozen minimized listenerFailure snapshot, including a separately frozen report when present. Existing current startup, historical readiness, first-stop and budget facts remain preserved.
+
+NOT_RECORDED means this specific latch has no retained post-bind listener-failure report. It is not a claim that no other error occurred. A native occupied-port bind failure can retain FAILED startup and operational HELD with a null listener-failure report; binding evidence remains separate. A failed resource release also remains NOT_CONFIRMED even when no listener report exists.
+
+The seal is the preserved in-process latch state that refuses later reports. It is not a cryptographic signature, independent testimony or proof against a compromised host. COHERENT checks relationships among supplied facts, not healthy operation or authority. A retained closeRequestThrew observation remains explicit alongside the report; later confirmed tracked cleanup does not erase it. physicalResourceVerification stays NOT_PROVIDED and the resource scope stays registered host resources only.
+
+Eight focused cases cover sealed no-report capture; recorded failure with operational HELD after confirmed drain; unsealed/incomplete/extra latch fields; inconsistent report/error/first-stop/CLOSED labels; exact report scope/source/phase/issue/markers; both fixed sources and all supported phases with a retained close-request exception; pending/accessor-controlled data; and frozen report retention without overriding held resource cleanup.
+
+Six native scenarios exercise the new factory with real PostgreSQL and HTTPS: actual certificate-checked TLS/projection/One/receipt inspection and normal closure; failed registered resource release; unrelated initial registry callback failure; owner cancellation during held initial cleanup; native occupied-port bind failure with no post-bind listener-failure report; and an explicit trusted-host listener fault with confirmed tracked cleanup, a captured sealed report and refusal of a later fault report.
+
+All six final assessments require their captured latch to equal the actual underlying runtime latch. Five contain no retained listener-failure report; the sixth contains exactly one trusted-host report. Every final latch is sealed. A late host report after closure is refused, and the original frozen assessment remains unchanged. The prior startup/cleanup, budget and first-stop checks remain required.
+
+Four constructed runtimes invoke registered release once each: three complete and one throws. Three resource connections are physically disconnected inside callbacks; three are explicitly disposed by the fixture. The shared receipt-query connection remains fixture-owned. One/key/projection state is unchanged.
+
+Native post-bind OS listener faults, UNKNOWN report phases and close-request callback exceptions are not induced in this suite; their bounded data forms have focused checks only. The native occupied port belongs to the disposable fixture, and the listener fault is the explicit trusted-host signal. Earlier timing/private assembly, callback trust, receipt-domain, local-only and software-key limits persist; real One IdP/login/enrollment, production schema compatibility, public deployment and remote TLS remain unverified.
+
+test:ci uses run-ci-v329.mjs, preserves all earlier checks and requires six new native records, writing evidence/CI-RESULT-v329.json. AI review through three lenses by one assistant: TRIAS prevents a retained or unsealed listener-failure record from becoming a healthy aggregate result without adding powers; ORACLE binds the captured latch to actual native status and distinguishes bind failure from a recorded post-bind listener fault; MENTOR preserves a complete useful fault record without calling an empty latch universal health or a cryptographic seal. These are not independent approvals. DRAFT; acceptance HOLD; authorization NONE; productionReady false.
