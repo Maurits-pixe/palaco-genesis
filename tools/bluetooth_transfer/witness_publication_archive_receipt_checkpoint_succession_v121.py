@@ -182,6 +182,7 @@ def replay(con: sqlite3.Connection, independently_pinned_head: str,
     previous_event = ZERO
     previous_checkpoint = ZERO
     previous_attempts = -1
+    first_initial_anchor = None
     for sequence, (number, checkpoint_hash, event_hash, raw) in enumerate(rows, 1):
         if (type(number) is not int or number != sequence
                 or type(raw) is not bytes or not raw or len(raw) > MAX_EVENT_BYTES
@@ -190,6 +191,13 @@ def replay(con: sqlite3.Connection, independently_pinned_head: str,
         check_hex(checkpoint_hash)
         source = independent_sources[sequence - 1]
         _source(source, previous_checkpoint, checkpoint_hash)
+        # Each successor is a cumulative checkpoint of the same original
+        # independently pinned anchor history, not an unrelated new root.
+        initial = source["initial_anchor"]
+        if first_initial_anchor is None:
+            first_initial_anchor = initial
+        elif initial != first_initial_anchor:
+            raise EvidenceRejected("successor changed original independent anchor context")
         doc = strictly_parse(raw, FIELDS)
         if serialize(doc) != raw:
             raise EvidenceRejected("noncanonical succession event")
