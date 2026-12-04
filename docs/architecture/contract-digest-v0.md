@@ -194,6 +194,8 @@ full cross-language compatibility, cryptographic authenticity, or permission.
 The Node path reads the version-controlled fixture with JSON.parse; it does
 not claim to validate adversarial JSON files for duplicate object keys.
 
+The inherited-array-setter regression also covers numeric indexes `1` and `2` with three-element arrays and three-member objects, verifies unchanged canonical UTF-8 bytes and SHA-256 framing, and requires invalid third-member data to fail closed. Modified prototype descriptors are restored in `finally`. These checks apply only to mutations introduced after intrinsic capture, not hostile initialization environments.
+
 ## Shared negative interoperability corpus
 
 `verification/contract-digest-v0-negative.json` defines ten invalid
