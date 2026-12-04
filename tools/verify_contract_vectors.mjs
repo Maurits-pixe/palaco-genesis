@@ -999,7 +999,14 @@ const inheritedLaterIndexes = [1, 2];
 const originalLaterDescriptors = inheritedLaterIndexes.map(
   (index) => Object.getOwnPropertyDescriptor(Array.prototype, String(index))
 );
+const laterIndexInput = { z: [1, 2, 3], b: { c: 4, a: 5, d: 6 }, a: 7 };
+const laterIndexExpected = Buffer.from(
+  '{"a":7,"b":{"a":5,"c":4,"d":6},"z":[1,2,3]}', 'utf8'
+);
 let laterIndexSetterCalls = 0;
+let laterIndexCanonical;
+let laterIndexDigest;
+let laterIndexInvalidError;
 try {
   for (const index of inheritedLaterIndexes) {
     Object.defineProperty(Array.prototype, String(index), {
@@ -1010,19 +1017,13 @@ try {
       },
     });
   }
-  const laterIndexInput = { z: [1, 2, 3], b: { c: 4, a: 5, d: 6 }, a: 7 };
-  const laterIndexBytes = Buffer.from(
-    '{"a":7,"b":{"a":5,"c":4,"d":6},"z":[1,2,3]}', 'utf8'
-  );
-  assert.deepEqual(canonicalBytes(laterIndexInput), laterIndexBytes,
-                   'multiple snapshot entries bypass inherited index 1/2 setters');
-  assert.equal(digest(laterIndexInput), createHash('sha256')
-    .update(DOMAIN).update(Buffer.from('000000000000002b', 'hex'))
-    .update(laterIndexBytes).digest('hex'),
-    'index 1/2 setters cannot change digest payload or framing');
-  assert.throws(() => canonicalBytes({ a: 1, b: 2, c: undefined }),
-                /unsupported canonical JSON/,
-                'invalid third member still fails closed with inherited setters');
+  laterIndexCanonical = canonicalBytes(laterIndexInput);
+  laterIndexDigest = digest(laterIndexInput);
+  try {
+    canonicalBytes({ a: 1, b: 2, c: undefined });
+  } catch (error) {
+    laterIndexInvalidError = error;
+  }
 } finally {
   for (let i = 0; i < inheritedLaterIndexes.length; i += 1) {
     const index = String(inheritedLaterIndexes[i]);
@@ -1033,6 +1034,14 @@ try {
 }
 assert.equal(laterIndexSetterCalls, 0,
              'neither inherited later numeric setter was executed');
+assert.deepEqual(laterIndexCanonical, laterIndexExpected,
+                 'multiple snapshot entries bypass inherited index 1/2 setters');
+assert.equal(laterIndexDigest, createHash('sha256')
+  .update(DOMAIN).update(Buffer.from('000000000000002b', 'hex'))
+  .update(laterIndexExpected).digest('hex'),
+  'index 1/2 setters cannot change digest payload or framing');
+assert.match(laterIndexInvalidError?.message ?? '', /unsupported canonical JSON/,
+             'invalid third member still fails closed with inherited setters');
 
 const negativeCorpus = JSON.parse(
   readFileSync(new URL('../verification/contract-digest-v0-negative.json', import.meta.url), 'utf8')
