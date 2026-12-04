@@ -152,6 +152,23 @@ class WitnessedTransitionJournalTests(unittest.TestCase):
         self.assertEqual(result["classification"], "IDENTICAL_SIGNED_CLAIM")
         self.assertEqual(result["authorization"], "DENY")
 
+    def test_two_valid_signed_competing_claims_detected(self):
+        # Both signed candidates bind the same predecessor but differ in
+        # their independent challenge. The conflict must not be approved.
+        from witness_publication_archive_receipt_epoch_transition_v124 import (
+            create_checkpoint,
+        )
+        alternate = create_checkpoint(
+            **self.fx.arguments(), nonce="a" * 64,
+            old_governor=self.fx.old_governor,
+            new_governor=self.fx.new_governor,
+        )
+        other = {**self.source, "checkpoint": alternate, "nonce": "a" * 64}
+        result = inspect_split_view(
+            self.source["checkpoint"], alternate, self.source, other)
+        self.assertEqual(result["classification"], "CONFLICTING_SIGNED_SUCCESSORS")
+        self.assertEqual(result["authorization"], "DENY")
+
     def test_unverified_competing_claim_rejected(self):
         fake = dict(self.source)
         fake["checkpoint"] = self.source["checkpoint"] + b" "
