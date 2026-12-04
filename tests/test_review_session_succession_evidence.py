@@ -94,7 +94,7 @@ class PinnedSessionSuccessionEvidenceTests(unittest.TestCase):
         for evidence in (None, b"", b"x" * 4097):
             self.assertEqual(self.check(evidence=evidence)["reason"],
                              "invalid-succession-evidence-byte-budget")
-        self.assertEqual(self.check(evidence=b"\\xff")["reason"],
+        self.assertEqual(self.check(evidence=bytes([255]))["reason"],
                          "invalid-succession-evidence-encoding")
 
     def test_ledger_tampering_denied_even_with_matching_evidence_pin(self):
