@@ -49,12 +49,12 @@ class PinnedSessionSuccessionEvidenceTests(unittest.TestCase):
         record = mod._expected_record(a[0], a[1], b[0], b[1])
         return mod._canonical(record)
 
-    def check(self, evidence=None, pin=None, old_pin=None, new_pin=None):
+    def check(self, evidence="DEFAULT", pin=None, old_pin=None, new_pin=None):
         a = self.old_pin if old_pin is None else old_pin
         b = self.new_pin if new_pin is None else new_pin
         return mod.verify_pinned_review_session_succession_evidence(
             self.old, *a, self.new, *b,
-            self.evidence if evidence is None else evidence,
+            self.evidence if evidence == "DEFAULT" else evidence,
             self.pin if pin is None else pin)
 
     def test_pinned_valid_transition_preserves_files_and_hold(self):
