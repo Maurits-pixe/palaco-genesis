@@ -73,6 +73,8 @@ def connect(path: Path) -> sqlite3.Connection:
 def _source(source: dict, expected_previous: str) -> dict:
     if type(source) is not dict or set(source) != SOURCE_FIELDS:
         raise EvidenceRejected("independent archive checkpoint source incomplete")
+    if source["previous_checkpoint"] != expected_previous:
+        raise EvidenceRejected("independent archive predecessor pin mismatch")
     raw = source["checkpoint"]
     if type(raw) is not bytes:
         raise EvidenceRejected("missing original signed conflict archive checkpoint")
