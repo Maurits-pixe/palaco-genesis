@@ -123,7 +123,6 @@ class SignedAnchorCasReadbackTests(unittest.TestCase):
             self.verify(observation=self.observation + b" ")
 
     def test_in_sync_not_eligible_for_recovery_intent(self):
-        original = self.fx.fx.fx.old_head
         # The review source must describe exactly one pending append.
         fixture = DenyOnlyAnchorReviewTests(methodName="test_in_sync_still_denied")
         fixture.setUp()
