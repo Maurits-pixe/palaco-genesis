@@ -86,7 +86,7 @@ class IndependentCustodyCheckpointTests(unittest.TestCase):
         doc["signature"] = "AA=="
         changed = serialize(doc)
         with self.assertRaises(EvidenceRejected):
-            self.verify(raw=changed)
+            self.verify(raw=changed, pinned=digest(changed))
 
     def test_checkpoint_noncanonical(self):
         with self.assertRaises(EvidenceRejected):
@@ -147,7 +147,7 @@ class CustodianRosterSuccessionTests(unittest.TestCase):
         doc = json.loads(self.raw)
         doc["successor_signature"] = "AA=="
         with self.assertRaises(EvidenceRejected):
-            self.verify(raw=serialize(doc))
+            self.verify(raw=serialize(doc), pinned=digest(serialize(doc)))
 
     def test_removed_revocation_even_if_resigned(self):
         doc = json.loads(self.raw)
