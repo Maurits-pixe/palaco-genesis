@@ -1,12 +1,12 @@
 {
-  "name": "palaco-rio-overdue-closure-v325",
+  "name": "palaco-rio-context-bound-closure-v326",
   "version": "0.0.0-draft",
   "private": true,
   "scripts": {
     "test": "node --test tests/*.test.mjs staging/isolated-postgres-v276.test.mjs staging/outcome-atomicity-v279.test.mjs",
     "test:native": "npm --prefix native-staging test",
     "test:parallel": "node --test native-staging/native-postgres-v281.test.mjs",
-    "test:ci": "node scripts/run-ci-v325.mjs",
+    "test:ci": "node scripts/run-ci-v326.mjs",
     "test:one-native": "node --test native-staging/one-session-reader-v295.test.mjs",
     "test:one-signed-native": "node --test native-staging/one-signed-source-v296.test.mjs",
     "test:signed-one-entry-native": "node --test native-staging/signed-one-composition-v297.test.mjs",
@@ -37,6 +37,7 @@
     "test:stop-budget-native": "node --test native-staging/stop-budget-v322.test.mjs",
     "test:stop-observation-native": "node --test native-staging/stop-observation-v323.test.mjs",
     "test:closure-assessment-native": "node --test native-staging/closure-assessment-v324.test.mjs",
-    "test:overdue-closure-native": "node --test native-staging/overdue-closure-v325.test.mjs"
+    "test:overdue-closure-native": "node --test native-staging/overdue-closure-v325.test.mjs",
+    "test:context-bound-closure-native": "node --test native-staging/context-bound-closure-v326.test.mjs"
   }
 }
