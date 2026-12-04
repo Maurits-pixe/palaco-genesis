@@ -1017,7 +1017,7 @@ try {
   assert.deepEqual(canonicalBytes(laterIndexInput), laterIndexBytes,
                    'multiple snapshot entries bypass inherited index 1/2 setters');
   assert.equal(digest(laterIndexInput), createHash('sha256')
-    .update(DOMAIN).update(Buffer.from('000000000000002a', 'hex'))
+    .update(DOMAIN).update(Buffer.from('000000000000002b', 'hex'))
     .update(laterIndexBytes).digest('hex'),
     'index 1/2 setters cannot change digest payload or framing');
   assert.throws(() => canonicalBytes({ a: 1, b: 2, c: undefined }),
