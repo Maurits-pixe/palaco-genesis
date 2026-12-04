@@ -109,9 +109,14 @@ def analyze(journal: Path, archive: Path,
             raise EvidenceRejected("new roster epoch does not begin at candidate cycle")
         classification = PENDING
         epochs = proposed_epochs
+    # For no local append, replay precisely the independently pinned prior
+    # state, NOT the separately preapproved future N+1 registry commitment.
+    effective_registry_pin = (independently_pinned_prior_registry
+                              if classification == SYNC
+                              else independently_approved_next_registry)
     result = inspect_epochs(
         journal, archive, local_head, independently_pinned_archive_head,
-        independently_approved_next_registry, count, epochs, exporter, recipients)
+        effective_registry_pin, count, epochs, exporter, recipients)
     # Detect ordinary interleaving between the independently verified replay and
     # the candidate capture. Does not promise a cross-store atomic snapshot.
     with closing(connect(journal)) as con:
