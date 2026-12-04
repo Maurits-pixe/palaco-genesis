@@ -1,0 +1,33 @@
+name: Session ledger security regressions
+
+on:
+  push:
+    branches:
+      - feature/integration-registry-v0-1-20261122
+    paths:
+      - "tools/review_session_ledger_succession.py"
+      - "tools/review_session_succession_evidence.py"
+      - "tools/sampling_handoff_receipt_ledger.py"
+      - "tests/test_review_session_ledger_succession.py"
+      - "tests/test_review_session_succession_evidence.py"
+      - ".github/workflows/session-ledger-security.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify-session-succession:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run v1.7 and v1.8 security regressions
+        run: |
+          python -m unittest discover -s tests -p 'test_review_session_ledger_succession.py' -v
+          python -m unittest discover -s tests -p 'test_review_session_succession_evidence.py' -v
