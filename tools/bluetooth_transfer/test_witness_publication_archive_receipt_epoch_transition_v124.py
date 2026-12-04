@@ -123,7 +123,7 @@ class DualGovernorEpochTransitionTests(unittest.TestCase):
 
     def test_modified_historical_source_denied(self):
         changed = [*self.prior_sources]
-        changed[0] = {**changed[0], "journal_head": ZERO}
+        changed[0] = {**changed[0], "journal_head": "f" * 64}
         with self.assertRaises(EvidenceRejected):
             self.verify(prior_sources=changed)
 
