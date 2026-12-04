@@ -133,7 +133,7 @@ def _verify_receipts(receipts: list[bytes], sequence: int,
 def _source(source: dict, expected_previous_checkpoint: str,
             expected_checkpoint: str) -> dict:
     fields = {"checkpoint", "journal", "journal_head", "attempts",
-              "initial_anchor", "witness", "witness_receipts", "witnesses"}
+              "initial_anchor", "witness", "witnesses"}
     if type(source) is not dict or set(source) != fields:
         raise EvidenceRejected("independent historical checkpoint source missing")
     raw = source["checkpoint"]
