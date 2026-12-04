@@ -993,6 +993,47 @@ assert.deepEqual(inheritedSetterCanonical,
 assert.equal(inheritedSetterDigest, digest({ a: { gate: 'HOLD' }, z: [1, 2] }),
              'snapshot construction preserves digest framing and payload');
 
+// A setter beyond index zero must likewise be bypassed when multiple
+// snapshot entries, object keys and descriptor tuples are collected.
+const inheritedLaterIndexes = [1, 2];
+const originalLaterDescriptors = inheritedLaterIndexes.map(
+  (index) => Object.getOwnPropertyDescriptor(Array.prototype, String(index))
+);
+let laterIndexSetterCalls = 0;
+try {
+  for (const index of inheritedLaterIndexes) {
+    Object.defineProperty(Array.prototype, String(index), {
+      configurable: true,
+      set() {
+        laterIndexSetterCalls += 1;
+        throw new Error('inherited later array index setter executed');
+      },
+    });
+  }
+  const laterIndexInput = { z: [1, 2, 3], b: { c: 4, a: 5, d: 6 }, a: 7 };
+  const laterIndexBytes = Buffer.from(
+    '{"a":7,"b":{"a":5,"c":4,"d":6},"z":[1,2,3]}', 'utf8'
+  );
+  assert.deepEqual(canonicalBytes(laterIndexInput), laterIndexBytes,
+                   'multiple snapshot entries bypass inherited index 1/2 setters');
+  assert.equal(digest(laterIndexInput), createHash('sha256')
+    .update(DOMAIN).update(Buffer.from('000000000000002a', 'hex'))
+    .update(laterIndexBytes).digest('hex'),
+    'index 1/2 setters cannot change digest payload or framing');
+  assert.throws(() => canonicalBytes({ a: 1, b: 2, c: undefined }),
+                /unsupported canonical JSON/,
+                'invalid third member still fails closed with inherited setters');
+} finally {
+  for (let i = 0; i < inheritedLaterIndexes.length; i += 1) {
+    const index = String(inheritedLaterIndexes[i]);
+    const original = originalLaterDescriptors[i];
+    if (original) Object.defineProperty(Array.prototype, index, original);
+    else delete Array.prototype[index];
+  }
+}
+assert.equal(laterIndexSetterCalls, 0,
+             'neither inherited later numeric setter was executed');
+
 const negativeCorpus = JSON.parse(
   readFileSync(new URL('../verification/contract-digest-v0-negative.json', import.meta.url), 'utf8')
 );
