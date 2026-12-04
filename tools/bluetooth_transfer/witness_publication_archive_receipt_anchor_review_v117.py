@@ -115,8 +115,8 @@ def analyze(journal: Path, archive: Path,
         actual_count = con.execute(
             "SELECT COUNT(*) FROM custody_inspection_cycles").fetchone()[0]
     if (actual_count != count
-            or (rows_after is None if count else
-                rows_after != (count, local_head))):
+            or (rows_after != (count, local_head) if count
+                else rows_after is not None)):
         raise EvidenceRejected("inspection journal changed during review")
     return {"prior_cycles": prior_cycles, "prior_head": independently_pinned_prior_head,
             "prior_registry": independently_pinned_prior_registry,
