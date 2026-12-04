@@ -50,6 +50,24 @@ def _inventory(files: dict[str, bytes]) -> list[dict]:
     return entries
 
 
+def _require_complete_source_archive(journal: Path, sources: list[dict],
+                                     files: dict[str, bytes]) -> None:
+    """Fail closed if any essential original file is absent or substituted."""
+    if type(files) is not dict or type(sources) is not list:
+        raise EvidenceRejected("archive sources or file map invalid")
+    expected = {"succession.sqlite"}
+    for index, source in enumerate(sources, 1):
+        name = f"checkpoint-{index:06d}.json"
+        expected.add(name)
+        if (type(source) is not dict or type(source.get("checkpoint")) is not bytes
+                or files.get(name) != source["checkpoint"]):
+            raise EvidenceRejected("original signed archive checkpoint missing or altered")
+    if (set(files) != expected or type(files.get("succession.sqlite")) is not bytes
+            or not journal.is_file() or journal.is_symlink()
+            or files["succession.sqlite"] != journal.read_bytes()):
+        raise EvidenceRejected("complete journal snapshot or exact archive inventory missing")
+
+
 def _body(nonce: str, inspected: dict, files: dict[str, bytes],
           custodians: dict[str, Ed25519PublicKey]) -> dict:
     check_hex(nonce)
@@ -85,6 +103,7 @@ def create_manifest(journal: Path, independently_pinned_head: str,
     checked = inspect_succession(
         journal, independently_pinned_head, independently_pinned_count,
         independent_sources)
+    _require_complete_source_archive(journal, independent_sources, files)
     body = _body(nonce, checked, files, roster)
     sigs = {public_id(key.public_key()):
             base64.b64encode(key.sign(serialize(body))).decode("ascii")
@@ -111,6 +130,7 @@ def verify_manifest(raw: bytes, journal: Path, independently_pinned_head: str,
     checked = inspect_succession(
         journal, independently_pinned_head, independently_pinned_count,
         independent_sources)
+    _require_complete_source_archive(journal, independent_sources, files)
     body = _body(nonce, checked, files, independently_trusted_custodians)
     if {key: value for key, value in doc.items() if key != "signatures"} != body:
         raise EvidenceRejected("archive file set or checkpoint evidence diverges")
