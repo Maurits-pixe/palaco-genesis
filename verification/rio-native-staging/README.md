@@ -14,7 +14,7 @@ npm ci --prefix native-staging --ignore-scripts --no-audit --no-fund
 npm run test:ci
 ```
 
-`test:ci` executes regression/PGlite tests, native standalone assertions, the native multi-connection suite and the One source/composition/statement-issuer/software-signer/lifecycle/handover/key-and-registry/cancellation/reporting/controller/history/service/draining checks described below. Any failed phase, incomplete scenario count or missing evidence fails the process. `evidence/CI-RESULT-v326.json` binds results to the PR source head, source-file hashes and transcript hashes. CI uploads only synthetic result files and test transcripts; no database directory, passwords or private keys are uploaded. The fixture's permissive single-tenant RLS policies are unsuitable for production.
+`test:ci` executes regression/PGlite tests, native standalone assertions, the native multi-connection suite and the One source/composition/statement-issuer/software-signer/lifecycle/handover/key-and-registry/cancellation/reporting/controller/history/service/draining checks described below. Any failed phase, incomplete scenario count or missing evidence fails the process. `evidence/CI-RESULT-v327.json` binds results to the PR source head, source-file hashes and transcript hashes. CI uploads only synthetic result files and test transcripts; no database directory, passwords or private keys are uploaded. The fixture's permissive single-tenant RLS policies are unsuitable for production.
 
 ## Source continuity and status
 
@@ -1084,4 +1084,33 @@ The native results require each final assessment's copied notice to equal both t
 
 The listener-failure path is the explicit trusted-host signal; no post-bind native OS listener fault is induced. A real occupied disposable loopback port provides the native bind failure. Existing scheduled timing, private assembly, callback trust, receipt-domain, local-only and software-key limits persist; real One IdP/login/enrollment, production schema compatibility, public deployment and remote TLS remain unverified.
 
-test:ci uses run-ci-v326.mjs, preserves all earlier checks and requires six new native records, writing evidence/CI-RESULT-v326.json. AI review through three lenses by one assistant: TRIAS binds the assessment to complete consistent stop metadata without adding authority; ORACLE requires agreement of actual native root/runtime/assessment facts while rejecting malformed or mixed synthetic notices; MENTOR preserves the first context in a frozen useful record without implying independent witnesses. These are not independent approvals. DRAFT; acceptance HOLD; authorization NONE; productionReady false.
+The preserved run-ci-v326.mjs preserves earlier checks and requires six v326 native records, writing evidence/CI-RESULT-v326.json. AI review through three lenses by one assistant: TRIAS binds the assessment to complete consistent stop metadata without adding authority; ORACLE requires agreement of actual native root/runtime/assessment facts while rejecting malformed or mixed synthetic notices; MENTOR preserves the first context in a frozen useful record without implying independent witnesses. These are not independent approvals. DRAFT; acceptance HOLD; authorization NONE; productionReady false.
+
+
+## Coherent settled stop-budget facts (v327)
+
+createRioBudgetConsistentStartupV327 keeps the existing startupTimeoutMs/stopTimeoutMs/runtimeConfiguration contract and preserved v323 runtime. Its assessment layer assessRioBudgetConsistentClosureV327 adds complete stop-budget consistency checks before the preserved v326 context binding and v324 drain assessment.
+
+The previous assessment consumed the settled stop-budget state and settlementObserved marker without checking every associated flag/time/issue. The new layer requires the exact eleven own enumerable data fields of rio-stop-budget-status-v322, the same runtime scope and HOLD/NONE markers. timeoutMs remains an integer 10–30000. Elapsed numbers must be finite, nonnegative and not negative zero. Unknown fields, accessors and numeric strings are refused.
+
+| Settled budget state | Required coherent facts |
+| --- | --- |
+| SETTLED_WITHIN_BUDGET | exceeded false; no overdue timestamp/issue; actual settled elapsed time below timeout |
+| SETTLED_OVERDUE | exceeded true; first overdue elapsed at/above timeout; settled elapsed at/after that observation; fixed overdue issue |
+| CLOCK_FAILED | fixed clock issue; no invented settled elapsed time; retained overdue observation only if already exceeded |
+
+settlementObserved must be true. Overdue or clock-failed budget facts require operational HELD. A CLOSED root also requires a CLOSED underlying runtime and cannot carry FAILED/TIMED_OUT readiness. Valid HELD outcomes remain distinct from tracked drain: a late successful release can have CONFIRMED drain while timing holds operation, and failed release stays NOT_CONFIRMED.
+
+The output format is rio-budget-consistent-closure-assessment-v327. It retains the full v326 first-stop context, adds stopBudgetFacts COHERENT and its own frozen minimized stopBudget snapshot. stopBudgetState remains consistent with that snapshot. Later source-object changes cannot rewrite it. Pending completion or inconsistent input facts produce no usable assessment; this metadata refusal does not prevent actual resource cleanup.
+
+COHERENT describes the relationship among supplied runtime facts. It is not proof that the clock worked, a real-time guarantee, independent testimony or authorization. CLOCK_FAILED can be coherently reported while timing itself remains unconfirmed. The layer does not read a new clock, retry disposal, force callbacks or issue resource-recovery authority. Existing physicalResourceVerification NOT_PROVIDED and REGISTERED_HOST_RESOURCES_ONLY boundaries remain.
+
+Eight focused cases cover timely immutable capture; within-budget contradictions; valid overdue drain with a retained hold; invalid threshold/elapsed ordering and issue; clock failure before/after overdue without fabricated time; malformed clocks/threshold/scope/authority facts; pending/accessor-controlled/contradictory CLOSED facts; and failed resource release despite coherent timing.
+
+Six native scenarios exercise the new factory with real PostgreSQL and HTTPS: actual TLS/projection/One/receipt inspection and a live registered resource held beyond 100 ms; late callback failure before disconnect without retry or assessment rewrite; actual disconnect followed by a still-pending callback that later fails; successful late drain retaining timing HELD; overdue cancellation during held initial-provider cleanup with caller resources excluded; and an additional independent timely close, followed by scoped checks of all five final frozen budget copies.
+
+Each native final assessment's stopBudget copy must equal the actual controller budget; the first-stop copy must still match. Four final budgets are SETTLED_OVERDUE and the fifth is SETTLED_WITHIN_BUDGET. Three connections are physically disconnected inside callbacks; two are explicitly released by the fixture. The unassembled attempt has no registered release invocation. Two resource callbacks throw, one late callback succeeds and one timely callback succeeds.
+
+Clock-failure inputs are focused synthetic cases, not native clock-fault induction. Callback exceptions are injected; no engine fault, bind collision, native OS listener fault or trusted-host listener-failure signal is induced by this suite. The shared receipt-query connection stays fixture-owned. Earlier scheduled timing/private assembly, callback trust, receipt-domain, local-only and software-key limits persist; real One IdP/login/enrollment, production schema compatibility, public deployment and remote TLS remain unverified.
+
+test:ci uses run-ci-v327.mjs, preserves all earlier checks and requires six new native records, writing evidence/CI-RESULT-v327.json. AI review through three lenses by one assistant: TRIAS prevents contradictory time/operation labels from becoming usable assessment metadata without adding powers; ORACLE requires actual callback settlement and agreement with every captured budget fact, with native clock faults explicitly unverified; MENTOR preserves a complete useful timing snapshot while keeping clock uncertainty, operational hold and resource drain distinct. These are not independent approvals. DRAFT; acceptance HOLD; authorization NONE; productionReady false.
