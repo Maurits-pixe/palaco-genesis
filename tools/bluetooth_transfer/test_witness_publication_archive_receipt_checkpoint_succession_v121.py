@@ -42,7 +42,6 @@ class RecoveryCheckpointSuccessionTests(unittest.TestCase):
             "journal_head": ZERO, "attempts": [],
             "initial_anchor": fx.fx.start,
             "witness": fx.witness.public_key(), "witnesses": roster,
-            "witness_receipts": None,
         }
         self.sources = []
         self.head = ZERO
@@ -80,7 +79,6 @@ class RecoveryCheckpointSuccessionTests(unittest.TestCase):
             "initial_anchor": fx.fx.start,
             "witness": fx.witness.public_key(),
             "witnesses": self.genesis["witnesses"],
-            "witness_receipts": None,
         }
 
     def row_count(self):
