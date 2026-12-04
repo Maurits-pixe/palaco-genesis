@@ -14,7 +14,7 @@ npm ci --prefix native-staging --ignore-scripts --no-audit --no-fund
 npm run test:ci
 ```
 
-`test:ci` executes regression/PGlite tests, native standalone assertions, the native multi-connection suite and the One source/composition/statement-issuer/software-signer/lifecycle/handover/key-and-registry/cancellation/reporting/controller/history/service/draining checks described below. Any failed phase, incomplete scenario count or missing evidence fails the process. `evidence/CI-RESULT-v327.json` binds results to the PR source head, source-file hashes and transcript hashes. CI uploads only synthetic result files and test transcripts; no database directory, passwords or private keys are uploaded. The fixture's permissive single-tenant RLS policies are unsuitable for production.
+`test:ci` executes regression/PGlite tests, native standalone assertions, the native multi-connection suite and the One source/composition/statement-issuer/software-signer/lifecycle/handover/key-and-registry/cancellation/reporting/controller/history/service/draining checks described below. Any failed phase, incomplete scenario count or missing evidence fails the process. `evidence/CI-RESULT-v328.json` binds results to the PR source head, source-file hashes and transcript hashes. CI uploads only synthetic result files and test transcripts; no database directory, passwords or private keys are uploaded. The fixture's permissive single-tenant RLS policies are unsuitable for production.
 
 ## Source continuity and status
 
@@ -1113,4 +1113,38 @@ Each native final assessment's stopBudget copy must equal the actual controller 
 
 Clock-failure inputs are focused synthetic cases, not native clock-fault induction. Callback exceptions are injected; no engine fault, bind collision, native OS listener fault or trusted-host listener-failure signal is induced by this suite. The shared receipt-query connection stays fixture-owned. Earlier scheduled timing/private assembly, callback trust, receipt-domain, local-only and software-key limits persist; real One IdP/login/enrollment, production schema compatibility, public deployment and remote TLS remain unverified.
 
-test:ci uses run-ci-v327.mjs, preserves all earlier checks and requires six new native records, writing evidence/CI-RESULT-v327.json. AI review through three lenses by one assistant: TRIAS prevents contradictory time/operation labels from becoming usable assessment metadata without adding powers; ORACLE requires actual callback settlement and agreement with every captured budget fact, with native clock faults explicitly unverified; MENTOR preserves a complete useful timing snapshot while keeping clock uncertainty, operational hold and resource drain distinct. These are not independent approvals. DRAFT; acceptance HOLD; authorization NONE; productionReady false.
+The preserved run-ci-v327.mjs preserves earlier checks and requires six v327 native records, writing evidence/CI-RESULT-v327.json. AI review through three lenses by one assistant: TRIAS prevents contradictory time/operation labels from becoming usable assessment metadata without adding powers; ORACLE requires actual callback settlement and agreement with every captured budget fact, with native clock faults explicitly unverified; MENTOR preserves a complete useful timing snapshot while keeping clock uncertainty, operational hold and resource drain distinct. These are not independent approvals. DRAFT; acceptance HOLD; authorization NONE; productionReady false.
+
+
+## Coherent startup outcome and host cleanup disposition (v328)
+
+createRioCleanupCoherentStartupV328 keeps the existing configuration and v323 runtime. Its assessor assessRioCleanupCoherentClosureV328 checks the current runtime startup/host cleanup disposition before delegating to the preserved v327 budget, v326 context and v324 drain rules.
+
+The current seven-field runtime startup record must be complete own enumerable data: format, outcome, phase, inFlight, closeRequestedBeforeReady, failureObserved and cleanupState. It must be settled with zero work and a known STARTED/CANCELLED/FAILED outcome. Failure flags must agree with FAILED; CANCELLED requires an actual pre-ready stop marker. An underlying FAILED startup cannot be relabeled as STARTED, CANCELLED or TIMED_OUT readiness.
+
+The new record keeps wrapper readiness and underlying startup distinct. A pre-wrapper owner stop can legitimately leave the underlying outcome STARTED while wrapper readiness becomes CANCELLED. A later listener fault can leave historical readiness STARTED and operational HELD while actual host cleanup is CLOSED. A failed bind can retain FAILED startup and operational HELD after its constructed host was fully closed. These valid combinations are preserved.
+
+| Returned host / cleanup state | Assessment handling |
+| --- | --- |
+| Host returned, cleanup CLOSED | Host must report CLOSED; preserved drain facts still decide confirmation |
+| Host returned, cleanup HELD | Host and runtime must report HELD; failed resource release stays unconfirmed |
+| No host returned, cleanup NOT_ASSEMBLED | Underlying startup cannot be STARTED; caller resources remain outside scope |
+| Host close NOT_CONFIRMED | Runtime must remain HELD; aggregate drain is forced to NOT_CONFIRMED |
+
+A no-host close may itself be NOT_CONFIRMED, for example if listener shutdown could not be confirmed. That uncertainty is retained rather than converted to a clean unassembled result. For any NOT_CONFIRMED host-close disposition, the assessment adds HOST_CLOSE_COMPLETION_NOT_CONFIRMED and never reports aggregate confirmed drain, even when individual component/resource callback facts already look closed. A registered callback may separately remain CALLBACK_CONFIRMED; it is not universal proof of aggregate closure.
+
+The output format is rio-cleanup-coherent-closure-assessment-v328. It adds cleanupFacts COHERENT, a frozen runtimeStartup snapshot and hostAssembly ASSEMBLED/NOT_ASSEMBLED (meaning a host was or was not returned). Existing startupOutcome remains the historical wrapper outcome. Full first-stop and budget snapshots remain preserved. A contradictory/malformed record produces no usable assessment; cleanup actions are unchanged.
+
+COHERENT describes the relationship of supplied facts, not healthy operation, identity authority or independently authenticated evidence. Actual callback settlement remains trusted; physicalResourceVerification stays NOT_PROVIDED and resourceScope stays REGISTERED_HOST_RESOURCES_ONLY. The layer does not repair resources, retry callbacks or rewrite earlier observations.
+
+Eight focused cases cover normal frozen capture; held resource release; distinct unassembled failure/cancellation; refusal to mask underlying failure; host/cleanup contradictions; conservative NOT_CONFIRMED host close with otherwise closed components or no returned host; malformed/accessor-controlled startup fields; and legitimate pre-wrapper cancellation with immutable captured facts.
+
+Six native scenarios exercise the new factory with real PostgreSQL and HTTPS: actual certificate-checked TLS/projection/One/receipt inspection and normal closure; failed registered release with the actual backend still live and no retry; an unrelated initial registry callback exception after real SQL, retaining FAILED with no host and explicit caller-resource disposal; owner cancellation with actual registry cleanup awaited; real occupied-port bind failure retaining FAILED after confirmed constructed-host cleanup; and an explicit trusted-host listener fault retaining STARTED history with CLOSED host cleanup, followed by scoped checks of all six dispositions.
+
+Four constructed runtimes invoke registered release once each: three complete successfully and one throws before disconnect. Three resource connections are physically disconnected by those callbacks; three are explicitly disposed by the fixture (failed callback resource and the two unassembled attempts). The shared receipt-query connection remains fixture-owned. One/key/projection state is unchanged.
+
+The NOT_CONFIRMED host-close exceptional branch is covered by focused synthetic status inputs, not native rejection of the preserved host close promise. Native resource callback failure produces the known HELD disposition. The initial callback and resource exceptions are injected after real SQL; no PostgreSQL engine fault is induced. The native bind failure uses a disposable occupied loopback port. The listener-failure path is the explicit trusted-host signal; no post-bind native OS fault is induced.
+
+Earlier timing/private assembly, callback trust, receipt-domain, local-only and software-key limits persist; real One IdP/login/enrollment, production schema compatibility, public deployment and remote TLS remain unverified. test:ci uses run-ci-v328.mjs, preserves all earlier checks and requires six new native records, writing evidence/CI-RESULT-v328.json.
+
+AI review through three lenses by one assistant: TRIAS prevents unknown cleanup or startup failure from becoming a healthy aggregate result without adding powers; ORACLE distinguishes actual failed initialization, real bind failure, held resource release and explicit host-close uncertainty inputs; MENTOR preserves historical readiness and current cleanup separately so failure, cancellation and drained-but-held states remain understandable. These are not independent approvals. DRAFT; acceptance HOLD; authorization NONE; productionReady false.
