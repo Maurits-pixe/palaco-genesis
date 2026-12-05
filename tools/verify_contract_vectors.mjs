@@ -1483,6 +1483,57 @@ assert.equal(hashMutationDigest, hashMutationExpectedDigest,
 assert.match(hashMutationInvalidError?.message ?? '', /non-integer/,
              'non-integer canonical input still fails closed under Hash mutation');
 
+// A late mutation of WeakSet.prototype must not disable cycle detection,
+// drop repeated shared DAG values, or bypass the canonical resource budgets.
+// The verifier invokes captured WeakSet methods through captured Reflect.apply.
+const weakSetMethodNames = ['has', 'add', 'delete'];
+const originalWeakSetMethodDescriptors = weakSetMethodNames.map(
+  (name) => intrinsicGetOwnPropertyDescriptor(WeakSet.prototype, name)
+);
+const hostileWeakSetCalls = [0, 0, 0];
+const weakSetSharedChild = { gate: 'HOLD' };
+const weakSetValidInput = [weakSetSharedChild, weakSetSharedChild];
+const weakSetExpectedBytes = canonicalBytes(weakSetValidInput);
+const weakSetExpectedDigest = digest(weakSetValidInput);
+const weakSetCycleInput = { gate: 'HOLD' };
+weakSetCycleInput.self = weakSetCycleInput;
+let weakSetActualBytes;
+let weakSetActualDigest;
+let weakSetCycleError;
+let weakSetUndefinedError;
+try {
+  for (let i = 0; i < weakSetMethodNames.length; i += 1) {
+    intrinsicDefineProperty(WeakSet.prototype, weakSetMethodNames[i], {
+      configurable: true, writable: true,
+      value() {
+        hostileWeakSetCalls[i] += 1;
+        throw new Error('mutated WeakSet method executed');
+      },
+    });
+  }
+  weakSetActualBytes = canonicalBytes(weakSetValidInput);
+  weakSetActualDigest = digest(weakSetValidInput);
+  try { canonicalBytes(weakSetCycleInput); }
+  catch (error) { weakSetCycleError = error; }
+  try { canonicalBytes({ invalid: undefined }); }
+  catch (error) { weakSetUndefinedError = error; }
+} finally {
+  for (let i = 0; i < weakSetMethodNames.length; i += 1) {
+    intrinsicDefineProperty(WeakSet.prototype, weakSetMethodNames[i],
+                            originalWeakSetMethodDescriptors[i]);
+  }
+}
+assert.deepEqual(hostileWeakSetCalls, [0, 0, 0],
+                 'the verifier never called mutable WeakSet prototype methods');
+assert.deepEqual(weakSetActualBytes, weakSetExpectedBytes,
+                 'acyclic shared objects retain exact canonical bytes');
+assert.equal(weakSetActualDigest, weakSetExpectedDigest,
+             'acyclic shared objects retain exact SHA-256 digest');
+assert.match(weakSetCycleError?.message ?? '', /cyclic JSON reference/,
+             'cyclic references remain rejected after WeakSet mutation');
+assert.match(weakSetUndefinedError?.message ?? '', /unsupported canonical JSON/,
+             'unsupported members remain rejected after WeakSet mutation');
+
 const negativeCorpus = JSON.parse(
   readFileSync(new URL('../verification/contract-digest-v0-negative.json', import.meta.url), 'utf8')
 );
