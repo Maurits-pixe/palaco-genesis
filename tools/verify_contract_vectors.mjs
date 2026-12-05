@@ -1728,6 +1728,63 @@ assert.match(inheritedToJSONOwnFunctionError?.message ?? '', /unsupported canoni
 assert.match(inheritedToJSONAccessorError?.message ?? '', /object accessor/,
              'own toJSON accessors fail closed without execution');
 
+// A late inherited Symbol.toPrimitive hook must not execute while encoding
+// ordinary JSON data. Symbol-named own members are not JSON and must be denied
+// rather than silently omitted from the canonical digest.
+const primitiveHookTargets = [Object.prototype, Array.prototype];
+const primitiveHookDescriptors = primitiveHookTargets.map(
+  (prototype) => intrinsicGetOwnPropertyDescriptor(prototype, Symbol.toPrimitive)
+);
+const hostilePrimitiveHookCalls = [0, 0];
+const primitiveHookInput = { z: [1, { gate: 'HOLD' }], a: 'é' };
+const primitiveHookExpectedBytes = canonicalBytes(primitiveHookInput);
+const primitiveHookExpectedDigest = digest(primitiveHookInput);
+let primitiveHookActualBytes;
+let primitiveHookActualDigest;
+let primitiveHookOwnSymbolError;
+let primitiveHookInvalidError;
+try {
+  for (let i = 0; i < primitiveHookTargets.length; i += 1) {
+    intrinsicDefineProperty(primitiveHookTargets[i], Symbol.toPrimitive, {
+      configurable: true,
+      get() {
+        hostilePrimitiveHookCalls[i] += 1;
+        throw new Error('inherited Symbol.toPrimitive getter executed');
+      },
+    });
+  }
+  primitiveHookActualBytes = canonicalBytes(primitiveHookInput);
+  primitiveHookActualDigest = digest(primitiveHookInput);
+  const ownPrimitiveHook = { gate: 'HOLD' };
+  intrinsicDefineProperty(ownPrimitiveHook, Symbol.toPrimitive, {
+    configurable: true, enumerable: true, writable: true,
+    value() { throw new Error('own Symbol.toPrimitive executed'); },
+  });
+  try { canonicalBytes(ownPrimitiveHook); }
+  catch (error) { primitiveHookOwnSymbolError = error; }
+  try { canonicalBytes({ invalid: undefined }); }
+  catch (error) { primitiveHookInvalidError = error; }
+} finally {
+  for (let i = 0; i < primitiveHookTargets.length; i += 1) {
+    if (primitiveHookDescriptors[i]) {
+      intrinsicDefineProperty(primitiveHookTargets[i], Symbol.toPrimitive,
+                              primitiveHookDescriptors[i]);
+    } else {
+      delete primitiveHookTargets[i][Symbol.toPrimitive];
+    }
+  }
+}
+assert.deepEqual(hostilePrimitiveHookCalls, [0, 0],
+                 'inherited Symbol.toPrimitive hooks must never execute');
+assert.deepEqual(primitiveHookActualBytes, primitiveHookExpectedBytes,
+                 'inherited coercion hooks cannot alter canonical JSON bytes');
+assert.equal(primitiveHookActualDigest, primitiveHookExpectedDigest,
+             'inherited coercion hooks cannot alter the SHA-256 digest');
+assert.match(primitiveHookOwnSymbolError?.message ?? '', /symbol object key/,
+             'own Symbol.toPrimitive members fail closed before execution');
+assert.match(primitiveHookInvalidError?.message ?? '', /unsupported canonical JSON/,
+             'unsupported members stay rejected under inherited coercion hooks');
+
 const negativeCorpus = JSON.parse(
   readFileSync(new URL('../verification/contract-digest-v0-negative.json', import.meta.url), 'utf8')
 );
