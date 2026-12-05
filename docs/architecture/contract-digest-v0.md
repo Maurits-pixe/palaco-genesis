@@ -196,6 +196,8 @@ not claim to validate adversarial JSON files for duplicate object keys.
 
 The inherited-array-setter regression also covers numeric indexes `1` and `2` with three-element arrays and three-member objects, verifies unchanged canonical UTF-8 bytes and SHA-256 framing, and requires invalid third-member data to fail closed. Modified prototype descriptors are restored in `finally`. These checks apply only to mutations introduced after intrinsic capture, not hostile initialization environments.
 
+The follow-up regression additionally installs numeric getter/setter accessors on `Object.prototype` (which ordinary arrays inherit through `Array.prototype`). It verifies that internal snapshots do not invoke either accessor, canonical bytes and digests remain stable, and sparse input arrays continue to fail closed. Prototype modifications are reverted in `finally`; this is not protection against tampering before verifier initialization.
+
 ## Shared negative interoperability corpus
 
 `verification/contract-digest-v0-negative.json` defines ten invalid
