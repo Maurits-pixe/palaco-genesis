@@ -1847,6 +1847,65 @@ assert.match(conversionHookOwnFunctionError?.message ?? '', /unsupported canonic
 assert.match(conversionHookOwnAccessorError?.message ?? '', /object accessor/,
              'own toString accessor must be rejected without execution');
 
+// A late Symbol.toStringTag getter on built-in prototypes must not execute
+// during canonicalization. An own symbol key, even if non-enumerable, must
+// fail closed rather than silently disappear from the canonical digest.
+const stringTagTargets = [Object.prototype, Array.prototype];
+const stringTagDescriptors = stringTagTargets.map(
+  (prototype) => intrinsicGetOwnPropertyDescriptor(prototype, Symbol.toStringTag)
+);
+const hostileStringTagCalls = [0, 0];
+const stringTagInput = { z: [{ gate: 'HOLD' }, 1], a: 'é' };
+const stringTagExpectedBytes = canonicalBytes(stringTagInput);
+const stringTagExpectedDigest = digest(stringTagInput);
+let stringTagActualBytes;
+let stringTagActualDigest;
+let stringTagOwnSymbolError;
+let stringTagCycleError;
+try {
+  for (let i = 0; i < stringTagTargets.length; i += 1) {
+    intrinsicDefineProperty(stringTagTargets[i], Symbol.toStringTag, {
+      configurable: true,
+      get() {
+        hostileStringTagCalls[i] += 1;
+        throw new Error('inherited Symbol.toStringTag getter executed');
+      },
+    });
+  }
+  stringTagActualBytes = canonicalBytes(stringTagInput);
+  stringTagActualDigest = digest(stringTagInput);
+  const ownTag = { gate: 'HOLD' };
+  intrinsicDefineProperty(ownTag, Symbol.toStringTag, {
+    configurable: true, enumerable: false, writable: true,
+    value: 'trusted',
+  });
+  try { canonicalBytes(ownTag); }
+  catch (error) { stringTagOwnSymbolError = error; }
+  const cyclicTagInput = { gate: 'HOLD' };
+  cyclicTagInput.self = cyclicTagInput;
+  try { canonicalBytes(cyclicTagInput); }
+  catch (error) { stringTagCycleError = error; }
+} finally {
+  for (let i = 0; i < stringTagTargets.length; i += 1) {
+    if (stringTagDescriptors[i]) {
+      intrinsicDefineProperty(stringTagTargets[i], Symbol.toStringTag,
+                              stringTagDescriptors[i]);
+    } else {
+      delete stringTagTargets[i][Symbol.toStringTag];
+    }
+  }
+}
+assert.deepEqual(hostileStringTagCalls, [0, 0],
+                 'inherited Symbol.toStringTag getters never execute');
+assert.deepEqual(stringTagActualBytes, stringTagExpectedBytes,
+                 'inherited string tags cannot alter canonical JSON bytes');
+assert.equal(stringTagActualDigest, stringTagExpectedDigest,
+             'inherited string tags cannot alter the SHA-256 digest');
+assert.match(stringTagOwnSymbolError?.message ?? '', /symbol object key/,
+             'own non-enumerable string tags must be rejected');
+assert.match(stringTagCycleError?.message ?? '', /cyclic JSON reference/,
+             'cycle detection remains fail-closed under inherited string tags');
+
 const negativeCorpus = JSON.parse(
   readFileSync(new URL('../verification/contract-digest-v0-negative.json', import.meta.url), 'utf8')
 );
