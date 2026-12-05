@@ -2577,6 +2577,66 @@ assert.match(globalBufferUnsafeError?.message ?? '', /safe range/,
 assert.match(globalBufferSurrogateError?.message ?? '', /surrogate/,
              'unpaired surrogates remain rejected with a replaced global Buffer');
 
+// A silent Buffer framing forgery can return plausible but incorrect byte
+// lengths or suppress the eight-byte big-endian prefix without throwing.
+// The encoder must use methods captured before these post-init overrides.
+const silentBufferTargets = [
+  [Buffer, 'from'],
+  [Buffer, 'byteLength'],
+  [Buffer, 'alloc'],
+  [Buffer.prototype, 'writeBigUInt64BE'],
+];
+const silentBufferDescriptors = silentBufferTargets.map(
+  ([target, key]) => intrinsicGetOwnPropertyDescriptor(target, key)
+);
+const silentBufferCalls = [0, 0, 0, 0];
+const silentBufferInput = { z: [{ gate: 'HOLD' }, '🚀'], a: 'é' };
+const silentBufferExpectedBytes = canonicalBytes(silentBufferInput);
+const silentBufferExpectedDigest = digest(silentBufferInput);
+let silentBufferActualBytes;
+let silentBufferActualDigest;
+let silentBufferUnsafeError;
+let silentBufferNfcError;
+try {
+  intrinsicDefineProperty(Buffer, 'from', {
+    configurable: true, writable: true,
+    value() { silentBufferCalls[0] += 1; return silentBufferExpectedBytes; },
+  });
+  intrinsicDefineProperty(Buffer, 'byteLength', {
+    configurable: true, writable: true,
+    value() { silentBufferCalls[1] += 1; return 0; },
+  });
+  intrinsicDefineProperty(Buffer, 'alloc', {
+    configurable: true, writable: true,
+    value() { silentBufferCalls[2] += 1; return silentBufferExpectedBytes; },
+  });
+  intrinsicDefineProperty(Buffer.prototype, 'writeBigUInt64BE', {
+    configurable: true, writable: true,
+    value() { silentBufferCalls[3] += 1; return 8; },
+  });
+  silentBufferActualBytes = canonicalBytes(silentBufferInput);
+  silentBufferActualDigest = digest(silentBufferInput);
+  try { canonicalBytes({ invalid: Number.MAX_SAFE_INTEGER + 1 }); }
+  catch (error) { silentBufferUnsafeError = error; }
+  try { canonicalBytes({ invalid: 'e' + String.fromCharCode(0x0301) }); }
+  catch (error) { silentBufferNfcError = error; }
+} finally {
+  for (let i = 0; i < silentBufferTargets.length; i += 1) {
+    const [target, key] = silentBufferTargets[i];
+    intrinsicDefineProperty(target, key, silentBufferDescriptors[i]);
+  }
+}
+assert.deepEqual(silentBufferCalls, [0, 0, 0, 0],
+                 'silently forged Buffer framing functions were never invoked');
+assert.deepEqual(silentBufferActualBytes, silentBufferExpectedBytes,
+                 'canonical UTF-8 bytes survive silent Buffer method forgeries');
+assert.equal(silentBufferActualDigest, silentBufferExpectedDigest,
+             'big-endian length and domain-separated SHA-256 framing survive');
+assert.match(silentBufferUnsafeError?.message ?? '', /safe range/,
+             'unsafe integers remain rejected under silent Buffer forgeries');
+assert.match(silentBufferNfcError?.message ?? '', /non-NFC/,
+             'non-NFC Unicode remains rejected under silent Buffer forgeries');
+
 const negativeCorpus = JSON.parse(
   readFileSync(new URL('../verification/contract-digest-v0-negative.json', import.meta.url), 'utf8')
 );
