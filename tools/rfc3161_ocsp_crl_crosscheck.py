@@ -67,13 +67,14 @@ def verify_pinned_issuer_ocsp_and_crl(
             raise ValueError("noncanonical-ocsp-der")
         if response.response_status is not ocsp.OCSPResponseStatus.SUCCESSFUL:
             raise ValueError("unsuccessful-ocsp-response")
-        if len(response.responses) != 1:
+        responses = list(response.responses)
+        if len(responses) != 1:
             raise ValueError("ambiguous-ocsp-responses")
         if response.certificates:
             raise ValueError("untrusted-embedded-ocsp-certificates")
         if response.responder_name != root.subject or response.responder_key_hash is not None:
             raise ValueError("unsupported-ocsp-responder")
-        single = response.responses[0]
+        single = responses[0]
         expected = ocsp.OCSPRequestBuilder().add_certificate(
             leaf, root, hashes.SHA256()).build()
         if (single.serial_number != leaf.serial_number
