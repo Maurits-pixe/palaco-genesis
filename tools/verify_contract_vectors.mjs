@@ -1672,6 +1672,62 @@ assert.match(weakSetConstructorCycleError?.message ?? '', /cyclic JSON reference
 assert.match(weakSetConstructorInvalidError?.message ?? '', /unsupported canonical JSON/,
              'unsupported members stay rejected under global constructor mutation');
 
+// A late inherited toJSON hook must never participate in descriptor-based
+// canonicalization. JSON.stringify of the whole object would execute it;
+// only primitive strings are passed to our captured JSON stringifier.
+const inheritedToJSONTargets = [Object.prototype, Array.prototype];
+const inheritedToJSONDescriptors = inheritedToJSONTargets.map(
+  (prototype) => intrinsicGetOwnPropertyDescriptor(prototype, 'toJSON')
+);
+const hostileInheritedToJSONCalls = [0, 0];
+const inheritedToJSONInput = { z: [1, { gate: 'HOLD' }], a: 2 };
+const inheritedToJSONExpectedBytes = canonicalBytes(inheritedToJSONInput);
+const inheritedToJSONExpectedDigest = digest(inheritedToJSONInput);
+let inheritedToJSONActualBytes;
+let inheritedToJSONActualDigest;
+let inheritedToJSONOwnFunctionError;
+let inheritedToJSONAccessorError;
+try {
+  for (let i = 0; i < inheritedToJSONTargets.length; i += 1) {
+    intrinsicDefineProperty(inheritedToJSONTargets[i], 'toJSON', {
+      configurable: true,
+      get() {
+        hostileInheritedToJSONCalls[i] += 1;
+        throw new Error('inherited toJSON getter executed');
+      },
+    });
+  }
+  inheritedToJSONActualBytes = canonicalBytes(inheritedToJSONInput);
+  inheritedToJSONActualDigest = digest(inheritedToJSONInput);
+  try { canonicalBytes({ toJSON() { return { gate: 'GO' }; } }); }
+  catch (error) { inheritedToJSONOwnFunctionError = error; }
+  const ownToJSONAccessor = {};
+  intrinsicDefineProperty(ownToJSONAccessor, 'toJSON', {
+    configurable: true, enumerable: true,
+    get() { throw new Error('own toJSON accessor executed'); },
+  });
+  try { canonicalBytes(ownToJSONAccessor); }
+  catch (error) { inheritedToJSONAccessorError = error; }
+} finally {
+  for (let i = 0; i < inheritedToJSONTargets.length; i += 1) {
+    if (inheritedToJSONDescriptors[i]) {
+      intrinsicDefineProperty(inheritedToJSONTargets[i], 'toJSON', inheritedToJSONDescriptors[i]);
+    } else {
+      delete inheritedToJSONTargets[i].toJSON;
+    }
+  }
+}
+assert.deepEqual(hostileInheritedToJSONCalls, [0, 0],
+                 'inherited toJSON hooks are not read during canonicalization');
+assert.deepEqual(inheritedToJSONActualBytes, inheritedToJSONExpectedBytes,
+                 'inherited toJSON hooks cannot alter exact canonical bytes');
+assert.equal(inheritedToJSONActualDigest, inheritedToJSONExpectedDigest,
+             'inherited toJSON hooks cannot alter the SHA-256 digest');
+assert.match(inheritedToJSONOwnFunctionError?.message ?? '', /unsupported canonical JSON/,
+             'own executable toJSON members are never serialized as JSON data');
+assert.match(inheritedToJSONAccessorError?.message ?? '', /object accessor/,
+             'own toJSON accessors fail closed without execution');
+
 const negativeCorpus = JSON.parse(
   readFileSync(new URL('../verification/contract-digest-v0-negative.json', import.meta.url), 'utf8')
 );
