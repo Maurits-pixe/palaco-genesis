@@ -2070,6 +2070,78 @@ assert.match(reservedGetterInvalidError?.message ?? '', /unsupported canonical J
 assert.equal(({}).policy, undefined,
              'reserved-looking data members did not pollute Object.prototype');
 
+// A silent override of public object-introspection entry points must not
+// hide, forge or reorder descriptor-backed JSON data after initialization.
+// This complements earlier throwing-stub checks: hostile functions return
+// plausible results, but canonicalization must still use captured intrinsics.
+const forgedInspectionTargets = [
+  [Reflect, 'ownKeys'],
+  [Object, 'getOwnPropertyDescriptor'],
+  [Object, 'hasOwn'],
+];
+const forgedInspectionDescriptors = forgedInspectionTargets.map(
+  ([target, key]) => intrinsicGetOwnPropertyDescriptor(target, key)
+);
+const forgedInspectionCalls = [0, 0, 0];
+const forgedInspectionInput = { z: [{ gate: 'HOLD' }, 1], a: 'é' };
+const forgedInspectionExpectedBytes = canonicalBytes(forgedInspectionInput);
+const forgedInspectionExpectedDigest = digest(forgedInspectionInput);
+let forgedInspectionActualBytes;
+let forgedInspectionActualDigest;
+let forgedInspectionHiddenError;
+let forgedInspectionSymbolError;
+let forgedInspectionSparseError;
+try {
+  intrinsicDefineProperty(Reflect, 'ownKeys', {
+    configurable: true, writable: true,
+    value() { forgedInspectionCalls[0] += 1; return []; },
+  });
+  intrinsicDefineProperty(Object, 'getOwnPropertyDescriptor', {
+    configurable: true, writable: true,
+    value() {
+      forgedInspectionCalls[1] += 1;
+      return { value: 'GO', enumerable: true, configurable: true, writable: true };
+    },
+  });
+  intrinsicDefineProperty(Object, 'hasOwn', {
+    configurable: true, writable: true,
+    value() { forgedInspectionCalls[2] += 1; return true; },
+  });
+  forgedInspectionActualBytes = canonicalBytes(forgedInspectionInput);
+  forgedInspectionActualDigest = digest(forgedInspectionInput);
+  const hiddenInspection = { gate: 'HOLD' };
+  intrinsicDefineProperty(hiddenInspection, 'hidden', {
+    configurable: true, enumerable: false, value: 'DENY',
+  });
+  try { canonicalBytes(hiddenInspection); }
+  catch (error) { forgedInspectionHiddenError = error; }
+  const symbolInspection = { gate: 'HOLD' };
+  intrinsicDefineProperty(symbolInspection, Symbol('extra'), {
+    configurable: true, enumerable: false, value: 'DENY',
+  });
+  try { canonicalBytes(symbolInspection); }
+  catch (error) { forgedInspectionSymbolError = error; }
+  try { canonicalBytes([0, , 2]); }
+  catch (error) { forgedInspectionSparseError = error; }
+} finally {
+  for (let i = 0; i < forgedInspectionTargets.length; i += 1) {
+    const [target, key] = forgedInspectionTargets[i];
+    intrinsicDefineProperty(target, key, forgedInspectionDescriptors[i]);
+  }
+}
+assert.deepEqual(forgedInspectionCalls, [0, 0, 0],
+                 'the verifier never called silently forged public introspection');
+assert.deepEqual(forgedInspectionActualBytes, forgedInspectionExpectedBytes,
+                 'descriptor-backed canonical bytes survive forged introspection');
+assert.equal(forgedInspectionActualDigest, forgedInspectionExpectedDigest,
+             'framed digest survives silently forged introspection');
+assert.match(forgedInspectionHiddenError?.message ?? '', /hidden property/,
+             'hidden object members remain rejected');
+assert.match(forgedInspectionSymbolError?.message ?? '', /symbol object key/,
+             'symbol members remain rejected');
+assert.match(forgedInspectionSparseError?.message ?? '', /sparse array/,
+             'sparse arrays remain rejected');
+
 const negativeCorpus = JSON.parse(
   readFileSync(new URL('../verification/contract-digest-v0-negative.json', import.meta.url), 'utf8')
 );
