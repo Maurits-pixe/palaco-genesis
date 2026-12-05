@@ -206,6 +206,8 @@ The next negative regression replaces `Object.defineProperty`, `Object.getOwnPro
 
 The follow-on **shape-guard mutation** regression replaces `Object.getPrototypeOf`, `Object.hasOwn`, `Array.isArray` and `Number.isSafeInteger` after the verifier has captured their original function references. It verifies canonical JSON byte equality, stable domain-framed SHA-256 digests, rejection of unsupported object members and sparse arrays, and zero calls to the hostile replacement functions. Property descriptors are restored in `finally`. This evaluates only post-initialization tampering in a review-only verifier and does not attest or sandbox hostile initialization.
 
+The v203 regression installs throwing replacements for `String.prototype.normalize`, `String.prototype.charCodeAt`, and `String.prototype.codePointAt` after the verifier has captured their original methods. Canonicalization must retain Unicode scalar key ordering, exact canonical bytes and digest equality; non-NFC strings and lone surrogates must still fail closed. The test restores all original method descriptors before assertions. The claim is limited to post-initialization mutations of a review-only verifier, not compromise before intrinsic capture.
+
 ## Shared negative interoperability corpus
 
 `verification/contract-digest-v0-negative.json` defines ten invalid
