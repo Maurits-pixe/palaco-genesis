@@ -2019,6 +2019,57 @@ assert.equal(noopSortActualDigest, noopSortExpectedDigest,
 assert.match(noopSortDuplicateError?.message ?? '', /hidden property/,
              'hidden JSON properties remain rejected under sort mutation');
 
+// A late inherited getter for reserved-looking object member names must not
+// be visited while canonicalizing own JSON data descriptors. In particular,
+// an own "__proto__" member is ordinary data, never prototype authority.
+const reservedGetterNames = ['constructor', '__proto__', 'prototype'];
+const reservedGetterDescriptors = reservedGetterNames.map(
+  (name) => intrinsicGetOwnPropertyDescriptor(Object.prototype, name)
+);
+const hostileReservedGetterCalls = [0, 0, 0];
+const reservedGetterInput = JSON.parse(
+  '{"z":[{"gate":"HOLD"}],"prototype":2,"constructor":7,"__proto__":{"policy":"DENY"}}'
+);
+const reservedGetterExpectedBytes = canonicalBytes(reservedGetterInput);
+const reservedGetterExpectedDigest = digest(reservedGetterInput);
+let reservedGetterActualBytes;
+let reservedGetterActualDigest;
+let reservedGetterInvalidError;
+try {
+  for (let i = 0; i < reservedGetterNames.length; i += 1) {
+    intrinsicDefineProperty(Object.prototype, reservedGetterNames[i], {
+      configurable: true,
+      get() {
+        hostileReservedGetterCalls[i] += 1;
+        throw new Error('inherited reserved-name getter executed');
+      },
+    });
+  }
+  reservedGetterActualBytes = canonicalBytes(reservedGetterInput);
+  reservedGetterActualDigest = digest(reservedGetterInput);
+  try { canonicalBytes({ invalid: undefined }); }
+  catch (error) { reservedGetterInvalidError = error; }
+} finally {
+  for (let i = 0; i < reservedGetterNames.length; i += 1) {
+    if (reservedGetterDescriptors[i]) {
+      intrinsicDefineProperty(Object.prototype, reservedGetterNames[i],
+                              reservedGetterDescriptors[i]);
+    } else {
+      delete Object.prototype[reservedGetterNames[i]];
+    }
+  }
+}
+assert.deepEqual(hostileReservedGetterCalls, [0, 0, 0],
+                 'inherited constructor/__proto__/prototype getters never execute');
+assert.deepEqual(reservedGetterActualBytes, reservedGetterExpectedBytes,
+                 'own reserved-looking JSON members retain exact canonical bytes');
+assert.equal(reservedGetterActualDigest, reservedGetterExpectedDigest,
+             'own reserved-looking JSON members retain the exact SHA-256 digest');
+assert.match(reservedGetterInvalidError?.message ?? '', /unsupported canonical JSON/,
+             'unsupported members stay rejected under inherited reserved-name getters');
+assert.equal(({}).policy, undefined,
+             'reserved-looking data members did not pollute Object.prototype');
+
 const negativeCorpus = JSON.parse(
   readFileSync(new URL('../verification/contract-digest-v0-negative.json', import.meta.url), 'utf8')
 );
