@@ -238,6 +238,8 @@ The v218 regression silently replaces `Array.prototype.sort` with a no-op after 
 
 The v219 regression installs throwing inherited getters for `constructor`, `__proto__`, and `prototype` on `Object.prototype` after verifier initialization. It checks that an object with those names as *own* JSON data fields retains its exact canonical UTF-8 bytes and domain-framed SHA-256 digest; no hostile getter may execute, unsupported JSON data must still fail closed, and no global prototype pollution may occur. All original property descriptors are restored in `finally` before assertions. The test addresses post-initialization prototype changes in a review-only verifier, not full Node process isolation.
 
+The v220 regression silently overrides the public `Reflect.ownKeys`, `Object.getOwnPropertyDescriptor` and `Object.hasOwn` functions after the Node verifier captures their original references. It verifies zero invocations of the forgeries, exact canonical bytes and domain-framed SHA-256 digests for nested JSON, and fail-closed rejection of hidden properties, symbol-named properties, and sparse arrays. Original global method descriptors are restored in `finally` before assertions. This protects the review-only verifier against post-initialization introspection spoofing; it does not isolate a compromised Node process or establish trust in pre-initialization globals.
+
 ## Shared negative interoperability corpus
 
 `verification/contract-digest-v0-negative.json` defines ten invalid
