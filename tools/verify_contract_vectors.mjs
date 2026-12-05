@@ -1390,6 +1390,55 @@ assert.deepEqual(proxyClassifierValidBytes,
 assert.equal(proxyClassifierValidDigest, digest(proxyClassifierInput),
              'SHA-256 digest remains stable after Proxy classifier mutation');
 
+// A late replacement of Buffer conversion, allocation, byte-counting, or
+// big-endian length writing must not affect CJSON framing. Snapshot the known
+// good expected result before mutating public Buffer entry points.
+const bufferGuardTargets = [
+  [Buffer, 'from'],
+  [Buffer, 'byteLength'],
+  [Buffer, 'alloc'],
+  [Buffer.prototype, 'writeBigUInt64BE'],
+];
+const bufferGuardDescriptors = bufferGuardTargets.map(
+  ([target, key]) => intrinsicGetOwnPropertyDescriptor(target, key)
+);
+const bufferGuardCalls = [0, 0, 0, 0];
+const bufferGuardInput = { z: ['🚀', 7], a: 'é' };
+const bufferGuardExpectedBytes = canonicalBytes(bufferGuardInput);
+const bufferGuardExpectedDigest = digest(bufferGuardInput);
+let bufferGuardActualBytes;
+let bufferGuardActualDigest;
+let bufferGuardInvalidError;
+try {
+  for (let i = 0; i < bufferGuardTargets.length; i += 1) {
+    const [target, key] = bufferGuardTargets[i];
+    intrinsicDefineProperty(target, key, {
+      configurable: true, writable: true,
+      value() {
+        bufferGuardCalls[i] += 1;
+        throw new Error('mutated Buffer framing intrinsic executed');
+      },
+    });
+  }
+  bufferGuardActualBytes = canonicalBytes(bufferGuardInput);
+  bufferGuardActualDigest = digest(bufferGuardInput);
+  try { canonicalBytes({ invalid: Number.MAX_SAFE_INTEGER + 1 }); }
+  catch (error) { bufferGuardInvalidError = error; }
+} finally {
+  for (let i = 0; i < bufferGuardTargets.length; i += 1) {
+    const [target, key] = bufferGuardTargets[i];
+    intrinsicDefineProperty(target, key, bufferGuardDescriptors[i]);
+  }
+}
+assert.deepEqual(bufferGuardCalls, [0, 0, 0, 0],
+                 'the verifier never called mutable Buffer framing methods');
+assert.deepEqual(bufferGuardActualBytes, bufferGuardExpectedBytes,
+                 'canonical UTF-8 bytes survive late Buffer method mutation');
+assert.equal(bufferGuardActualDigest, bufferGuardExpectedDigest,
+             'eight-byte big-endian SHA-256 framing survives Buffer mutation');
+assert.match(bufferGuardInvalidError?.message ?? '', /safe range/,
+             'unsafe integers remain rejected under Buffer method mutation');
+
 const negativeCorpus = JSON.parse(
   readFileSync(new URL('../verification/contract-digest-v0-negative.json', import.meta.url), 'utf8')
 );
