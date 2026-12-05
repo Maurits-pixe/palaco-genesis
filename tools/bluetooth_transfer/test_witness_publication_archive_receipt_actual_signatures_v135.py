@@ -30,6 +30,7 @@ class ActualHistoricalParticipationTests(unittest.TestCase):
             "v132_digest": digest(self.fx.fx.fx.raw),
             "coverage_digest": digest(self.fx.raw),
             "source": self.fx.source, "source_index": 0,
+            "v132_zip": self.fx.fx.fx.raw,
             "governors": self.fx.fx.governors,
         }
         args.update(changes)
@@ -61,7 +62,7 @@ class ActualHistoricalParticipationTests(unittest.TestCase):
         self.assertEqual(result["authorization"], "DENY")
 
     def test_exact_supported_signature_roles(self):
-        roles = {entry["role"] for entry in _participation(self.fx.source, 0)}
+        roles = {entry["role"] for entry in _participation(self.fx.source, 0, self.fx.fx.fx.raw)}
         self.assertEqual(roles, {"checkpoint_custodians", "receipt_custodians"})
 
     def test_missing_independent_participation_pin(self):
