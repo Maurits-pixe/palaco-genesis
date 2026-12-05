@@ -1629,6 +1629,49 @@ assert.equal(scalarConverterActualDigest, scalarConverterExpectedDigest,
 assert.match(scalarConverterInvalidError?.message ?? '', /safe range/,
              'unsafe integers remain rejected under scalar-converter mutation');
 
+// A late replacement of the global WeakSet constructor must not disable
+// the verifier's pinned active-reference set. Unlike mutating its methods,
+// this tests the global constructor binding used to initialize traversal.
+const originalWeakSetGlobalDescriptor = intrinsicGetOwnPropertyDescriptor(globalThis, 'WeakSet');
+const weakSetConstructorChild = { gate: 'HOLD' };
+const weakSetConstructorShared = [weakSetConstructorChild, weakSetConstructorChild];
+const weakSetConstructorExpectedBytes = canonicalBytes(weakSetConstructorShared);
+const weakSetConstructorExpectedDigest = digest(weakSetConstructorShared);
+const weakSetConstructorCycle = { gate: 'HOLD' };
+weakSetConstructorCycle.self = weakSetConstructorCycle;
+let hostileWeakSetConstructorCalls = 0;
+let weakSetConstructorActualBytes;
+let weakSetConstructorActualDigest;
+let weakSetConstructorCycleError;
+let weakSetConstructorInvalidError;
+try {
+  intrinsicDefineProperty(globalThis, 'WeakSet', {
+    configurable: true, writable: true,
+    value: function hostileWeakSetConstructor() {
+      hostileWeakSetConstructorCalls += 1;
+      throw new Error('mutated global WeakSet constructor executed');
+    },
+  });
+  weakSetConstructorActualBytes = canonicalBytes(weakSetConstructorShared);
+  weakSetConstructorActualDigest = digest(weakSetConstructorShared);
+  try { canonicalBytes(weakSetConstructorCycle); }
+  catch (error) { weakSetConstructorCycleError = error; }
+  try { canonicalBytes({ invalid: undefined }); }
+  catch (error) { weakSetConstructorInvalidError = error; }
+} finally {
+  intrinsicDefineProperty(globalThis, 'WeakSet', originalWeakSetGlobalDescriptor);
+}
+assert.equal(hostileWeakSetConstructorCalls, 0,
+             'the verifier never called the mutable global WeakSet constructor');
+assert.deepEqual(weakSetConstructorActualBytes, weakSetConstructorExpectedBytes,
+                 'shared acyclic JSON retains exact canonical bytes');
+assert.equal(weakSetConstructorActualDigest, weakSetConstructorExpectedDigest,
+             'shared acyclic JSON retains its domain-separated SHA-256 digest');
+assert.match(weakSetConstructorCycleError?.message ?? '', /cyclic JSON reference/,
+             'cycles still fail closed after global WeakSet constructor replacement');
+assert.match(weakSetConstructorInvalidError?.message ?? '', /unsupported canonical JSON/,
+             'unsupported members stay rejected under global constructor mutation');
+
 const negativeCorpus = JSON.parse(
   readFileSync(new URL('../verification/contract-digest-v0-negative.json', import.meta.url), 'utf8')
 );
