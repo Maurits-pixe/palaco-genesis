@@ -198,6 +198,8 @@ The inherited-array-setter regression also covers numeric indexes `1` and `2` wi
 
 The follow-up regression additionally installs numeric getter/setter accessors on `Object.prototype` (which ordinary arrays inherit through `Array.prototype`). It verifies that internal snapshots do not invoke either accessor, canonical bytes and digests remain stable, and sparse input arrays continue to fail closed. Prototype modifications are reverted in `finally`; this is not protection against tampering before verifier initialization.
 
+The Node verifier now captures `Reflect.apply` at initialization and uses it to call pinned string, array-sort, weak-set, buffer and hash methods. An additional regression replaces `Function.prototype.call` after initialization and checks canonical bytes, SHA-256 digest and fail-closed rejection of invalid input. This limits late prototype-mutation exposure in the review-only verifier; it does not protect an environment compromised before initialization.
+
 ## Shared negative interoperability corpus
 
 `verification/contract-digest-v0-negative.json` defines ten invalid
