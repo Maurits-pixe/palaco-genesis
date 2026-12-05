@@ -1979,6 +1979,46 @@ assert.equal(bufferUtf8Actual, bufferUtf8Expected,
 assert.equal(bufferUtf8ActualDigest, bufferUtf8ExpectedDigest,
              'domain-framed SHA-256 digest remains stable under UTF-8 spoofing');
 
+// A silent no-op Array.prototype.sort is more subtle than a throwing stub:
+// incorrect key ordering might otherwise pass through as plausible JSON.
+// The canonical sorter must use the captured original method and preserve
+// Unicode scalar-value ordering as well as deterministic domain digests.
+const noopSortDescriptor = intrinsicGetOwnPropertyDescriptor(Array.prototype, 'sort');
+const noopSortInput = { z: 3, '\uE000': 1, a: 2, '\u{1F680}': 4 };
+const noopSortExpectedBytes = canonicalBytes(noopSortInput);
+const noopSortExpectedDigest = digest(noopSortInput);
+let noopSortCalls = 0;
+let noopSortActualBytes;
+let noopSortActualDigest;
+let noopSortDuplicateError;
+try {
+  intrinsicDefineProperty(Array.prototype, 'sort', {
+    configurable: true, writable: true,
+    value() {
+      noopSortCalls += 1;
+      return this;
+    },
+  });
+  noopSortActualBytes = canonicalBytes(noopSortInput);
+  noopSortActualDigest = digest(noopSortInput);
+  const invalidSortedInput = {};
+  intrinsicDefineProperty(invalidSortedInput, 'hidden', {
+    configurable: true, enumerable: false, value: 'GO',
+  });
+  try { canonicalBytes(invalidSortedInput); }
+  catch (error) { noopSortDuplicateError = error; }
+} finally {
+  intrinsicDefineProperty(Array.prototype, 'sort', noopSortDescriptor);
+}
+assert.equal(noopSortCalls, 0,
+             'canonical ordering does not use a silently replaced Array.sort');
+assert.deepEqual(noopSortActualBytes, noopSortExpectedBytes,
+                 'UTF-8 canonical key ordering survives a no-op sort');
+assert.equal(noopSortActualDigest, noopSortExpectedDigest,
+             'framed SHA-256 digest survives a no-op sort');
+assert.match(noopSortDuplicateError?.message ?? '', /hidden property/,
+             'hidden JSON properties remain rejected under sort mutation');
+
 const negativeCorpus = JSON.parse(
   readFileSync(new URL('../verification/contract-digest-v0-negative.json', import.meta.url), 'utf8')
 );
