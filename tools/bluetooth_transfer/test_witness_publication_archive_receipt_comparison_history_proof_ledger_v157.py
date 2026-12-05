@@ -40,7 +40,7 @@ class DurableSignedComparisonHistoryProofLedgerTests(unittest.TestCase):
             "independent_proof_digest": digest(fixture.proof),
             "first": fixture.first,
             "second": fixture.second,
-            "nonce": NONCE,
+            "nonce": "a" * 64,  # Original signed proof nonce, distinct from ledger nonce.
             "trusted_auditors": fixture.roster,
         }
         self.event = self.sign()
@@ -80,6 +80,10 @@ class DurableSignedComparisonHistoryProofLedgerTests(unittest.TestCase):
         with sqlite3.connect(self.path) as con:
             return con.execute(
                 "SELECT COUNT(*) FROM comparison_history_proofs").fetchone()[0]
+
+    def test_original_and_ledger_nonce_domains_must_be_independent(self):
+        self.assertNotEqual(self.original["nonce"], NONCE)
+        self.assertEqual(self.verify()["authorization"], "DENY")
 
     def test_signed_comparison_event_replays_both_original_archives(self):
         checked = self.verify()
