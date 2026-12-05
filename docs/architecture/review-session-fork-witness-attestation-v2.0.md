@@ -18,7 +18,7 @@ evidence hashes, schema version and explicit
 their exact pinned v1.8 succession evidence through the v1.9 fork inspector;
 only a genuine divergent, verified fork proceeds to signature verification.
 Check signature encoding, independently authenticated raw Ed25519 public keys,
-organizational affiliation, revocation list, duplicate witness identifiers and
+organizational affiliation, revocation list, duplicate witness identifiers,\nreused Ed25519 public keys masquerading as distinct witnesses, and
 a minimum of two distinct organizational identities.
 
 This verifier never creates a key, witness record, trust anchor, new checkpoint,
@@ -43,8 +43,8 @@ truthfulness or completeness of the externally acquired snapshots.
 
 `python3 -m unittest discover -s tests -p test_review_session_fork_witnesses.py -v`
 
-Seven methods exercise correct dual-organization signatures without release,
+Eight methods exercise correct dual-organization signatures without release,
 same-organization rejection, revoked/duplicate witnesses, invalid signatures
 and missing keys, changed external fork pins, nonconflicting successors and
-invalid signature types. The dedicated workflow now executes all v1.7–v2.0
+invalid signature types and reuse of the same signing key under two distinct\nwitness IDs. The dedicated workflow now executes all v1.7–v2.0
 test files, and passing status must be confirmed from its completed run.
