@@ -2,6 +2,10 @@
 import json
 import sqlite3
 import unittest
+from io import BytesIO
+from pathlib import Path
+import tempfile
+import zipfile
 
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
@@ -115,21 +119,50 @@ class ActualHistoricalParticipationTests(unittest.TestCase):
         with self.assertRaises(EvidenceRejected):
             self.sign(source=changed)
 
+    @staticmethod
+    def _repack_zip(original: bytes, substitutions: dict[str, bytes]) -> bytes:
+        with zipfile.ZipFile(BytesIO(original), "r") as source:
+            names = source.namelist()
+            assert len(names) == len(set(names))
+            entries = {name: source.read(name) for name in names}
+        entries.update(substitutions)
+        output = BytesIO()
+        with zipfile.ZipFile(output, "w", compression=zipfile.ZIP_STORED) as target:
+            for name in sorted(entries):
+                target.writestr(name, entries[name])
+        return output.getvalue()
+
+    def _tampered_signed_archive(self, sql: str) -> bytes:
+        # The succession table lives in v13.0's embedded succession.sqlite,
+        # NOT in the v12.6 split-view conflict journal.
+        outer = self.fx.fx.fx.raw
+        with zipfile.ZipFile(BytesIO(outer), "r") as z132:
+            z131 = z132.read("bundle-v131.zip")
+        with zipfile.ZipFile(BytesIO(z131), "r") as z131_archive:
+            z130 = z131_archive.read("bundle-v130.zip")
+        with zipfile.ZipFile(BytesIO(z130), "r") as z130_archive:
+            sqlite_bytes = z130_archive.read("succession.sqlite")
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "succession.sqlite"
+            path.write_bytes(sqlite_bytes)
+            with sqlite3.connect(path) as con:
+                con.execute(sql)
+            altered = path.read_bytes()
+        modified_v130 = self._repack_zip(z130, {"succession.sqlite": altered})
+        modified_v131 = self._repack_zip(z131, {"bundle-v130.zip": modified_v130})
+        return self._repack_zip(outer, {"bundle-v131.zip": modified_v131})
+
     def test_missing_original_receipt_row(self):
-        # Original v12.8 history is required; deletion cannot be disguised
-        # as mere roster membership or a detached signed attestation.
-        path = self.fx.source["journal"]
-        with sqlite3.connect(path) as con:
-            con.execute("DELETE FROM conflict_archive_succession")
+        changed = self._tampered_signed_archive(
+            "DELETE FROM conflict_archive_succession")
         with self.assertRaises(EvidenceRejected):
-            self.verify()
+            self.verify(v132_zip=changed)
 
     def test_corrupted_original_receipt_payload(self):
-        path = self.fx.source["journal"]
-        with sqlite3.connect(path) as con:
-            con.execute("UPDATE conflict_archive_succession SET payload=x'0102'")
+        changed = self._tampered_signed_archive(
+            "UPDATE conflict_archive_succession SET payload=x'0102'")
         with self.assertRaises(EvidenceRejected):
-            self.verify()
+            self.verify(v132_zip=changed)
 
     def test_wrong_governance_epoch(self):
         other = self.fx.fx._v132_args()
