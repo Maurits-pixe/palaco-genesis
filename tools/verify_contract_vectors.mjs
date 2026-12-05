@@ -1043,6 +1043,57 @@ assert.equal(laterIndexDigest, createHash('sha256')
 assert.match(laterIndexInvalidError?.message ?? '', /unsupported canonical JSON/,
              'invalid third member still fails closed with inherited setters');
 
+// A numeric accessor inherited from Object.prototype reaches ordinary arrays
+// through Array.prototype. Own descriptor snapshots must neither invoke that
+// getter nor assign through the setter. Sparse array slots still fail closed.
+const objectPrototypeZero = Object.getOwnPropertyDescriptor(Object.prototype, '0');
+const objectPrototypeOne = Object.getOwnPropertyDescriptor(Object.prototype, '1');
+const objectPrototypeInput = { z: [4, 5], a: { x: 1, y: 2 } };
+let inheritedObjectGetterCalls = 0;
+let inheritedObjectSetterCalls = 0;
+let objectPrototypeBytes;
+let objectPrototypeDigest;
+let sparseObjectPrototypeError;
+try {
+  Object.defineProperty(Object.prototype, '0', {
+    configurable: true,
+    get() {
+      inheritedObjectGetterCalls += 1;
+      throw new Error('inherited Object.prototype numeric getter executed');
+    },
+  });
+  Object.defineProperty(Object.prototype, '1', {
+    configurable: true,
+    set(_) {
+      inheritedObjectSetterCalls += 1;
+      throw new Error('inherited Object.prototype numeric setter executed');
+    },
+  });
+  objectPrototypeBytes = canonicalBytes(objectPrototypeInput);
+  objectPrototypeDigest = digest(objectPrototypeInput);
+  try {
+    canonicalBytes([, 7]);
+  } catch (error) {
+    sparseObjectPrototypeError = error;
+  }
+} finally {
+  if (objectPrototypeZero) Object.defineProperty(Object.prototype, '0', objectPrototypeZero);
+  else delete Object.prototype[0];
+  if (objectPrototypeOne) Object.defineProperty(Object.prototype, '1', objectPrototypeOne);
+  else delete Object.prototype[1];
+}
+assert.equal(inheritedObjectGetterCalls, 0,
+             'canonical snapshots never read inherited Object.prototype numeric getters');
+assert.equal(inheritedObjectSetterCalls, 0,
+             'canonical snapshots never assign to inherited Object.prototype numeric setters');
+const objectPrototypeExpected = Buffer.from('{"a":{"x":1,"y":2},"z":[4,5]}', 'utf8');
+assert.deepEqual(objectPrototypeBytes, objectPrototypeExpected,
+                 'inherited Object.prototype accessors cannot affect canonical bytes');
+assert.equal(objectPrototypeDigest, digest(objectPrototypeInput),
+             'inherited Object.prototype accessors cannot affect SHA-256 digest');
+assert.match(sparseObjectPrototypeError?.message ?? '', /sparse array/,
+             'inherited Object.prototype numeric accessors cannot fill sparse slots');
+
 const negativeCorpus = JSON.parse(
   readFileSync(new URL('../verification/contract-digest-v0-negative.json', import.meta.url), 'utf8')
 );
