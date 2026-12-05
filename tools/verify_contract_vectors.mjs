@@ -1230,6 +1230,58 @@ assert.match(reflectionInvalidError?.message ?? '', /unsupported canonical JSON/
 assert.match(reflectionSparseError?.message ?? '', /sparse array/,
              'sparse arrays remain rejected under reflection mutation');
 
+// A late override of shape/type checks must not influence the pinned JSON
+// classifier. Preserve the exact descriptors and restore them before asserts.
+const shapeGuardTargets = [
+  [Object, 'getPrototypeOf'],
+  [Object, 'hasOwn'],
+  [Array, 'isArray'],
+  [Number, 'isSafeInteger'],
+];
+const shapeGuardDescriptors = shapeGuardTargets.map(
+  ([target, key]) => intrinsicGetOwnPropertyDescriptor(target, key)
+);
+const shapeGuardCalls = [0, 0, 0, 0];
+const shapeGuardInput = { z: [1, { gate: 'HOLD' }], a: 2 };
+let shapeGuardCanonical;
+let shapeGuardDigest;
+let shapeGuardInvalidError;
+let shapeGuardArrayError;
+try {
+  for (let i = 0; i < shapeGuardTargets.length; i += 1) {
+    const [target, key] = shapeGuardTargets[i];
+    intrinsicDefineProperty(target, key, {
+      configurable: true, writable: true,
+      value() {
+        shapeGuardCalls[i] += 1;
+        throw new Error('mutated JSON shape guard executed');
+      },
+    });
+  }
+  shapeGuardCanonical = canonicalBytes(shapeGuardInput);
+  shapeGuardDigest = digest(shapeGuardInput);
+  try { canonicalBytes({ invalid: undefined }); }
+  catch (error) { shapeGuardInvalidError = error; }
+  try { canonicalBytes([, 1]); }
+  catch (error) { shapeGuardArrayError = error; }
+} finally {
+  for (let i = 0; i < shapeGuardTargets.length; i += 1) {
+    const [target, key] = shapeGuardTargets[i];
+    intrinsicDefineProperty(target, key, shapeGuardDescriptors[i]);
+  }
+}
+const shapeGuardExpected = Buffer.from('{"a":2,"z":[1,{"gate":"HOLD"}]}', 'utf8');
+assert.deepEqual(shapeGuardCalls, [0, 0, 0, 0],
+                 'the verifier did not consult mutable JSON shape guards');
+assert.deepEqual(shapeGuardCanonical, shapeGuardExpected,
+                 'pinned JSON shape checks preserve canonical bytes');
+assert.equal(shapeGuardDigest, digest(shapeGuardInput),
+             'pinned JSON shape checks preserve SHA-256 digest');
+assert.match(shapeGuardInvalidError?.message ?? '', /unsupported canonical JSON/,
+             'unsupported members stay rejected with mutated shape guards');
+assert.match(shapeGuardArrayError?.message ?? '', /sparse array/,
+             'sparse arrays stay rejected with mutated shape guards');
+
 const negativeCorpus = JSON.parse(
   readFileSync(new URL('../verification/contract-digest-v0-negative.json', import.meta.url), 'utf8')
 );
