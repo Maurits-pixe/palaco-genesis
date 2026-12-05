@@ -101,7 +101,8 @@ class HistoricalTimestampReceiptTests(unittest.TestCase):
         changed = bytearray(self.receipts[0])
         pos = changed.find(b'"signature_hex":"')
         self.assertGreaterEqual(pos, 0)
-        changed[pos + len(b'"signature_hex":"')] = ord("f")
+        index = pos + len(b'"signature_hex":"')
+        changed[index] = ord("0") if changed[index] != ord("0") else ord("1")
         bad = bytes(changed)
         pins = [hashlib.sha256(mod.DOMAIN + bad).hexdigest(), self.pins[1]]
         self.assertEqual(self.check(raw_receipts=[bad, self.receipts[1]],
