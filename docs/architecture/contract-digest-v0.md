@@ -202,6 +202,8 @@ The Node verifier now captures `Reflect.apply` at initialization and uses it to 
 
 The follow-on regression mutates both `Reflect.apply` and `Function.prototype.apply` after intrinsic capture, then verifies that neither hostile replacement is invoked by canonicalization. The expected canonical bytes, digest equality, unsupported-value rejection, and descriptor restoration are checked independently after the prototype changes are reverted. This checks late mutation only; it is not a sandbox or an attestation of the initialization environment.
 
+The next negative regression replaces `Object.defineProperty`, `Object.getOwnPropertyDescriptor` and `Reflect.ownKeys` *after* the Node verifier captures the corresponding intrinsic references. The regression requires that no hostile override is called, valid canonical JSON bytes and the domain-framed SHA-256 digest remain stable, and invalid object values and sparse arrays still fail closed. The original property descriptors are restored in `finally` before test assertions. This is post-initialization tampering resistance for review-only verification, **not** a sandbox or proof about a compromised initialization environment.
+
 ## Shared negative interoperability corpus
 
 `verification/contract-digest-v0-negative.json` defines ten invalid
