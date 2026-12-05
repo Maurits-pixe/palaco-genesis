@@ -65,8 +65,8 @@ class IndependentlyReplayedSignerComparisonTests(unittest.TestCase):
         self.assertEqual(result["authorization"], "DENY")
 
     def test_same_original_evidence_different_signed_attestors(self):
-        other = self.fx.sign(signers=(self.fx.fx.fx.fx.fx.key_a,
-                                      self.fx.fx.fx.fx.fx.key_c))
+        other = self.fx.sign(signers=(self.fx.fx.fx.fx.fx.fx.key_a,
+                                      self.fx.fx.fx.fx.fx.fx.key_c))
         result = compare_independently_verified_reports(self.side(),
                                                          self.side(raw=other))
         self.assertEqual(result["classification"],
