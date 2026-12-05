@@ -254,6 +254,8 @@ The v226 regression silently overrides `WeakSet.prototype.has`, `add`, and `dele
 
 The v227 regression silently replaces the Node `Hash` prototype's `update` and `digest` methods after the verifier has captured their original references. It simulates an `update` that drops the input bytes and a `digest` that returns a plausible all-zero 64-character hexadecimal string. The verifier must never invoke either forged method; canonical UTF-8 bytes and the domain-framed SHA-256 digest must remain identical to pre-mutation values, and unsafe integers must still fail closed. Both original descriptors are restored in `finally` before assertions. The test only addresses post-initialization method spoofing in this review-only verifier, not full Node process isolation or cryptographic assurance against compromised initialization.
 
+The v228 regression replaces the global `Buffer` constructor after the Node verifier has captured its required native Buffer methods. It verifies that no forged constructor invocation occurs, canonical UTF-8 bytes and length-framed domain-separated SHA-256 digests match pre-mutation references, and unsafe integers and unpaired surrogates still fail closed. The original global property descriptor is restored in `finally` before assertions. The test addresses post-initialization global substitution in the review-only verifier, not full Node process isolation, pre-initialization trust, or a runtime authority decision.
+
 ## Shared negative interoperability corpus
 
 `verification/contract-digest-v0-negative.json` defines ten invalid
