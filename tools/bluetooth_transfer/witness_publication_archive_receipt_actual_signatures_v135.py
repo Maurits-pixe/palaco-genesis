@@ -15,6 +15,9 @@ from __future__ import annotations
 import base64
 import binascii
 from contextlib import closing
+from io import BytesIO
+import tempfile
+import zipfile
 from pathlib import Path
 import sqlite3
 from urllib.parse import quote
@@ -57,7 +60,7 @@ def _signature_bytes(value: object) -> bytes:
         raise EvidenceRejected("invalid historical proof signature bytes") from exc
 
 
-def _participation(source: dict, index: int) -> list[dict]:
+def _participation(source: dict, index: int, v132_zip: bytes) -> list[dict]:
     if (type(source) is not dict or type(index) is not int
             or not 0 <= index < 10000):
         raise EvidenceRejected("invalid historical signature source selector")
@@ -88,20 +91,37 @@ def _participation(source: dict, index: int) -> list[dict]:
             raise EvidenceRejected("checkpoint signature cryptographic mismatch") from exc
         participation.append({"role": "checkpoint_custodians", "key_id": identity,
                               "signature_digest": digest(signature)})
-    journal = source.get("journal")
-    if (not isinstance(journal, Path) or journal.is_symlink()
-            or not journal.is_file() or journal.stat().st_size > MAX_SQLITE_BYTES):
-        raise EvidenceRejected("historical SQLite succession snapshot missing")
-    # Open an immutable, read-only view; original source is separately replayed
-    # by verify_coverage (which refuses altered/rolled-back journal state).
+    # v12.6 source["journal"] points to split_view_conflicts, NOT the
+    # v12.8 archive succession table. Read the original succession.sqlite
+    # inside the precise v13.2 -> v13.1 -> v13.0 signed archive instead.
+    if type(v132_zip) is not bytes or not v132_zip or len(v132_zip) > 64 * 1024 * 1024:
+        raise EvidenceRejected("bounded v13.2 signed archive required")
     try:
-        uri = "file:" + quote(str(journal.absolute()), safe="/") + "?mode=ro"
-        with closing(sqlite3.connect(uri, uri=True)) as con:
-            row = con.execute(
-                "SELECT checkpoint_digest,event_digest,payload "
-                "FROM conflict_archive_succession WHERE sequence=?", (index + 1,)).fetchone()
-    except sqlite3.Error as exc:
-        raise EvidenceRejected("historical succession source unreadable") from exc
+        archived = v132_zip
+        for member in ("bundle-v131.zip", "bundle-v130.zip", "succession.sqlite"):
+            with zipfile.ZipFile(BytesIO(archived), "r") as packed:
+                members = packed.infolist()
+                if (len(members) != len({item.filename for item in members})
+                        or member not in {item.filename for item in members}):
+                    raise EvidenceRejected("missing or duplicate signed succession archive")
+                info = packed.getinfo(member)
+                if (info.file_size > MAX_SQLITE_BYTES
+                        or info.compress_type != zipfile.ZIP_STORED
+                        or info.compress_size != info.file_size):
+                    raise EvidenceRejected("unsafe archived succession member")
+                archived = packed.read(member)
+        if not archived.startswith(b"SQLite format 3\\x00"):
+            raise EvidenceRejected("invalid original succession database")
+        with tempfile.TemporaryDirectory(prefix="palaco-v135-") as directory:
+            journal = Path(directory) / "succession.sqlite"
+            journal.write_bytes(archived)
+            uri = "file:" + quote(str(journal.absolute()), safe="/") + "?mode=ro"
+            with closing(sqlite3.connect(uri, uri=True)) as con:
+                row = con.execute(
+                    "SELECT checkpoint_digest,event_digest,payload "
+                    "FROM conflict_archive_succession WHERE sequence=?", (index + 1,)).fetchone()
+    except (sqlite3.Error, zipfile.BadZipFile, OSError, ValueError, RuntimeError) as exc:
+        raise EvidenceRejected("signed archived succession evidence unreadable") from exc
     if row is None or type(row[2]) is not bytes or digest(row[2]) != row[1]:
         raise EvidenceRejected("missing or tampered historical succession receipt row")
     event = strictly_parse(row[2], SUCCESSION_FIELDS)
@@ -144,7 +164,7 @@ def _signature_receipt(encoded: object) -> bytes:
 
 
 def _body(v132_digest: str, coverage_digest: str,
-          source: dict, index: int,
+          source: dict, index: int, v132_zip: bytes,
           governors: dict[str, Ed25519PublicKey]) -> dict:
     check_hex(v132_digest)
     check_hex(coverage_digest)
@@ -155,13 +175,13 @@ def _body(v132_digest: str, coverage_digest: str,
     return {"version": VERSION, "v132_digest": v132_digest,
             "coverage_digest": coverage_digest, "source_index": index,
             "checkpoint_digest": digest(source["checkpoint"]),
-            "participation": _participation(source, index),
+            "participation": _participation(source, index, v132_zip),
             "governor_ids": sorted(governors),
             "decision": "HOLD", "authorization": "DENY"}
 
 
 def create_participation(v132_digest: str, coverage_digest: str,
-                         source: dict, source_index: int,
+                         source: dict, source_index: int, v132_zip: bytes,
                          governors: tuple[Ed25519PrivateKey,
                                           Ed25519PrivateKey]) -> bytes:
     if type(governors) is not tuple or len(governors) != 2:
@@ -169,7 +189,9 @@ def create_participation(v132_digest: str, coverage_digest: str,
     roster = {public_id(k.public_key()): k.public_key() for k in governors}
     if len(roster) != 2:
         raise EvidenceRejected("duplicate participation governor")
-    body = _body(v132_digest, coverage_digest, source, source_index, roster)
+    if digest(v132_zip) != v132_digest:
+        raise EvidenceRejected("archive/source digest mismatch")
+    body = _body(v132_digest, coverage_digest, source, source_index, v132_zip, roster)
     signatures = {public_id(k.public_key()):
                   base64.b64encode(k.sign(serialize(body))).decode("ascii")
                   for k in governors}
@@ -218,7 +240,7 @@ def verify_participation(raw: bytes, independent_participation_digest: str,
         approved[identity] = active[identity]
     expected = _body(
         digest(v132_zip), independent_coverage_digest,
-        original_source_descriptors[index], index, approved)
+        original_source_descriptors[index], index, v132_zip, approved)
     if {key: value for key, value in doc.items() if key != "signatures"} != expected:
         raise EvidenceRejected("historical signed participation differs from original proof")
     for identity, key in approved.items():
