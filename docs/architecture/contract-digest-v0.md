@@ -228,6 +228,8 @@ The v213 regression installs throwing inherited `Symbol.toPrimitive` getters on 
 
 The v214 regression installs throwing inherited `toString` and `valueOf` getters on `Object.prototype` and `Array.prototype` after verifier initialization. Descriptor-based canonicalization must not invoke them, must preserve exact JSON bytes and the SHA-256 digest, must reject an own executable `valueOf` as non-JSON data and must reject an own `toString` accessor without calling it. All prototype descriptors are restored in `finally` before assertions. The test only covers this review-only verifier and does not create process isolation against other JavaScript executing in the same realm.
 
+The v215 regression installs throwing inherited `Symbol.toStringTag` getters on `Object.prototype` and `Array.prototype` after verifier initialization. Descriptor-based canonicalization must not invoke either getter, must preserve canonical UTF-8 bytes and the domain-framed SHA-256 digest, and must continue rejecting cyclic references. A non-enumerable *own* `Symbol.toStringTag` member must be rejected as a symbol-named key rather than silently removed from the digest. The test restores original prototype descriptors in `finally` before assertions. The scope is post-initialization resilience of the review-only verifier, not process isolation.
+
 ## Shared negative interoperability corpus
 
 `verification/contract-digest-v0-negative.json` defines ten invalid
