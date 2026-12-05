@@ -151,6 +151,9 @@ class RevocationHistoryCheckpointTests(unittest.TestCase):
     def test_fake_split_view_or_malformed_history_denied(self):
         self.assertEqual(mod.inspect_revocation_split_view(self.args, self.args)["reason"],
                          "no-independent-split-view-presented")
+        shorter = self.pins(self.snapshots[:2], self.anchors[:1])
+        self.assertEqual(mod.inspect_revocation_split_view(shorter, self.args)["reason"],
+                         "competing-histories-at-different-revisions")
         self.assertEqual(self.check(snapshots=[self.snapshots[0]])["reason"],
                          "invalid-or-unanchored-revocation-history")
         self.assertEqual(self.check(initial_sequence=True)["reason"],
