@@ -1,0 +1,2741 @@
+#!/usr/bin/env node
+/**
+ * Independent Node.js reference verifier for PALACO-CJSON-v0 fixed vectors.
+ * REVIEW ONLY. Not JCS, signature authentication, or an authority decision.
+ */
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { types as nodeTypes } from 'node:util';
+
+const fixturePath = new URL('../verification/contract-digest-v0-vectors.json', import.meta.url);
+const fixture = JSON.parse(readFileSync(fixturePath, 'utf8'));
+const DOMAIN = Buffer.from('PALACO-CJSON-v0\0', 'utf8');
+const MAX_DEPTH = 64;
+// Capture the sorter before any test can modify shared Array.prototype.
+const intrinsicArraySort = Array.prototype.sort;
+const intrinsicDefineProperty = Object.defineProperty;
+// Preserve invocation semantics even if Function.prototype.call changes later.
+const intrinsicReflectApply = Reflect.apply;
+const MAX_CANONICAL_NODES = 100_000;
+const MAX_CANONICAL_BYTES = 1024 * 1024;
+ // Capture review-verifier intrinsics before later mutable globals can change.
+const intrinsicJSONStringify = JSON.stringify;
+const intrinsicOwnKeys = Reflect.ownKeys;
+const intrinsicGetPrototypeOf = Object.getPrototypeOf;
+const intrinsicGetOwnPropertyDescriptor = Object.getOwnPropertyDescriptor;
+const intrinsicHasOwn = Object.hasOwn;
+const intrinsicArrayIsArray = Array.isArray;
+const intrinsicIsProxy = nodeTypes.isProxy;
+const intrinsicWeakSetHas = WeakSet.prototype.has;
+const intrinsicWeakSetAdd = WeakSet.prototype.add;
+const intrinsicWeakSetDelete = WeakSet.prototype.delete;
+const intrinsicWeakSetConstructor = WeakSet;
+const intrinsicObjectPrototype = Object.prototype;
+const intrinsicArrayPrototype = Array.prototype;
+const intrinsicNormalize = String.prototype.normalize;
+const intrinsicCharCodeAt = String.prototype.charCodeAt;
+const intrinsicCodePointAt = String.prototype.codePointAt;
+const intrinsicStringConverter = String;
+const intrinsicNumberIsSafeInteger = Number.isSafeInteger;
+const intrinsicMathMax = Math.max;
+const intrinsicBufferByteLength = Buffer.byteLength;
+const intrinsicBufferFrom = Buffer.from;
+const intrinsicBufferToString = Buffer.prototype.toString;
+const intrinsicBufferAlloc = Buffer.alloc;
+const intrinsicWriteBigUInt64BE = Buffer.prototype.writeBigUInt64BE;
+const intrinsicBigIntConverter = BigInt;
+// The Node crypto hash prototype also exposes mutable instance methods.
+// Capture their original implementations for review-only digest verification.
+const hashMethodProbe = createHash('sha256');
+const intrinsicHashUpdate = hashMethodProbe.update;
+const intrinsicHashDigest = hashMethodProbe.digest;
+
+// Compare Unicode scalar values directly, without Array.from or mutable
+// string prototype methods consulted after initialization.
+function compareCodepoints(a, b) {
+  let i = 0;
+  let j = 0;
+  while (i < a.length && j < b.length) {
+    const left = intrinsicReflectApply(intrinsicCodePointAt, a, [i]);
+    const right = intrinsicReflectApply(intrinsicCodePointAt, b, [j]);
+    if (left !== right) return left < right ? -1 : 1;
+    i += left > 0xffff ? 2 : 1;
+    j += right > 0xffff ? 2 : 1;
+  }
+  if (i < a.length) return 1;
+  if (j < b.length) return -1;
+  return 0;
+}
+
+function assertValidString(s) {
+  if (intrinsicReflectApply(intrinsicNormalize, s, ['NFC']) !== s) throw new Error('non-NFC Unicode text');
+  for (let i = 0; i < s.length; i += 1) {
+    const code = intrinsicReflectApply(intrinsicCharCodeAt, s, [i]);
+    if (code >= 0xd800 && code <= 0xdbff) {
+      const next = intrinsicReflectApply(intrinsicCharCodeAt, s, [i + 1]);
+      if (!(next >= 0xdc00 && next <= 0xdfff)) {
+        throw new Error('unpaired Unicode surrogate');
+      }
+      i += 1;
+    } else if (code >= 0xdc00 && code <= 0xdfff) {
+      throw new Error('unpaired Unicode surrogate');
+    }
+  }
+}
+
+// Append an own dense index without consulting inherited numeric setters.
+// Even the original Array.prototype.push can invoke an inherited setter when
+// an internal snapshot array has no own element at its next index.
+function appendSnapshotEntry(snapshot, entry) {
+  intrinsicDefineProperty(snapshot, intrinsicStringConverter(snapshot.length), {
+    value: entry, writable: true, enumerable: true, configurable: true,
+  });
+}
+
+function encode(value, depth = 0, active = new intrinsicWeakSetConstructor(), budget = { nodes: 0, bytes: 0 }) {
+  function charge(bytes) {
+    budget.bytes += bytes;
+    if (budget.bytes > MAX_CANONICAL_BYTES) {
+      throw new Error('canonical JSON byte budget exceeded');
+    }
+  }
+  budget.nodes += 1;
+  if (budget.nodes > MAX_CANONICAL_NODES) {
+    throw new Error('canonical JSON node budget exceeded');
+  }
+  // A JavaScript Proxy can execute arbitrary traps even during prototype,
+  // own-key or descriptor inspection. Deny it before any such inspection.
+  if (value !== null && typeof value === 'object' && intrinsicIsProxy(value)) {
+    throw new Error('Proxy is not canonical JSON data');
+  }
+  if (value === null) { charge(4); return 'null'; }
+  if (value === true) { charge(4); return 'true'; }
+  if (value === false) { charge(5); return 'false'; }
+  if (typeof value === 'number') {
+    if (!intrinsicNumberIsSafeInteger(value)) {
+      throw new Error('integer outside interoperable safe range or non-integer');
+    }
+    const encoded = intrinsicStringConverter(value);
+    charge(intrinsicBufferByteLength(encoded, 'utf8'));
+    return encoded;
+  }
+  if (typeof value === 'string') {
+    // Deny oversized input before the more expensive Unicode normalization
+    // and surrogate checks. JSON escaping is budgeted separately below.
+    if (intrinsicBufferByteLength(value, 'utf8') > MAX_CANONICAL_BYTES) {
+      throw new Error('canonical JSON byte budget exceeded');
+    }
+    assertValidString(value);
+    const encoded = intrinsicJSONStringify(value);
+    charge(intrinsicBufferByteLength(encoded, 'utf8'));
+    return encoded;
+  }
+  if (intrinsicArrayIsArray(value)) {
+    // Only a native array with the standard prototype represents a JSON
+    // array. Custom array prototypes can carry executable behavior.
+    if (intrinsicGetPrototypeOf(value) !== intrinsicArrayPrototype) {
+      throw new Error('unsupported array prototype');
+    }
+    if (intrinsicReflectApply(intrinsicWeakSetHas, active, [value])) throw new Error('cyclic JSON reference');
+    if (depth >= MAX_DEPTH) throw new Error('JSON nesting depth exceeds limit');
+    // Read and pin the array's own data descriptor rather than value.length:
+    // a Proxy may trap ordinary property gets, including repeated length reads.
+    const lengthDescriptor = intrinsicGetOwnPropertyDescriptor(value, 'length');
+    if (!lengthDescriptor || !intrinsicHasOwn(lengthDescriptor, 'value') ||
+        !intrinsicNumberIsSafeInteger(lengthDescriptor.value) || lengthDescriptor.value < 0) {
+      throw new Error('invalid array length descriptor');
+    }
+    const length = lengthDescriptor.value;
+    if (length > MAX_CANONICAL_NODES - budget.nodes) {
+      throw new Error('canonical JSON node budget exceeded');
+    }
+    // An array must own the non-enumerable length plus exactly its indexed
+    // entries. Individual slots are checked below for sparse/accessor data.
+    const ownKeys = intrinsicOwnKeys(value);
+    if (ownKeys.length !== length + 1) {
+      throw new Error('sparse array or unsupported array property');
+    }
+    const entries = [];
+    for (let i = 0; i < length; i += 1) {
+      const descriptor = intrinsicGetOwnPropertyDescriptor(value, intrinsicStringConverter(i));
+      if (!descriptor) throw new Error('sparse array entry is not a JSON value');
+      if (!intrinsicHasOwn(descriptor, 'value') || !descriptor.enumerable) {
+        throw new Error('array accessor or hidden property is not JSON data');
+      }
+      // Read the descriptor, not value[i] or value.map: inherited methods
+      // must never execute while verifying a canonical JSON digest.
+      appendSnapshotEntry(entries, descriptor.value);
+    }
+    charge(2 + intrinsicMathMax(0, entries.length - 1));
+    intrinsicReflectApply(intrinsicWeakSetAdd, active, [value]);
+    try {
+      let result = '[';
+      for (let i = 0; i < entries.length; i += 1) {
+        if (i !== 0) result += ',';
+        result += encode(entries[i], depth + 1, active, budget);
+      }
+      return result + ']';
+    } finally {
+      intrinsicReflectApply(intrinsicWeakSetDelete, active, [value]);
+    }
+  }
+  if (typeof value === 'object' && intrinsicGetPrototypeOf(value) === intrinsicObjectPrototype) {
+    if (intrinsicReflectApply(intrinsicWeakSetHas, active, [value])) throw new Error('cyclic JSON reference');
+    if (depth >= MAX_DEPTH) throw new Error('JSON nesting depth exceeds limit');
+    const keys = intrinsicOwnKeys(value);
+    // Object keys are JSON values too. Reserve one visit per key, and
+    // conservatively preflight each corresponding direct child value.
+    if (keys.length * 2 > MAX_CANONICAL_NODES - budget.nodes) {
+      throw new Error('canonical JSON node budget exceeded');
+    }
+    budget.nodes += keys.length;
+    // A key may itself expand greatly when escaped. Validate and charge
+    // its canonical bytes before collecting or serializing object values.
+    charge(2 + intrinsicMathMax(0, keys.length - 1));
+    // Two passes: validate ALL keys and their byte cost before consulting
+    // ANY data descriptor. A malformed later key must fail before an earlier
+    // descriptor can trigger an untrusted Proxy inspection trap.
+    // Use indexed traversal and indexed tuple reads: Array.prototype's
+    // mutable Symbol.iterator must never drop or reorder JSON members.
+    const encodedKeys = [];
+    for (let keyIndex = 0; keyIndex < keys.length; keyIndex += 1) {
+      const key = keys[keyIndex];
+      if (typeof key !== 'string') throw new Error('symbol object key is not JSON data');
+      // Key escaping adds bytes, never removes them; reject oversized raw
+      // keys before normalization or JSON quote construction.
+      if (intrinsicBufferByteLength(key, 'utf8') > MAX_CANONICAL_BYTES) {
+        throw new Error('canonical JSON byte budget exceeded');
+      }
+      assertValidString(key);
+      const encodedKey = intrinsicJSONStringify(key);
+      charge(intrinsicBufferByteLength(encodedKey, 'utf8') + 1);
+      appendSnapshotEntry(encodedKeys, [key, encodedKey]);
+    }
+    const entries = [];
+    for (let encodedIndex = 0; encodedIndex < encodedKeys.length; encodedIndex += 1) {
+      const key = encodedKeys[encodedIndex][0];
+      const encodedKey = encodedKeys[encodedIndex][1];
+      const descriptor = intrinsicGetOwnPropertyDescriptor(value, key);
+      if (!descriptor || !intrinsicHasOwn(descriptor, 'value') || !descriptor.enumerable) {
+        throw new Error('object accessor or hidden property is not JSON data');
+      }
+      // Snapshot only validated data descriptors; no subsequent property
+      // reads are necessary, even if the supplied object is a Proxy.
+      appendSnapshotEntry(entries, [key, encodedKey, descriptor.value]);
+    }
+    intrinsicReflectApply(intrinsicWeakSetAdd, active, [value]);
+    try {
+      intrinsicReflectApply(intrinsicArraySort, entries, [(leftEntry, rightEntry) => compareCodepoints(leftEntry[0], rightEntry[0])]);
+      let result = '{';
+      for (let i = 0; i < entries.length; i += 1) {
+        if (i !== 0) result += ',';
+        const encodedKey = entries[i][1];
+        const entry = entries[i][2];
+        result += encodedKey + ':' + encode(entry, depth + 1, active, budget);
+      }
+      return result + '}';
+    } finally {
+      intrinsicReflectApply(intrinsicWeakSetDelete, active, [value]);
+    }
+  }
+  throw new Error('unsupported canonical JSON value type');
+}
+
+function canonicalBytes(value) {
+  const payload = intrinsicBufferFrom(encode(value), 'utf8');
+  if (payload.length > MAX_CANONICAL_BYTES) {
+    throw new Error('canonical JSON byte budget exceeded');
+  }
+  return payload;
+}
+
+function digest(value) {
+  const payload = canonicalBytes(value);
+  const length = intrinsicBufferAlloc(8);
+  intrinsicReflectApply(intrinsicWriteBigUInt64BE, length, [intrinsicBigIntConverter(payload.length)]);
+  const hash = createHash('sha256');
+  intrinsicReflectApply(intrinsicHashUpdate, hash, [DOMAIN]);
+  intrinsicReflectApply(intrinsicHashUpdate, hash, [length]);
+  intrinsicReflectApply(intrinsicHashUpdate, hash, [payload]);
+  return intrinsicReflectApply(intrinsicHashDigest, hash, ['hex']);
+}
+
+assert.equal(fixture.profile, 'PALACO-CJSON-v0');
+assert.equal(intrinsicReflectApply(intrinsicBufferToString, DOMAIN, ['hex']), fixture.domain_hex);
+assert.equal(fixture.vectors.length, 9);
+for (const vector of fixture.vectors) {
+  assert.equal(intrinsicReflectApply(intrinsicBufferToString, canonicalBytes(vector.value), ['hex']), vector.canonical_hex, vector.name + ' bytes');
+  assert.equal(digest(vector.value), vector.sha256, vector.name + ' digest');
+}
+// Independently reconstruct the complete SHA-256 framed input from the
+// pinned wire contract. These tests intentionally avoid the digest() helper.
+const frameDigest = (domain, lengthBytes, content) =>
+  createHash('sha256').update(domain).update(lengthBytes).update(content).digest('hex');
+const gatePayload = Buffer.from('{"gate":"HOLD"}', 'utf8');
+const exactLengthBE = Buffer.from('000000000000000f', 'hex');
+const wrongLengthLE = Buffer.from('0f00000000000000', 'hex');
+const wrongLengthBE = Buffer.from('000000000000000e', 'hex');
+const actualGateDigest = digest({ gate: 'HOLD' });
+assert.equal(gatePayload.length, 15, 'fixture payload byte count is pinned');
+assert.equal(actualGateDigest, frameDigest(DOMAIN, exactLengthBE, gatePayload),
+             'domain || eight-byte big-endian byte length || payload is exact');
+assert.notEqual(actualGateDigest, frameDigest(DOMAIN, wrongLengthLE, gatePayload),
+                'little-endian length is not accepted as canonical framing');
+assert.notEqual(actualGateDigest, frameDigest(DOMAIN, wrongLengthBE, gatePayload),
+                'incorrect payload byte length alters the digest');
+assert.notEqual(actualGateDigest, frameDigest(Buffer.from('PALACO-CJSON-v0', 'utf8'),
+                                             exactLengthBE, gatePayload),
+                'omitted zero byte in domain separator alters the digest');
+assert.notEqual(actualGateDigest, frameDigest(Buffer.from('OTHER-CJSON-v0\\0', 'utf8'),
+                                             exactLengthBE, gatePayload),
+                'cross-domain framing alters the digest');
+assert.notEqual(actualGateDigest, frameDigest(DOMAIN, exactLengthBE,
+                                             Buffer.from('{"gate":"DENY"}', 'utf8')),
+                'modified payload with same byte count alters the digest');
+const rocketPayload = Buffer.from('{"symbol":"🚀"}', 'utf8');
+const rocketByteLength = Buffer.from('0000000000000011', 'hex');
+assert.equal(rocketPayload.length, 17, 'astral Unicode is four UTF-8 bytes');
+assert.equal(digest({ symbol: '🚀' }),
+             frameDigest(DOMAIN, rocketByteLength, rocketPayload),
+             'multibyte UTF-8 payload uses byte length, never code unit count');
+assert.notEqual(digest({ symbol: '🚀' }),
+                frameDigest(DOMAIN, Buffer.from('000000000000000f', 'hex'),
+                            rocketPayload),
+                'Unicode character-count framing must fail');
+
+const names = fixture.vectors.map((vector) => vector.name);
+assert.equal(new Set(names).size, names.length, 'reference vector names must be unique');
+assert.ok(names.includes('escaped_controls'));
+assert.ok(names.includes('unicode_key_order'));
+assert.ok(names.includes('line_separators'));
+assert.ok(names.includes('numeric_key_order'));
+assert.throws(() => canonicalBytes({ invalid: Number.MAX_SAFE_INTEGER + 1 }), /safe range/);
+assert.throws(() => canonicalBytes({ invalid: 1.5 }), /non-integer/);
+assert.throws(() => canonicalBytes({ name: 'e\u0301' }), /non-NFC/);
+assert.throws(() => canonicalBytes({ name: '\ud800' }), /surrogate/);
+assert.equal(digest({ b: 2, a: 1 }), digest({ a: 1, b: 2 }));
+let nested = 0;
+for (let i = 0; i < MAX_DEPTH; i += 1) nested = [nested];
+assert.ok(canonicalBytes(nested).length > 0);
+nested = [nested];
+assert.throws(() => canonicalBytes(nested), /nesting depth/);
+
+// Additional independent edge checks. These intentionally do not rely on
+// Python-generated fixture hashes: the expected bytes are constructed here.
+const scalarSorted = { [String.fromCodePoint(0x1f680)]: 2, [String.fromCodePoint(0xe000)]: 1 };
+const sortedExpected = Buffer.concat([
+  Buffer.from('{"', 'utf8'), Buffer.from('ee8080', 'hex'),
+  Buffer.from('":1,"', 'utf8'), Buffer.from('f09f9a80', 'hex'),
+  Buffer.from('":2}', 'utf8'),
+]);
+assert.deepEqual(canonicalBytes(scalarSorted), sortedExpected,
+                 'astral keys must sort after U+E000 by Unicode code point');
+const astralText = { symbol: String.fromCodePoint(0x1f680) };
+assert.deepEqual(canonicalBytes(astralText),
+                 Buffer.from('7b2273796d626f6c223a22f09f9a80227d', 'hex'),
+                 'astral scalar must be UTF-8, not surrogate escape');
+const escapedAstral = JSON.parse('{"symbol":"' + String.fromCharCode(92) +
+                                 'ud83d' + String.fromCharCode(92) + 'ude80"}');
+assert.equal(digest(astralText), digest(escapedAstral),
+             'literal and escaped astral text must digest identically');
+const escapedControls = { control: String.fromCharCode(0, 10, 9) };
+assert.deepEqual(canonicalBytes(escapedControls),
+                 Buffer.from('7b22636f6e74726f6c223a225c75303030305c6e5c74227d', 'hex'),
+                 'NUL, newline and tab must use canonical JSON escapes');
+
+// JavaScript-reserved-looking member names must stay ordinary JSON data.
+// JSON.parse creates an own "__proto__" property; object literal shorthand
+// would have different semantics and is deliberately not used here.
+const specialKeys = JSON.parse(
+  '{"prototype":"HOLD","constructor":7,"__proto__":{"polluted":true}}'
+);
+const specialExpected = Buffer.from(
+  '{"__proto__":{"polluted":true},"constructor":7,"prototype":"HOLD"}', 'utf8'
+);
+assert.ok(Object.hasOwn(specialKeys, '__proto__'));
+assert.ok(Object.hasOwn(specialKeys, 'constructor'));
+assert.equal(Object.getPrototypeOf(specialKeys), Object.prototype);
+assert.equal(({}).polluted, undefined, 'no global prototype pollution');
+assert.deepEqual(canonicalBytes(specialKeys), specialExpected,
+                 'special names remain sorted JSON members');
+assert.equal(digest(specialKeys), createHash('sha256')
+  .update(DOMAIN)
+  .update(Buffer.from('0000000000000042', 'hex'))
+  .update(specialExpected).digest('hex'),
+  'special names must use ordinary domain-framed digest');
+
+// Frame length is the number of canonical UTF-8 bytes, not JavaScript
+// UTF-16 code units or Unicode scalar values (the astral emoji differs).
+const multibyteValue = { symbol: String.fromCodePoint(0x1f680) };
+const multibytePayload = canonicalBytes(multibyteValue);
+assert.equal(multibytePayload.length, 17, 'canonical UTF-8 byte length');
+assert.equal(intrinsicReflectApply(intrinsicBufferToString, multibytePayload, ['utf8']).length, 15,
+             'UTF-16 string length must not be used for SHA-256 framing');
+const multibyteFrame = Buffer.from('0000000000000011', 'hex');
+const manuallyFramedDigest = createHash('sha256')
+  .update(DOMAIN).update(multibyteFrame).update(multibytePayload).digest('hex');
+assert.equal(digest(multibyteValue), manuallyFramedDigest,
+             'digest must use eight-byte big-endian UTF-8 byte length');
+const incorrectCodeUnitFrame = Buffer.from('000000000000000f', 'hex');
+assert.notEqual(digest(multibyteValue), createHash('sha256')
+  .update(DOMAIN).update(incorrectCodeUnitFrame).update(multibytePayload).digest('hex'),
+  'UTF-16 code-unit length must not be treated as byte length');
+
+// The canonical digest is value-based: integer -0 and 0 both encode as 0.
+// This is for trusted parsed values only; JSON.parse loses decimal syntax,
+// so Python's strict file reader separately checks decimal/exponent tokens.
+const negativeZero = JSON.parse('{"counter":-0}');
+const positiveZero = JSON.parse('{"counter":0}');
+assert.ok(Object.is(negativeZero.counter, -0),
+          'fixture retains the JavaScript negative-zero value');
+assert.equal(intrinsicReflectApply(intrinsicBufferToString, canonicalBytes(negativeZero), ['utf8']), '{"counter":0}');
+assert.equal(digest(negativeZero), digest(positiveZero),
+             'integer negative zero and zero must have matching digests');
+assert.equal(intrinsicReflectApply(intrinsicBufferToString, canonicalBytes({ counter: 0 }), ['utf8']), '{"counter":0}');
+assert.throws(() => canonicalBytes({ counter: -0.5 }), /non-integer/,
+              'nonintegral negative decimals cannot enter the digest');
+assert.deepEqual(canonicalBytes({ b: -Number.MAX_SAFE_INTEGER, a: -0 }),
+                 Buffer.from('{"a":0,"b":-9007199254740991}', 'utf8'),
+                 'safe negative boundary and zero are encoded deterministically');
+
+// Arrays retain order, and JSON types are never conflated in the digest.
+assert.notEqual(digest({ items: ['HOLD', 'DENY', 0] }),
+                digest({ items: ['DENY', 'HOLD', 0] }),
+                'array reordering changes the canonical digest');
+assert.equal(intrinsicReflectApply(intrinsicBufferToString, canonicalBytes({ flag: true }), ['utf8']), '{"flag":true}');
+assert.equal(intrinsicReflectApply(intrinsicBufferToString, canonicalBytes({ flag: 1 }), ['utf8']), '{"flag":1}');
+assert.notEqual(digest({ flag: true }), digest({ flag: 1 }),
+                'boolean true is not integer one');
+assert.notEqual(digest({ flag: false }), digest({ flag: 0 }),
+                'boolean false is not integer zero');
+assert.notEqual(digest({ value: null }), digest({}),
+                'null-valued member is not an omitted member');
+
+// In-memory JavaScript sparse arrays cannot be represented as canonical
+// JSON values; inherited indexed properties cannot fill a missing own slot.
+const arrayWithHole = new Array(2);
+arrayWithHole[1] = 1;
+assert.throws(() => canonicalBytes(arrayWithHole), /sparse array/,
+              'a missing first array entry must fail closed');
+assert.throws(() => canonicalBytes([0, , 2]), /sparse array/,
+              'an interior hole must fail closed');
+assert.throws(() => canonicalBytes([[,]]), /sparse array/,
+              'a nested array hole must fail closed');
+assert.deepEqual(canonicalBytes([null, 1]), Buffer.from('[null,1]', 'utf8'),
+                 'an explicit null slot is valid JSON');
+assert.deepEqual(canonicalBytes([0, 1, 2]), Buffer.from('[0,1,2]', 'utf8'),
+                 'fully populated arrays remain valid');
+
+// Reject JavaScript-only object shapes rather than silently dropping state
+// or executing getter functions while computing integrity digests.
+const symbolObject = { gate: 'HOLD' };
+symbolObject[Symbol('secret')] = 'GO';
+assert.throws(() => canonicalBytes(symbolObject), /symbol object key/,
+              'symbol-named data must not disappear from the digest');
+const getterObject = {};
+Object.defineProperty(getterObject, 'gate', {
+  enumerable: true, get() { throw new Error('getter must not run'); },
+});
+assert.throws(() => canonicalBytes(getterObject), /object accessor/,
+              'object getters must not run during canonicalization');
+const hiddenObject = {};
+Object.defineProperty(hiddenObject, 'hidden', { value: 1, enumerable: false });
+assert.throws(() => canonicalBytes(hiddenObject), /hidden property/,
+              'hidden named fields must not be silently ignored');
+const extraArray = [0, 1];
+extraArray.description = 'HOLD';
+assert.throws(() => canonicalBytes(extraArray), /unsupported array property/,
+              'extra array properties must not be silently ignored');
+const getterArray = [0];
+Object.defineProperty(getterArray, '0', {
+  enumerable: true, get() { throw new Error('array getter must not run'); },
+});
+assert.throws(() => canonicalBytes(getterArray), /array accessor/,
+              'array getters must not run during canonicalization');
+assert.deepEqual(canonicalBytes({ gate: 'HOLD', count: 1 }),
+                 Buffer.from('{"count":1,"gate":"HOLD"}', 'utf8'),
+                 'ordinary JSON objects remain valid');
+
+// Reject cycles explicitly, but permit ordinary acyclic sharing: a
+// shared child is serialized by value in each position.
+const selfReferentialObject = {};
+selfReferentialObject.self = selfReferentialObject;
+assert.throws(() => canonicalBytes(selfReferentialObject), /cyclic JSON reference/,
+              'direct object cycles fail closed');
+const selfReferentialArray = [];
+selfReferentialArray.push(selfReferentialArray);
+assert.throws(() => canonicalBytes(selfReferentialArray), /cyclic JSON reference/,
+              'array cycles fail closed');
+const objectArrayCycle = { child: [] };
+objectArrayCycle.child.push(objectArrayCycle);
+assert.throws(() => canonicalBytes(objectArrayCycle), /cyclic JSON reference/,
+              'mixed object-array cycles fail closed');
+const sharedChild = { gate: 'HOLD' };
+assert.deepEqual(canonicalBytes([sharedChild, sharedChild]),
+                 Buffer.from('[{"gate":"HOLD"},{"gate":"HOLD"}]', 'utf8'),
+                 'acyclic shared references are encoded by value');
+assert.throws(() => canonicalBytes({ item: undefined }), /unsupported canonical JSON/,
+              'undefined object values cannot silently disappear');
+assert.throws(() => canonicalBytes([undefined]), /unsupported canonical JSON/,
+              'undefined array elements cannot turn into null');
+assert.throws(() => canonicalBytes({ item: 1n }), /unsupported canonical JSON/,
+              'BigInt is not a JSON numeric value');
+
+// Inherited array slots and overridden array methods are not trusted data.
+const arrayWithInheritedSlot = [, 1];
+const inheritedSlotPrototype = Object.create(Array.prototype);
+Object.defineProperty(inheritedSlotPrototype, '0', {
+  configurable: true, enumerable: true, value: 99,
+});
+Object.setPrototypeOf(arrayWithInheritedSlot, inheritedSlotPrototype);
+assert.throws(() => canonicalBytes(arrayWithInheritedSlot), /unsupported array prototype/,
+              'nonstandard array prototype must be denied before inherited slots are read');
+const arrayWithHostileMap = [0, 1];
+const hostileMapPrototype = Object.create(Array.prototype);
+hostileMapPrototype.map = () => { throw new Error('inherited map must not run'); };
+Object.setPrototypeOf(arrayWithHostileMap, hostileMapPrototype);
+assert.throws(() => canonicalBytes(arrayWithHostileMap), /unsupported array prototype/,
+              'custom array prototypes must fail without invoking inherited methods');
+const hiddenIndexArray = [0];
+Object.defineProperty(hiddenIndexArray, '0', {
+  value: 0, enumerable: false, configurable: true,
+});
+assert.throws(() => canonicalBytes(hiddenIndexArray), /hidden property/,
+              'nonenumerable indexed array values must fail closed');
+const symbolArray = [0];
+symbolArray[Symbol('secret')] = 1;
+assert.throws(() => canonicalBytes(symbolArray), /unsupported array property/,
+              'symbol-named array properties must not be silently dropped');
+
+// Even a Proxy with apparently harmless data can execute arbitrary code
+// through its introspection traps. Reject before any trap is invoked.
+let proxyTrapCalls = 0;
+const hostileProxy = new Proxy({ gate: 'HOLD' }, {
+  getPrototypeOf() { proxyTrapCalls += 1; throw new Error('prototype trap executed'); },
+  ownKeys() { proxyTrapCalls += 1; throw new Error('ownKeys trap executed'); },
+  getOwnPropertyDescriptor() { proxyTrapCalls += 1; throw new Error('descriptor trap executed'); },
+  get() { proxyTrapCalls += 1; throw new Error('get trap executed'); },
+});
+assert.throws(() => canonicalBytes(hostileProxy), /Proxy/,
+              'object Proxy must fail before JavaScript inspection traps run');
+assert.throws(() => canonicalBytes({ nested: [hostileProxy] }), /Proxy/,
+              'nested Proxy must be rejected before inspection');
+assert.equal(proxyTrapCalls, 0, 'Proxy rejection did not execute any traps');
+const revokedProxy = Proxy.revocable({ gate: 'HOLD' }, {});
+revokedProxy.revoke();
+assert.throws(() => canonicalBytes(revokedProxy.proxy), /Proxy/,
+              'revoked Proxy must fail closed before prototype inspection');
+
+// Non-JSON JavaScript objects must not be silently converted by
+// JSON.stringify's special-case serialization or dropped as empty objects.
+for (const [name, candidate] of [
+  ['Date', new Date('2026-01-01T00:00:00Z')],
+  ['Map', new Map([['gate', 'HOLD']])],
+  ['Set', new Set([1])],
+  ['RegExp', /HOLD/],
+  ['Uint8Array', new Uint8Array([1, 2])],
+  ['boxed Number', new Number(1)],
+  ['boxed String', new String('HOLD')],
+  ['boxed Boolean', new Boolean(false)],
+]) {
+  assert.throws(() => canonicalBytes(candidate), /unsupported canonical JSON/,
+                name + ' must not be coerced into canonical JSON');
+}
+assert.throws(() => canonicalBytes({ value: Number.NaN }), /safe range/,
+              'NaN must never enter a digest');
+assert.throws(() => canonicalBytes({ value: Number.POSITIVE_INFINITY }), /safe range/,
+              'Infinity must never enter a digest');
+assert.throws(() => canonicalBytes({ value: Number.NEGATIVE_INFINITY }), /safe range/,
+              'negative Infinity must never enter a digest');
+assert.throws(() => canonicalBytes({ value: Number.MAX_SAFE_INTEGER + 1 }), /safe range/,
+              'unsafe integers must never enter a digest');
+assert.deepEqual(canonicalBytes({ value: Number.MAX_SAFE_INTEGER }),
+                 Buffer.from('{"value":9007199254740991}', 'utf8'),
+                 'positive interoperable safe integer remains supported');
+assert.deepEqual(canonicalBytes({ value: -Number.MAX_SAFE_INTEGER }),
+                 Buffer.from('{"value":-9007199254740991}', 'utf8'),
+                 'negative interoperable safe integer remains supported');
+
+// A compact shared DAG must not expand into unbounded serialized output.
+let expansion = [0];
+for (let i = 0; i < 18; i += 1) expansion = [expansion, expansion];
+assert.throws(() => canonicalBytes(expansion), /node budget/,
+              'exponential shared DAG must fail within the traversal budget');
+assert.throws(() => canonicalBytes({ value: 'x'.repeat(MAX_CANONICAL_BYTES) }),
+              /byte budget/,
+              'oversized UTF-8 output must fail closed');
+let smallShared = [0];
+for (let i = 0; i < 8; i += 1) smallShared = [smallShared, smallShared];
+assert.ok(canonicalBytes(smallShared).length > 0,
+          'small acyclic shared DAG remains supported');
+
+// Byte-budget metering must include every serialized key, colon, comma,
+// bracket and escaped character; exact boundary succeeds and +1 fails.
+const exactByteLimit = { v: 'x'.repeat(MAX_CANONICAL_BYTES - 8) };
+assert.equal(canonicalBytes(exactByteLimit).length, MAX_CANONICAL_BYTES,
+             'exactly 1 MiB of canonical UTF-8 is permitted');
+assert.throws(() => canonicalBytes({ v: 'x'.repeat(MAX_CANONICAL_BYTES - 7) }),
+              /byte budget/, 'one extra encoded byte is denied');
+assert.throws(() => canonicalBytes({ v: String.fromCharCode(10).repeat(MAX_CANONICAL_BYTES / 2) }),
+              /byte budget/, 'escaped JSON must be charged by encoded bytes');
+let sharedObjectDAG = { value: 0 };
+for (let i = 0; i < 18; i += 1) {
+  sharedObjectDAG = { left: sharedObjectDAG, right: sharedObjectDAG };
+}
+assert.throws(() => canonicalBytes(sharedObjectDAG), /budget/,
+              'shared object DAGs must share node and byte budgets');
+
+// The full node budget includes object *keys* as well as their values.
+assert.equal(canonicalBytes(Array(99_999).fill(0)).length, 199_999,
+             'exact 100,000 visits including the array root are permitted');
+assert.throws(() => canonicalBytes(Array(100_000).fill(0)), /node budget/,
+              'collection fanout above the visit budget is rejected early');
+const objectAtNodeLimit = Object.fromEntries(
+  Array.from({ length: 49_999 }, (_, i) => [String(i), 0])
+);
+assert.ok(canonicalBytes(objectAtNodeLimit).length > 0,
+          'one root and 49,999 key/value pairs fit the node budget');
+const objectBeyondNodeLimit = Object.fromEntries(
+  Array.from({ length: 50_000 }, (_, i) => [String(i), 0])
+);
+assert.throws(() => canonicalBytes(objectBeyondNodeLimit), /node budget/,
+              'a 50,000-member object requires 100,001 node visits');
+
+// Key validation remains strict for ordinary objects; Proxy objects are
+// denied earlier rather than being inspected to discover an invalid key.
+const hugeKey = 'k'.repeat(MAX_CANONICAL_BYTES);
+assert.throws(() => canonicalBytes({ [hugeKey]: 0 }), /byte budget/,
+              'oversized ordinary object key is denied');
+const newlineKey = String.fromCharCode(10).repeat(MAX_CANONICAL_BYTES / 2);
+assert.throws(() => canonicalBytes({ [newlineKey]: 0 }), /byte budget/,
+              'escaped key growth counts actual serialized bytes');
+const decomposedKey = 'e' + String.fromCharCode(0x301);
+assert.throws(() => canonicalBytes({ [decomposedKey]: 0 }), /non-NFC/,
+              'non-NFC ordinary object keys remain forbidden');
+assert.throws(() => canonicalBytes({ gate: 'HOLD', [decomposedKey]: 1 }),
+              /non-NFC/, 'later malformed key must be denied');
+assert.throws(() => canonicalBytes({ gate: 'HOLD', [hugeKey]: 1 }),
+              /byte budget/, 'later oversized key must be denied');
+assert.deepEqual(canonicalBytes({ [String.fromCharCode(10)]: 0 }),
+                 Buffer.from('7b225c6e223a307d', 'hex'),
+                 'small escaped object key retains pinned canonical bytes');
+const firstValidThenSymbol = { gate: 'HOLD' };
+firstValidThenSymbol[Symbol('hidden')] = 1;
+assert.throws(() => canonicalBytes(firstValidThenSymbol), /symbol object key/,
+              'symbol keys remain fail-closed in the complete key pass');
+assert.deepEqual(canonicalBytes({ z: 1, a: 2 }),
+                 Buffer.from('{"a":2,"z":1}', 'utf8'),
+                 'valid object order and canonical bytes remain unchanged');
+
+// Align with Python's exact built-in-list rule: custom Array subclasses
+// are not part of the restricted canonical JSON input profile.
+class CustomJSONLikeArray extends Array {
+  [Symbol.iterator]() {
+    throw new Error('custom array iterator must not execute');
+  }
+}
+assert.throws(() => canonicalBytes(new CustomJSONLikeArray(1, 2)),
+              /unsupported array prototype/,
+              'Array subclass must not be treated as a built-in JSON array');
+const customArray = [0, 1];
+Object.setPrototypeOf(customArray, null);
+assert.throws(() => canonicalBytes(customArray), /unsupported array prototype/,
+              'null-prototype arrays are not JSON inputs');
+assert.deepEqual(canonicalBytes([0, { gate: 'HOLD' }]),
+                 Buffer.from('[0,{"gate":"HOLD"}]', 'utf8'),
+                 'standard plain arrays remain canonical');
+
+// The reference encoder must not delegate canonical array/object traversal
+// to mutable Array.prototype.map/filter/sort methods.
+const originalMethods = {
+  map: Array.prototype.map,
+  filter: Array.prototype.filter,
+  sort: Array.prototype.sort,
+};
+let encodedWithAlteredMethods;
+try {
+  const forbidden = () => { throw new Error('mutable Array.prototype method invoked'); };
+  Array.prototype.map = forbidden;
+  Array.prototype.filter = forbidden;
+  Array.prototype.sort = forbidden;
+  encodedWithAlteredMethods = canonicalBytes({ z: [2, 1], a: { y: true, x: null } });
+} finally {
+  Array.prototype.map = originalMethods.map;
+  Array.prototype.filter = originalMethods.filter;
+  Array.prototype.sort = originalMethods.sort;
+}
+assert.deepEqual(encodedWithAlteredMethods,
+                 Buffer.from('{"a":{"x":null,"y":true},"z":[2,1]}', 'utf8'),
+                 'canonical bytes unaffected by post-initialization prototype method overrides');
+assert.equal(digest({ z: [2, 1], a: { y: true, x: null } }),
+             digest({ a: { x: null, y: true }, z: [2, 1] }),
+             'deterministic digest remains independent of object insertion order');
+
+// Later global monkeypatches must not redirect the reference encoder's
+// JSON quoting or own-property validation. Restore every builtin reliably.
+const intrinsicMutationTargets = [
+  [JSON, 'stringify'],
+  [Reflect, 'ownKeys'],
+  [Object, 'getPrototypeOf'],
+  [Object, 'getOwnPropertyDescriptor'],
+  [Object, 'hasOwn'],
+  [Array, 'isArray'],
+];
+const originalIntrinsicMethods = intrinsicMutationTargets.map(([owner, name]) =>
+  [owner, name, owner[name]]
+);
+let bytesWithMutatedIntrinsics;
+try {
+  for (const [owner, name] of intrinsicMutationTargets) {
+    owner[name] = () => { throw new Error('mutated intrinsic must never execute'); };
+  }
+  bytesWithMutatedIntrinsics = canonicalBytes({ z: [1, null], a: 'HOLD' });
+} finally {
+  for (const [owner, name, original] of originalIntrinsicMethods) {
+    owner[name] = original;
+  }
+}
+assert.deepEqual(bytesWithMutatedIntrinsics,
+                 Buffer.from('{"a":"HOLD","z":[1,null]}', 'utf8'),
+                 'canonical output unaffected by late global intrinsic mutation');
+assert.equal(digest({ z: [1, null], a: 'HOLD' }),
+             digest({ a: 'HOLD', z: [1, null] }),
+             'deterministic digest continues after restoring global functions');
+
+// Later mutations to Unicode primitives must not relax NFC validation
+// or change scalar-value ordering between BMP and astral object keys.
+const originalUnicodeMethods = [
+  [String.prototype, 'normalize', String.prototype.normalize],
+  [String.prototype, 'charCodeAt', String.prototype.charCodeAt],
+  [String.prototype, 'codePointAt', String.prototype.codePointAt],
+  [Array, 'from', Array.from],
+];
+let unicodeBytesAfterMonkeypatch;
+try {
+  for (const [owner, name] of originalUnicodeMethods) {
+    owner[name] = () => { throw new Error('mutable Unicode helper executed'); };
+  }
+  unicodeBytesAfterMonkeypatch = canonicalBytes({
+    [String.fromCodePoint(0x1f680)]: 2,
+    [String.fromCodePoint(0xe000)]: 1,
+  });
+  assert.throws(() => canonicalBytes({ invalid: 'e' + String.fromCharCode(0x301) }),
+                /non-NFC/, 'NFC validation remains active after prototype mutation');
+  assert.throws(() => canonicalBytes({ invalid: String.fromCharCode(0xd800) }),
+                /surrogate/, 'surrogate checks remain active after prototype mutation');
+} finally {
+  for (const [owner, name, original] of originalUnicodeMethods) {
+    owner[name] = original;
+  }
+}
+assert.deepEqual(unicodeBytesAfterMonkeypatch, sortedExpected,
+                 'Unicode scalar sorting remains deterministic after intrinsic mutation');
+
+// Array Proxy traps can be equally hostile; deny before reading its length.
+let arrayTrapCalls = 0;
+const hostileArrayProxy = new Proxy([0, 1], {
+  get() { arrayTrapCalls += 1; throw new Error('array get trap executed'); },
+  getPrototypeOf() { arrayTrapCalls += 1; throw new Error('array prototype trap executed'); },
+  getOwnPropertyDescriptor() { arrayTrapCalls += 1; throw new Error('array descriptor trap executed'); },
+});
+assert.throws(() => canonicalBytes(hostileArrayProxy), /Proxy/,
+              'array Proxy must be denied before length inspection');
+assert.throws(() => canonicalBytes({ nested: hostileArrayProxy }), /Proxy/,
+              'nested array Proxy must be denied');
+assert.equal(arrayTrapCalls, 0, 'array Proxy rejection did not execute traps');
+const additionalArrayProperty = [0, 1];
+Object.defineProperty(additionalArrayProperty, 'hidden', {
+  value: 'surprise', enumerable: false,
+});
+assert.throws(() => canonicalBytes(additionalArrayProperty),
+              /sparse array or unsupported array property/,
+              'additional own properties on ordinary arrays are still denied');
+assert.deepEqual(canonicalBytes([]), Buffer.from('[]', 'utf8'),
+                 'empty standard arrays remain canonical');
+
+// Late changes to number and length-related global helpers must not
+// let unsafe numbers pass or alter canonical index/number serialization.
+const savedNumericIntrinsics = {
+  String: globalThis.String,
+  safeInteger: Number.isSafeInteger,
+  max: Math.max,
+};
+let numericBytesAfterMutation;
+try {
+  globalThis.String = () => { throw new Error('mutated String converter executed'); };
+  Number.isSafeInteger = () => { throw new Error('mutated safe-integer check executed'); };
+  Math.max = () => { throw new Error('mutated max helper executed'); };
+  numericBytesAfterMutation = canonicalBytes({ items: [0, -1, 9007199254740991] });
+  assert.throws(() => canonicalBytes({ n: Number.MAX_SAFE_INTEGER + 1 }),
+                /safe range/, 'out-of-range number stays rejected');
+  assert.throws(() => canonicalBytes({ n: 0.5 }),
+                /non-integer/, 'fractional number stays rejected');
+} finally {
+  globalThis.String = savedNumericIntrinsics.String;
+  Number.isSafeInteger = savedNumericIntrinsics.safeInteger;
+  Math.max = savedNumericIntrinsics.max;
+}
+assert.deepEqual(numericBytesAfterMutation,
+                 Buffer.from('{"items":[0,-1,9007199254740991]}', 'utf8'),
+                 'numeric serialization and indexed arrays survive late global mutations');
+
+// Buffer's UTF-8 byte counter and constructor are mutable static methods.
+// A late override must never weaken canonical byte budgets or digest framing.
+const savedBufferMethods = {
+  byteLength: Buffer.byteLength,
+  from: Buffer.from,
+  alloc: Buffer.alloc,
+};
+const expectedBufferBytes = Buffer.from('{"emoji":"🚀","z":[0,1]}', 'utf8');
+const expectedBufferDigest = digest({ z: [0, 1], emoji: '🚀' });
+let bytesAfterBufferMutation;
+let digestAfterBufferMutation;
+try {
+  Buffer.byteLength = () => { throw new Error('mutated Buffer.byteLength executed'); };
+  Buffer.from = () => { throw new Error('mutated Buffer.from executed'); };
+  Buffer.alloc = () => { throw new Error('mutated Buffer.alloc executed'); };
+  bytesAfterBufferMutation = canonicalBytes({ z: [0, 1], emoji: '🚀' });
+  digestAfterBufferMutation = digest({ emoji: '🚀', z: [0, 1] });
+  assert.throws(() => canonicalBytes({ text: 'x'.repeat(MAX_CANONICAL_BYTES) }),
+                /byte budget/, 'UTF-8 output limit remains enforced with mutated Buffer');
+} finally {
+  Buffer.byteLength = savedBufferMethods.byteLength;
+  Buffer.from = savedBufferMethods.from;
+  Buffer.alloc = savedBufferMethods.alloc;
+}
+assert.deepEqual(bytesAfterBufferMutation, expectedBufferBytes,
+                 'canonical bytes remain stable despite late Buffer mutations');
+assert.equal(digestAfterBufferMutation, expectedBufferDigest,
+             'digest framing remains stable despite late Buffer mutations');
+
+// Crypto hash methods, digest length framing and BigInt are also
+// public mutable call sites; late changes must not alter SHA-256 results.
+const hashMethodPrototype = Object.getPrototypeOf(createHash('sha256'));
+const savedDigestMethods = {
+  update: hashMethodPrototype.update,
+  digest: hashMethodPrototype.digest,
+  writeBigUInt64BE: Buffer.prototype.writeBigUInt64BE,
+  BigInt: globalThis.BigInt,
+};
+const digestInput = { z: [0, 1], emoji: '🚀' };
+const expectedDigestWithPinnedMethods = digest(digestInput);
+let digestWithAlteredMethods;
+try {
+  const forbidden = () => { throw new Error('mutated digest method executed'); };
+  hashMethodPrototype.update = forbidden;
+  hashMethodPrototype.digest = forbidden;
+  Buffer.prototype.writeBigUInt64BE = forbidden;
+  globalThis.BigInt = forbidden;
+  digestWithAlteredMethods = digest({ emoji: '🚀', z: [0, 1] });
+} finally {
+  hashMethodPrototype.update = savedDigestMethods.update;
+  hashMethodPrototype.digest = savedDigestMethods.digest;
+  Buffer.prototype.writeBigUInt64BE = savedDigestMethods.writeBigUInt64BE;
+  globalThis.BigInt = savedDigestMethods.BigInt;
+}
+assert.equal(digestWithAlteredMethods, expectedDigestWithPinnedMethods,
+             'digest and length frame must survive late hash prototype mutations');
+
+// Cycle detection must retain the original WeakSet semantics even when
+// third-party code replaces publicly mutable WeakSet prototype methods.
+const originalWeakSetMethods = {
+  has: WeakSet.prototype.has,
+  add: WeakSet.prototype.add,
+  delete: WeakSet.prototype.delete,
+};
+const directCycleAfterMutation = [];
+directCycleAfterMutation[0] = directCycleAfterMutation;
+const objectCycleAfterMutation = { gate: 'HOLD' };
+objectCycleAfterMutation.child = objectCycleAfterMutation;
+let weakSetMutationBytes;
+try {
+  const forbidden = () => { throw new Error('mutated WeakSet method executed'); };
+  WeakSet.prototype.has = forbidden;
+  WeakSet.prototype.add = forbidden;
+  WeakSet.prototype.delete = forbidden;
+  weakSetMutationBytes = canonicalBytes({ a: [1, 2], z: { gate: 'HOLD' } });
+  assert.throws(() => canonicalBytes(directCycleAfterMutation), /cyclic JSON reference/,
+                'array cycles still fail when WeakSet prototype methods are mutated');
+  assert.throws(() => canonicalBytes(objectCycleAfterMutation), /cyclic JSON reference/,
+                'object cycles still fail when WeakSet prototype methods are mutated');
+} finally {
+  WeakSet.prototype.has = originalWeakSetMethods.has;
+  WeakSet.prototype.add = originalWeakSetMethods.add;
+  WeakSet.prototype.delete = originalWeakSetMethods.delete;
+}
+assert.deepEqual(weakSetMutationBytes, Buffer.from('{"a":[1,2],"z":{"gate":"HOLD"}}'),
+                 'acyclic encoding remains deterministic after WeakSet method overrides');
+
+// Global constructors are mutable in JavaScript. The accepted container
+// identity and fresh ancestor set must remain stable after initialization.
+const originalContainerGlobals = {
+  Object: globalThis.Object,
+  Array: globalThis.Array,
+  WeakSet: globalThis.WeakSet,
+};
+const expectedContainerBytes = Buffer.from('{"a":[0,1],"z":{"gate":"HOLD"}}');
+let bytesWithReplacedConstructors;
+try {
+  const forbidden = () => { throw new Error('mutated global container constructor executed'); };
+  globalThis.Object = forbidden;
+  globalThis.Array = forbidden;
+  globalThis.WeakSet = forbidden;
+  bytesWithReplacedConstructors = canonicalBytes({ z: { gate: 'HOLD' }, a: [0, 1] });
+  const cyclic = {};
+  cyclic.self = cyclic;
+  assert.throws(() => canonicalBytes(cyclic), /cyclic JSON reference/,
+                'object cycles are rejected with constructor globals replaced');
+  assert.throws(() => canonicalBytes([0, { invalid: undefined }]),
+                /unsupported canonical JSON/,
+                'non-JSON values remain denied after constructor replacement');
+} finally {
+  globalThis.Object = originalContainerGlobals.Object;
+  globalThis.Array = originalContainerGlobals.Array;
+  globalThis.WeakSet = originalContainerGlobals.WeakSet;
+}
+assert.deepEqual(bytesWithReplacedConstructors, expectedContainerBytes,
+                 'canonicalization uses captured container identities and WeakSet constructor');
+
+// A grossly oversized raw string/key must fail at the cheap UTF-8 input
+// bound, before potentially expensive NFC normalization. The same malformed
+// Unicode remains a non-NFC error when the value fits within that bound.
+const oversizedDecomposedText = 'e' + String.fromCharCode(0x301) +
+                                'x'.repeat(MAX_CANONICAL_BYTES);
+assert.throws(() => canonicalBytes(oversizedDecomposedText), /byte budget/,
+              'oversized string is refused before NFC normalization');
+assert.throws(() => canonicalBytes({ [oversizedDecomposedText]: 0 }), /byte budget/,
+              'oversized object key is refused before NFC normalization');
+assert.throws(() => canonicalBytes('e' + String.fromCharCode(0x301)), /non-NFC/,
+              'small non-NFC string is still rejected as Unicode invalid');
+assert.throws(() => canonicalBytes({ ['e' + String.fromCharCode(0x301)]: 0 }),
+              /non-NFC/, 'small non-NFC key is still rejected');
+
+// Descriptor snapshots and validated key snapshots must not rely on the
+// mutable Array.prototype.push method. Silent no-op overrides could
+// otherwise omit JSON members or elements from the canonical digest.
+const originalArrayPush = Array.prototype.push;
+const pushRegressionInput = { z: [1, { gate: 'HOLD' }], a: 2 };
+const expectedPushRegressionBytes = Buffer.from('{"a":2,"z":[1,{"gate":"HOLD"}]}', 'utf8');
+const expectedPushRegressionDigest = digest(pushRegressionInput);
+let bytesWithNoopPush;
+let digestWithNoopPush;
+try {
+  Array.prototype.push = () => 0;
+  bytesWithNoopPush = canonicalBytes(pushRegressionInput);
+  digestWithNoopPush = digest({ a: 2, z: [1, { gate: 'HOLD' }] });
+  assert.throws(() => canonicalBytes({ nested: [undefined] }),
+                /unsupported canonical JSON/,
+                'invalid array values remain rejected despite push replacement');
+  assert.throws(() => canonicalBytes({ nested: [{ bad: undefined }] }),
+                /unsupported canonical JSON/,
+                'invalid object values remain rejected despite push replacement');
+} finally {
+  Array.prototype.push = originalArrayPush;
+}
+assert.deepEqual(bytesWithNoopPush, expectedPushRegressionBytes,
+                 'canonical members and elements are retained despite a no-op push');
+assert.equal(digestWithNoopPush, expectedPushRegressionDigest,
+             'SHA-256 digest remains stable after late push replacement');
+
+// A silent override of Array.prototype[Symbol.iterator] could previously
+// drop object keys and tuple fields during serialization without throwing.
+const originalArrayIterator = Array.prototype[Symbol.iterator];
+const iteratorInput = { z: [{ gate: 'HOLD' }, 7], a: 2, empty: [] };
+const iteratorExpectedBytes = Buffer.from('{"a":2,"empty":[],"z":[{"gate":"HOLD"},7]}', 'utf8');
+const iteratorExpectedDigest = digest(iteratorInput);
+let iteratorMutationBytes;
+let iteratorMutationDigest;
+let iteratorInvalidRejected = false;
+try {
+  Array.prototype[Symbol.iterator] = function* emptyArrayIterator() {};
+  iteratorMutationBytes = canonicalBytes(iteratorInput);
+  iteratorMutationDigest = digest({ empty: [], z: [{ gate: 'HOLD' }, 7], a: 2 });
+  try {
+    canonicalBytes({ gate: 'HOLD', ignored: undefined });
+  } catch (error) {
+    iteratorInvalidRejected = /unsupported canonical JSON/.test(error.message);
+  }
+} finally {
+  Array.prototype[Symbol.iterator] = originalArrayIterator;
+}
+assert.deepEqual(iteratorMutationBytes, iteratorExpectedBytes,
+                 'all keys and tuple fields survive a silent iterable override');
+assert.equal(iteratorMutationDigest, iteratorExpectedDigest,
+             'digest stays stable when array iterators are replaced');
+assert.ok(iteratorInvalidRejected, 'invalid object member cannot disappear with a no-op iterator');
+
+// Captured Array.prototype.push still consults inherited numeric setters.
+// Canonical snapshots must create their own indexes without invoking them.
+const inheritedZeroDescriptor = Object.getOwnPropertyDescriptor(Array.prototype, '0');
+let inheritedSetterCalls = 0;
+let inheritedSetterCanonical;
+let inheritedSetterDigest;
+try {
+  Object.defineProperty(Array.prototype, '0', {
+    configurable: true,
+    set() {
+      inheritedSetterCalls += 1;
+      throw new Error('inherited array index setter executed');
+    },
+  });
+  inheritedSetterCanonical = canonicalBytes({ z: [1, 2], a: { gate: 'HOLD' } });
+  inheritedSetterDigest = digest({ a: { gate: 'HOLD' }, z: [1, 2] });
+} finally {
+  if (inheritedZeroDescriptor) {
+    Object.defineProperty(Array.prototype, '0', inheritedZeroDescriptor);
+  } else {
+    delete Array.prototype[0];
+  }
+}
+assert.equal(inheritedSetterCalls, 0,
+             'canonical snapshot construction never calls inherited index setters');
+assert.deepEqual(inheritedSetterCanonical,
+                 Buffer.from('{"a":{"gate":"HOLD"},"z":[1,2]}', 'utf8'),
+                 'snapshot construction preserves exact canonical bytes');
+assert.equal(inheritedSetterDigest, digest({ a: { gate: 'HOLD' }, z: [1, 2] }),
+             'snapshot construction preserves digest framing and payload');
+
+// A setter beyond index zero must likewise be bypassed when multiple
+// snapshot entries, object keys and descriptor tuples are collected.
+const inheritedLaterIndexes = [1, 2];
+const originalLaterDescriptors = inheritedLaterIndexes.map(
+  (index) => Object.getOwnPropertyDescriptor(Array.prototype, String(index))
+);
+const laterIndexInput = { z: [1, 2, 3], b: { c: 4, a: 5, d: 6 }, a: 7 };
+const laterIndexExpected = Buffer.from(
+  '{"a":7,"b":{"a":5,"c":4,"d":6},"z":[1,2,3]}', 'utf8'
+);
+let laterIndexSetterCalls = 0;
+let laterIndexCanonical;
+let laterIndexDigest;
+let laterIndexInvalidError;
+try {
+  for (const index of inheritedLaterIndexes) {
+    Object.defineProperty(Array.prototype, String(index), {
+      configurable: true,
+      set() {
+        laterIndexSetterCalls += 1;
+        throw new Error('inherited later array index setter executed');
+      },
+    });
+  }
+  laterIndexCanonical = canonicalBytes(laterIndexInput);
+  laterIndexDigest = digest(laterIndexInput);
+  try {
+    canonicalBytes({ a: 1, b: 2, c: undefined });
+  } catch (error) {
+    laterIndexInvalidError = error;
+  }
+} finally {
+  for (let i = 0; i < inheritedLaterIndexes.length; i += 1) {
+    const index = String(inheritedLaterIndexes[i]);
+    const original = originalLaterDescriptors[i];
+    if (original) Object.defineProperty(Array.prototype, index, original);
+    else delete Array.prototype[index];
+  }
+}
+assert.equal(laterIndexSetterCalls, 0,
+             'neither inherited later numeric setter was executed');
+assert.deepEqual(laterIndexCanonical, laterIndexExpected,
+                 'multiple snapshot entries bypass inherited index 1/2 setters');
+assert.equal(laterIndexDigest, createHash('sha256')
+  .update(DOMAIN).update(Buffer.from('000000000000002b', 'hex'))
+  .update(laterIndexExpected).digest('hex'),
+  'index 1/2 setters cannot change digest payload or framing');
+assert.match(laterIndexInvalidError?.message ?? '', /unsupported canonical JSON/,
+             'invalid third member still fails closed with inherited setters');
+
+// A numeric accessor inherited from Object.prototype reaches ordinary arrays
+// through Array.prototype. Own descriptor snapshots must neither invoke that
+// getter nor assign through the setter. Sparse array slots still fail closed.
+const objectPrototypeZero = Object.getOwnPropertyDescriptor(Object.prototype, '0');
+const objectPrototypeOne = Object.getOwnPropertyDescriptor(Object.prototype, '1');
+const objectPrototypeInput = { z: [4, 5], a: { x: 1, y: 2 } };
+let inheritedObjectGetterCalls = 0;
+let inheritedObjectSetterCalls = 0;
+let objectPrototypeBytes;
+let objectPrototypeDigest;
+let sparseObjectPrototypeError;
+try {
+  Object.defineProperty(Object.prototype, '0', {
+    configurable: true,
+    get() {
+      inheritedObjectGetterCalls += 1;
+      throw new Error('inherited Object.prototype numeric getter executed');
+    },
+  });
+  Object.defineProperty(Object.prototype, '1', {
+    configurable: true,
+    set(_) {
+      inheritedObjectSetterCalls += 1;
+      throw new Error('inherited Object.prototype numeric setter executed');
+    },
+  });
+  objectPrototypeBytes = canonicalBytes(objectPrototypeInput);
+  objectPrototypeDigest = digest(objectPrototypeInput);
+  try {
+    canonicalBytes([, 7]);
+  } catch (error) {
+    sparseObjectPrototypeError = error;
+  }
+} finally {
+  if (objectPrototypeZero) Object.defineProperty(Object.prototype, '0', objectPrototypeZero);
+  else delete Object.prototype[0];
+  if (objectPrototypeOne) Object.defineProperty(Object.prototype, '1', objectPrototypeOne);
+  else delete Object.prototype[1];
+}
+assert.equal(inheritedObjectGetterCalls, 0,
+             'canonical snapshots never read inherited Object.prototype numeric getters');
+assert.equal(inheritedObjectSetterCalls, 0,
+             'canonical snapshots never assign to inherited Object.prototype numeric setters');
+const objectPrototypeExpected = Buffer.from('{"a":{"x":1,"y":2},"z":[4,5]}', 'utf8');
+assert.deepEqual(objectPrototypeBytes, objectPrototypeExpected,
+                 'inherited Object.prototype accessors cannot affect canonical bytes');
+assert.equal(objectPrototypeDigest, digest(objectPrototypeInput),
+             'inherited Object.prototype accessors cannot affect SHA-256 digest');
+assert.match(sparseObjectPrototypeError?.message ?? '', /sparse array/,
+             'inherited Object.prototype numeric accessors cannot fill sparse slots');
+
+// Function.prototype.call may be mutated after verifier initialization.
+// A captured Reflect.apply must preserve all canonicalization operations.
+const originalFunctionCallDescriptor = Object.getOwnPropertyDescriptor(Function.prototype, 'call');
+let callMutationCanonical;
+let callMutationDigest;
+let callMutationInvalidError;
+let hostileCallInvocations = 0;
+try {
+  Object.defineProperty(Function.prototype, 'call', {
+    configurable: true, writable: true,
+    value: function hostileCall() {
+      hostileCallInvocations += 1;
+      throw new Error('mutated Function.prototype.call was executed');
+    },
+  });
+  const sample = { z: [1, { gate: 'HOLD' }], a: 'é' };
+  callMutationCanonical = canonicalBytes(sample);
+  callMutationDigest = digest(sample);
+  try { canonicalBytes({ invalid: undefined }); }
+  catch (error) { callMutationInvalidError = error; }
+} finally {
+  Object.defineProperty(Function.prototype, 'call', originalFunctionCallDescriptor);
+}
+const callMutationExpected = Buffer.from('{"a":"é","z":[1,{"gate":"HOLD"}]}', 'utf8');
+assert.deepEqual(callMutationCanonical, callMutationExpected,
+                 'canonical bytes do not depend on mutable Function.prototype.call');
+assert.equal(callMutationDigest, digest({ a: 'é', z: [1, { gate: 'HOLD' }] }),
+             'digest remains stable after Function.prototype.call replacement');
+assert.match(callMutationInvalidError?.message ?? '', /unsupported canonical JSON/,
+             'invalid values continue to fail closed under Function.prototype.call mutation');
+assert.equal(hostileCallInvocations, 0,
+             'verifier did not invoke the hostile Function.prototype.call');
+
+// A captured Reflect.apply must remain usable when the public reflection
+// function and Function.prototype.apply are replaced after initialization.
+// Mutate only during canonicalization; restore descriptors before assertions
+// or diagnostics, because test frameworks may rely on these global methods.
+const originalReflectApplyDescriptor = Object.getOwnPropertyDescriptor(Reflect, 'apply');
+const originalFunctionApplyDescriptor = Object.getOwnPropertyDescriptor(Function.prototype, 'apply');
+let hostileReflectApplyCalls = 0;
+let hostileFunctionApplyCalls = 0;
+let pinnedApplyBytes;
+let pinnedApplyDigest;
+let pinnedApplyInvalidError;
+const pinnedApplyInput = { z: [{ gate: 'HOLD' }, 3], a: 'é' };
+try {
+  Object.defineProperty(Reflect, 'apply', {
+    configurable: true, writable: true,
+    value() {
+      hostileReflectApplyCalls += 1;
+      throw new Error('mutated Reflect.apply executed');
+    },
+  });
+  Object.defineProperty(Function.prototype, 'apply', {
+    configurable: true, writable: true,
+    value() {
+      hostileFunctionApplyCalls += 1;
+      throw new Error('mutated Function.prototype.apply executed');
+    },
+  });
+  pinnedApplyBytes = canonicalBytes(pinnedApplyInput);
+  pinnedApplyDigest = digest(pinnedApplyInput);
+  try { canonicalBytes({ invalid: undefined }); }
+  catch (error) { pinnedApplyInvalidError = error; }
+} finally {
+  Object.defineProperty(Reflect, 'apply', originalReflectApplyDescriptor);
+  Object.defineProperty(Function.prototype, 'apply', originalFunctionApplyDescriptor);
+}
+const pinnedApplyExpected = Buffer.from('{"a":"é","z":[{"gate":"HOLD"},3]}', 'utf8');
+assert.equal(hostileReflectApplyCalls, 0,
+             'canonicalizer did not consult mutable Reflect.apply after capture');
+assert.equal(hostileFunctionApplyCalls, 0,
+             'canonicalizer did not consult mutable Function.prototype.apply');
+assert.deepEqual(pinnedApplyBytes, pinnedApplyExpected,
+                 'canonical bytes are stable under public apply-method replacement');
+assert.equal(pinnedApplyDigest, digest(pinnedApplyInput),
+             'domain-separated digest stays stable under apply-method replacement');
+assert.match(pinnedApplyInvalidError?.message ?? '', /unsupported canonical JSON/,
+             'unsupported input still fails closed under apply-method replacement');
+
+// A late replacement of object-reflection entry points must not affect
+// the pinned descriptor snapshot path or silently omit JSON members.
+// Hostile globals are restored before the test library is called.
+const reflectionTargets = [
+  [Object, 'defineProperty'],
+  [Object, 'getOwnPropertyDescriptor'],
+  [Reflect, 'ownKeys'],
+];
+const originalReflectionDescriptors = reflectionTargets.map(
+  ([target, key]) => intrinsicGetOwnPropertyDescriptor(target, key)
+);
+const hostileReflectionCalls = [0, 0, 0];
+const reflectionInput = { z: [3, { gate: 'HOLD' }], b: 2, a: 1 };
+let reflectionCanonical;
+let reflectionDigest;
+let reflectionInvalidError;
+let reflectionSparseError;
+try {
+  for (let i = 0; i < reflectionTargets.length; i += 1) {
+    const [target, key] = reflectionTargets[i];
+    intrinsicDefineProperty(target, key, {
+      configurable: true, writable: true,
+      value() {
+        hostileReflectionCalls[i] += 1;
+        throw new Error('mutated object reflection intrinsic executed');
+      },
+    });
+  }
+  reflectionCanonical = canonicalBytes(reflectionInput);
+  reflectionDigest = digest(reflectionInput);
+  try { canonicalBytes({ a: 1, hidden: undefined }); }
+  catch (error) { reflectionInvalidError = error; }
+  try { canonicalBytes([, 1]); }
+  catch (error) { reflectionSparseError = error; }
+} finally {
+  for (let i = 0; i < reflectionTargets.length; i += 1) {
+    const [target, key] = reflectionTargets[i];
+    intrinsicDefineProperty(target, key, originalReflectionDescriptors[i]);
+  }
+}
+const reflectionExpected = Buffer.from(
+  '{"a":1,"b":2,"z":[3,{"gate":"HOLD"}]}', 'utf8'
+);
+assert.deepEqual(hostileReflectionCalls, [0, 0, 0],
+                 'no late reflection override was called by the verifier');
+assert.deepEqual(reflectionCanonical, reflectionExpected,
+                 'late reflection replacement cannot omit or reorder members');
+assert.equal(reflectionDigest, digest(reflectionInput),
+             'SHA-256 framed digest is unchanged by late reflection replacements');
+assert.match(reflectionInvalidError?.message ?? '', /unsupported canonical JSON/,
+             'invalid object member cannot disappear under reflection mutation');
+assert.match(reflectionSparseError?.message ?? '', /sparse array/,
+             'sparse arrays remain rejected under reflection mutation');
+
+// A late override of shape/type checks must not influence the pinned JSON
+// classifier. Preserve the exact descriptors and restore them before asserts.
+const shapeGuardTargets = [
+  [Object, 'getPrototypeOf'],
+  [Object, 'hasOwn'],
+  [Array, 'isArray'],
+  [Number, 'isSafeInteger'],
+];
+const shapeGuardDescriptors = shapeGuardTargets.map(
+  ([target, key]) => intrinsicGetOwnPropertyDescriptor(target, key)
+);
+const shapeGuardCalls = [0, 0, 0, 0];
+const shapeGuardInput = { z: [1, { gate: 'HOLD' }], a: 2 };
+let shapeGuardCanonical;
+let shapeGuardDigest;
+let shapeGuardInvalidError;
+let shapeGuardArrayError;
+try {
+  for (let i = 0; i < shapeGuardTargets.length; i += 1) {
+    const [target, key] = shapeGuardTargets[i];
+    intrinsicDefineProperty(target, key, {
+      configurable: true, writable: true,
+      value() {
+        shapeGuardCalls[i] += 1;
+        throw new Error('mutated JSON shape guard executed');
+      },
+    });
+  }
+  shapeGuardCanonical = canonicalBytes(shapeGuardInput);
+  shapeGuardDigest = digest(shapeGuardInput);
+  try { canonicalBytes({ invalid: undefined }); }
+  catch (error) { shapeGuardInvalidError = error; }
+  try { canonicalBytes([, 1]); }
+  catch (error) { shapeGuardArrayError = error; }
+} finally {
+  for (let i = 0; i < shapeGuardTargets.length; i += 1) {
+    const [target, key] = shapeGuardTargets[i];
+    intrinsicDefineProperty(target, key, shapeGuardDescriptors[i]);
+  }
+}
+const shapeGuardExpected = Buffer.from('{"a":2,"z":[1,{"gate":"HOLD"}]}', 'utf8');
+assert.deepEqual(shapeGuardCalls, [0, 0, 0, 0],
+                 'the verifier did not consult mutable JSON shape guards');
+assert.deepEqual(shapeGuardCanonical, shapeGuardExpected,
+                 'pinned JSON shape checks preserve canonical bytes');
+assert.equal(shapeGuardDigest, digest(shapeGuardInput),
+             'pinned JSON shape checks preserve SHA-256 digest');
+assert.match(shapeGuardInvalidError?.message ?? '', /unsupported canonical JSON/,
+             'unsupported members stay rejected with mutated shape guards');
+assert.match(shapeGuardArrayError?.message ?? '', /sparse array/,
+             'sparse arrays stay rejected with mutated shape guards');
+
+// A late replacement of Unicode string methods must not bypass canonical
+// NFC checks, surrogate validation, or Unicode scalar key ordering.
+// Capture and restore original descriptors before invoking test assertions.
+const unicodeGuardMethods = ['normalize', 'charCodeAt', 'codePointAt'];
+const unicodeGuardDescriptors = unicodeGuardMethods.map(
+  (name) => intrinsicGetOwnPropertyDescriptor(String.prototype, name)
+);
+const unicodeGuardCalls = [0, 0, 0];
+const unicodeGuardInput = { z: 'é', [String.fromCodePoint(0xe000)]: 1, '🚀': 2 };
+let unicodeGuardBytes;
+let unicodeGuardDigest;
+let unicodeGuardNfcError;
+let unicodeGuardSurrogateError;
+try {
+  for (let i = 0; i < unicodeGuardMethods.length; i += 1) {
+    intrinsicDefineProperty(String.prototype, unicodeGuardMethods[i], {
+      configurable: true, writable: true,
+      value() {
+        unicodeGuardCalls[i] += 1;
+        throw new Error('mutated Unicode string intrinsic executed');
+      },
+    });
+  }
+  unicodeGuardBytes = canonicalBytes(unicodeGuardInput);
+  unicodeGuardDigest = digest(unicodeGuardInput);
+  try { canonicalBytes({ invalid: 'e' + String.fromCharCode(0x0301) }); }
+  catch (error) { unicodeGuardNfcError = error; }
+  try { canonicalBytes({ invalid: String.fromCharCode(0xd800) }); }
+  catch (error) { unicodeGuardSurrogateError = error; }
+} finally {
+  for (let i = 0; i < unicodeGuardMethods.length; i += 1) {
+    intrinsicDefineProperty(String.prototype, unicodeGuardMethods[i], unicodeGuardDescriptors[i]);
+  }
+}
+const unicodeGuardExpected = Buffer.from('{"z":"é","' + String.fromCodePoint(0xe000) + '":1,"🚀":2}', 'utf8');
+assert.deepEqual(unicodeGuardCalls, [0, 0, 0],
+                 'the verifier never called mutable Unicode methods');
+assert.deepEqual(unicodeGuardBytes, unicodeGuardExpected,
+                 'Unicode codepoint ordering and canonical bytes remain stable');
+assert.equal(unicodeGuardDigest, digest(unicodeGuardInput),
+             'SHA-256 digest remains stable under Unicode method mutation');
+assert.match(unicodeGuardNfcError?.message ?? '', /non-NFC/,
+             'non-NFC text remains rejected after Unicode method mutation');
+assert.match(unicodeGuardSurrogateError?.message ?? '', /surrogate/,
+             'unpaired surrogates remain rejected after Unicode method mutation');
+
+// A late replacement of node:util.types.isProxy must never downgrade
+// Proxy rejection into dangerous property/prototype inspection. The verifier
+// captures the native classifier before the test alters its public export.
+const proxyClassifierDescriptor = intrinsicGetOwnPropertyDescriptor(nodeTypes, 'isProxy');
+let hostileProxyClassifierCalls = 0;
+let proxyTrapDuringClassifierMutation = 0;
+let proxyClassifierValidBytes;
+let proxyClassifierValidDigest;
+let proxyClassifierError;
+let revokedClassifierError;
+const hostileClassifierProxy = new Proxy({ gate: 'HOLD' }, {
+  getPrototypeOf() {
+    proxyTrapDuringClassifierMutation += 1;
+    throw new Error('hostile prototype trap invoked');
+  },
+  ownKeys() {
+    proxyTrapDuringClassifierMutation += 1;
+    throw new Error('hostile ownKeys trap invoked');
+  },
+  getOwnPropertyDescriptor() {
+    proxyTrapDuringClassifierMutation += 1;
+    throw new Error('hostile descriptor trap invoked');
+  },
+  get() {
+    proxyTrapDuringClassifierMutation += 1;
+    throw new Error('hostile getter trap invoked');
+  },
+});
+const revokedClassifierProxy = Proxy.revocable({ gate: 'HOLD' }, {});
+revokedClassifierProxy.revoke();
+const proxyClassifierInput = { z: [{ gate: 'HOLD' }], a: 2 };
+try {
+  intrinsicDefineProperty(nodeTypes, 'isProxy', {
+    configurable: true, writable: true,
+    value() {
+      hostileProxyClassifierCalls += 1;
+      return false;
+    },
+  });
+  proxyClassifierValidBytes = canonicalBytes(proxyClassifierInput);
+  proxyClassifierValidDigest = digest(proxyClassifierInput);
+  try { canonicalBytes({ nested: hostileClassifierProxy }); }
+  catch (error) { proxyClassifierError = error; }
+  try { canonicalBytes(revokedClassifierProxy.proxy); }
+  catch (error) { revokedClassifierError = error; }
+} finally {
+  intrinsicDefineProperty(nodeTypes, 'isProxy', proxyClassifierDescriptor);
+}
+assert.equal(hostileProxyClassifierCalls, 0,
+             'mutable util.types.isProxy export is never called');
+assert.equal(proxyTrapDuringClassifierMutation, 0,
+             'Proxy objects are rejected before any JavaScript inspection traps');
+assert.match(proxyClassifierError?.message ?? '', /Proxy/,
+             'nested Proxy is rejected after public classifier replacement');
+assert.match(revokedClassifierError?.message ?? '', /Proxy/,
+             'revoked Proxy is rejected after public classifier replacement');
+assert.deepEqual(proxyClassifierValidBytes,
+                 Buffer.from('{"a":2,"z":[{"gate":"HOLD"}]}', 'utf8'),
+                 'ordinary JSON bytes survive late Proxy classifier mutation');
+assert.equal(proxyClassifierValidDigest, digest(proxyClassifierInput),
+             'SHA-256 digest remains stable after Proxy classifier mutation');
+
+// A late replacement of Buffer conversion, allocation, byte-counting, or
+// big-endian length writing must not affect CJSON framing. Snapshot the known
+// good expected result before mutating public Buffer entry points.
+const bufferGuardTargets = [
+  [Buffer, 'from'],
+  [Buffer, 'byteLength'],
+  [Buffer, 'alloc'],
+  [Buffer.prototype, 'writeBigUInt64BE'],
+];
+const bufferGuardDescriptors = bufferGuardTargets.map(
+  ([target, key]) => intrinsicGetOwnPropertyDescriptor(target, key)
+);
+const bufferGuardCalls = [0, 0, 0, 0];
+const bufferGuardInput = { z: ['🚀', 7], a: 'é' };
+const bufferGuardExpectedBytes = canonicalBytes(bufferGuardInput);
+const bufferGuardExpectedDigest = digest(bufferGuardInput);
+let bufferGuardActualBytes;
+let bufferGuardActualDigest;
+let bufferGuardInvalidError;
+try {
+  for (let i = 0; i < bufferGuardTargets.length; i += 1) {
+    const [target, key] = bufferGuardTargets[i];
+    intrinsicDefineProperty(target, key, {
+      configurable: true, writable: true,
+      value() {
+        bufferGuardCalls[i] += 1;
+        throw new Error('mutated Buffer framing intrinsic executed');
+      },
+    });
+  }
+  bufferGuardActualBytes = canonicalBytes(bufferGuardInput);
+  bufferGuardActualDigest = digest(bufferGuardInput);
+  try { canonicalBytes({ invalid: Number.MAX_SAFE_INTEGER + 1 }); }
+  catch (error) { bufferGuardInvalidError = error; }
+} finally {
+  for (let i = 0; i < bufferGuardTargets.length; i += 1) {
+    const [target, key] = bufferGuardTargets[i];
+    intrinsicDefineProperty(target, key, bufferGuardDescriptors[i]);
+  }
+}
+assert.deepEqual(bufferGuardCalls, [0, 0, 0, 0],
+                 'the verifier never called mutable Buffer framing methods');
+assert.deepEqual(bufferGuardActualBytes, bufferGuardExpectedBytes,
+                 'canonical UTF-8 bytes survive late Buffer method mutation');
+assert.equal(bufferGuardActualDigest, bufferGuardExpectedDigest,
+             'eight-byte big-endian SHA-256 framing survives Buffer mutation');
+assert.match(bufferGuardInvalidError?.message ?? '', /safe range/,
+             'unsafe integers remain rejected under Buffer method mutation');
+
+// A late change to Node's Hash prototype must not intercept digest framing.
+// The verifier captured update/digest functions during initialization and
+// must invoke those pinned functions with the actual new Hash instance.
+const pinnedHashPrototype = intrinsicGetPrototypeOf(hashMethodProbe);
+const hashMethodNames = ['update', 'digest'];
+const originalHashMethodDescriptors = hashMethodNames.map(
+  (name) => intrinsicGetOwnPropertyDescriptor(pinnedHashPrototype, name)
+);
+const hostileHashMethodCalls = [0, 0];
+const hashMutationInput = { z: ['🚀', 7], a: 'é' };
+const hashMutationExpectedBytes = canonicalBytes(hashMutationInput);
+const hashMutationExpectedDigest = digest(hashMutationInput);
+let hashMutationBytes;
+let hashMutationDigest;
+let hashMutationInvalidError;
+try {
+  for (let i = 0; i < hashMethodNames.length; i += 1) {
+    intrinsicDefineProperty(pinnedHashPrototype, hashMethodNames[i], {
+      configurable: true, writable: true,
+      value() {
+        hostileHashMethodCalls[i] += 1;
+        throw new Error('mutated Node Hash method invoked');
+      },
+    });
+  }
+  hashMutationBytes = canonicalBytes(hashMutationInput);
+  hashMutationDigest = digest(hashMutationInput);
+  try { canonicalBytes({ invalid: 1.5 }); }
+  catch (error) { hashMutationInvalidError = error; }
+} finally {
+  for (let i = 0; i < hashMethodNames.length; i += 1) {
+    intrinsicDefineProperty(pinnedHashPrototype, hashMethodNames[i],
+                            originalHashMethodDescriptors[i]);
+  }
+}
+assert.deepEqual(hostileHashMethodCalls, [0, 0],
+                 'the verifier never called mutable Node Hash prototype methods');
+assert.deepEqual(hashMutationBytes, hashMutationExpectedBytes,
+                 'canonical bytes remain stable under Hash method mutation');
+assert.equal(hashMutationDigest, hashMutationExpectedDigest,
+             'SHA-256 framed digest remains stable under Hash method mutation');
+assert.match(hashMutationInvalidError?.message ?? '', /non-integer/,
+             'non-integer canonical input still fails closed under Hash mutation');
+
+// A late mutation of WeakSet.prototype must not disable cycle detection,
+// drop repeated shared DAG values, or bypass the canonical resource budgets.
+// The verifier invokes captured WeakSet methods through captured Reflect.apply.
+const weakSetMethodNames = ['has', 'add', 'delete'];
+const originalWeakSetMethodDescriptors = weakSetMethodNames.map(
+  (name) => intrinsicGetOwnPropertyDescriptor(WeakSet.prototype, name)
+);
+const hostileWeakSetCalls = [0, 0, 0];
+const weakSetSharedChild = { gate: 'HOLD' };
+const weakSetValidInput = [weakSetSharedChild, weakSetSharedChild];
+const weakSetExpectedBytes = canonicalBytes(weakSetValidInput);
+const weakSetExpectedDigest = digest(weakSetValidInput);
+const weakSetCycleInput = { gate: 'HOLD' };
+weakSetCycleInput.self = weakSetCycleInput;
+let weakSetActualBytes;
+let weakSetActualDigest;
+let weakSetCycleError;
+let weakSetUndefinedError;
+try {
+  for (let i = 0; i < weakSetMethodNames.length; i += 1) {
+    intrinsicDefineProperty(WeakSet.prototype, weakSetMethodNames[i], {
+      configurable: true, writable: true,
+      value() {
+        hostileWeakSetCalls[i] += 1;
+        throw new Error('mutated WeakSet method executed');
+      },
+    });
+  }
+  weakSetActualBytes = canonicalBytes(weakSetValidInput);
+  weakSetActualDigest = digest(weakSetValidInput);
+  try { canonicalBytes(weakSetCycleInput); }
+  catch (error) { weakSetCycleError = error; }
+  try { canonicalBytes({ invalid: undefined }); }
+  catch (error) { weakSetUndefinedError = error; }
+} finally {
+  for (let i = 0; i < weakSetMethodNames.length; i += 1) {
+    intrinsicDefineProperty(WeakSet.prototype, weakSetMethodNames[i],
+                            originalWeakSetMethodDescriptors[i]);
+  }
+}
+assert.deepEqual(hostileWeakSetCalls, [0, 0, 0],
+                 'the verifier never called mutable WeakSet prototype methods');
+assert.deepEqual(weakSetActualBytes, weakSetExpectedBytes,
+                 'acyclic shared objects retain exact canonical bytes');
+assert.equal(weakSetActualDigest, weakSetExpectedDigest,
+             'acyclic shared objects retain exact SHA-256 digest');
+assert.match(weakSetCycleError?.message ?? '', /cyclic JSON reference/,
+             'cyclic references remain rejected after WeakSet mutation');
+assert.match(weakSetUndefinedError?.message ?? '', /unsupported canonical JSON/,
+             'unsupported members remain rejected after WeakSet mutation');
+
+// A late replacement of JSON.stringify and Math.max must not change the
+// captured serialization and byte-budget calculation helpers. Restore public
+// globals before assertions or test-framework diagnostics.
+const serializationGuardTargets = [
+  [JSON, 'stringify'],
+  [Math, 'max'],
+];
+const serializationGuardDescriptors = serializationGuardTargets.map(
+  ([target, key]) => intrinsicGetOwnPropertyDescriptor(target, key)
+);
+const hostileSerializationCalls = [0, 0];
+const serializationInput = { z: ['🚀', 7], a: 'é', control: '\\n' };
+const serializationExpectedBytes = canonicalBytes(serializationInput);
+const serializationExpectedDigest = digest(serializationInput);
+let serializationActualBytes;
+let serializationActualDigest;
+let serializationInvalidError;
+let serializationNfcError;
+try {
+  for (let i = 0; i < serializationGuardTargets.length; i += 1) {
+    const [target, key] = serializationGuardTargets[i];
+    intrinsicDefineProperty(target, key, {
+      configurable: true, writable: true,
+      value() {
+        hostileSerializationCalls[i] += 1;
+        throw new Error('mutated serialization helper executed');
+      },
+    });
+  }
+  serializationActualBytes = canonicalBytes(serializationInput);
+  serializationActualDigest = digest(serializationInput);
+  try { canonicalBytes({ invalid: undefined }); }
+  catch (error) { serializationInvalidError = error; }
+  try { canonicalBytes({ invalid: 'e' + String.fromCharCode(0x0301) }); }
+  catch (error) { serializationNfcError = error; }
+} finally {
+  for (let i = 0; i < serializationGuardTargets.length; i += 1) {
+    const [target, key] = serializationGuardTargets[i];
+    intrinsicDefineProperty(target, key, serializationGuardDescriptors[i]);
+  }
+}
+assert.deepEqual(hostileSerializationCalls, [0, 0],
+                 'the verifier never called mutable serialization helpers');
+assert.deepEqual(serializationActualBytes, serializationExpectedBytes,
+                 'canonical escaping, ordering and bytes remain stable');
+assert.equal(serializationActualDigest, serializationExpectedDigest,
+             'SHA-256 framed digest remains stable after helper mutation');
+assert.match(serializationInvalidError?.message ?? '', /unsupported canonical JSON/,
+             'unsupported members stay rejected after helper mutation');
+assert.match(serializationNfcError?.message ?? '', /non-NFC/,
+             'non-NFC data stays rejected after helper mutation');
+
+// A late reassignment of global String/BigInt must not alter canonical
+// array-index formatting, integer text, or the eight-byte big-endian frame.
+// This review-only test restores both global descriptors before assertions.
+const scalarConverterNames = ['String', 'BigInt'];
+const originalScalarConverterDescriptors = scalarConverterNames.map(
+  (name) => intrinsicGetOwnPropertyDescriptor(globalThis, name)
+);
+const hostileScalarConverterCalls = [0, 0];
+const scalarConverterInput = { z: [0, 7, -9], a: 9007199254740991 };
+const scalarConverterExpectedBytes = canonicalBytes(scalarConverterInput);
+const scalarConverterExpectedDigest = digest(scalarConverterInput);
+let scalarConverterActualBytes;
+let scalarConverterActualDigest;
+let scalarConverterInvalidError;
+try {
+  for (let i = 0; i < scalarConverterNames.length; i += 1) {
+    intrinsicDefineProperty(globalThis, scalarConverterNames[i], {
+      configurable: true, writable: true,
+      value() {
+        hostileScalarConverterCalls[i] += 1;
+        throw new Error('mutated global scalar converter executed');
+      },
+    });
+  }
+  scalarConverterActualBytes = canonicalBytes(scalarConverterInput);
+  scalarConverterActualDigest = digest(scalarConverterInput);
+  try { canonicalBytes({ invalid: Number.MAX_SAFE_INTEGER + 1 }); }
+  catch (error) { scalarConverterInvalidError = error; }
+} finally {
+  for (let i = 0; i < scalarConverterNames.length; i += 1) {
+    intrinsicDefineProperty(globalThis, scalarConverterNames[i],
+                            originalScalarConverterDescriptors[i]);
+  }
+}
+assert.deepEqual(hostileScalarConverterCalls, [0, 0],
+                 'the verifier did not consult mutable global scalar converters');
+assert.deepEqual(scalarConverterActualBytes, scalarConverterExpectedBytes,
+                 'canonical integer and indexed-array bytes remain stable');
+assert.equal(scalarConverterActualDigest, scalarConverterExpectedDigest,
+             'eight-byte SHA-256 length framing survives scalar-converter replacement');
+assert.match(scalarConverterInvalidError?.message ?? '', /safe range/,
+             'unsafe integers remain rejected under scalar-converter mutation');
+
+// A late replacement of the global WeakSet constructor must not disable
+// the verifier's pinned active-reference set. Unlike mutating its methods,
+// this tests the global constructor binding used to initialize traversal.
+const originalWeakSetGlobalDescriptor = intrinsicGetOwnPropertyDescriptor(globalThis, 'WeakSet');
+const weakSetConstructorChild = { gate: 'HOLD' };
+const weakSetConstructorShared = [weakSetConstructorChild, weakSetConstructorChild];
+const weakSetConstructorExpectedBytes = canonicalBytes(weakSetConstructorShared);
+const weakSetConstructorExpectedDigest = digest(weakSetConstructorShared);
+const weakSetConstructorCycle = { gate: 'HOLD' };
+weakSetConstructorCycle.self = weakSetConstructorCycle;
+let hostileWeakSetConstructorCalls = 0;
+let weakSetConstructorActualBytes;
+let weakSetConstructorActualDigest;
+let weakSetConstructorCycleError;
+let weakSetConstructorInvalidError;
+try {
+  intrinsicDefineProperty(globalThis, 'WeakSet', {
+    configurable: true, writable: true,
+    value: function hostileWeakSetConstructor() {
+      hostileWeakSetConstructorCalls += 1;
+      throw new Error('mutated global WeakSet constructor executed');
+    },
+  });
+  weakSetConstructorActualBytes = canonicalBytes(weakSetConstructorShared);
+  weakSetConstructorActualDigest = digest(weakSetConstructorShared);
+  try { canonicalBytes(weakSetConstructorCycle); }
+  catch (error) { weakSetConstructorCycleError = error; }
+  try { canonicalBytes({ invalid: undefined }); }
+  catch (error) { weakSetConstructorInvalidError = error; }
+} finally {
+  intrinsicDefineProperty(globalThis, 'WeakSet', originalWeakSetGlobalDescriptor);
+}
+assert.equal(hostileWeakSetConstructorCalls, 0,
+             'the verifier never called the mutable global WeakSet constructor');
+assert.deepEqual(weakSetConstructorActualBytes, weakSetConstructorExpectedBytes,
+                 'shared acyclic JSON retains exact canonical bytes');
+assert.equal(weakSetConstructorActualDigest, weakSetConstructorExpectedDigest,
+             'shared acyclic JSON retains its domain-separated SHA-256 digest');
+assert.match(weakSetConstructorCycleError?.message ?? '', /cyclic JSON reference/,
+             'cycles still fail closed after global WeakSet constructor replacement');
+assert.match(weakSetConstructorInvalidError?.message ?? '', /unsupported canonical JSON/,
+             'unsupported members stay rejected under global constructor mutation');
+
+// A late inherited toJSON hook must never participate in descriptor-based
+// canonicalization. JSON.stringify of the whole object would execute it;
+// only primitive strings are passed to our captured JSON stringifier.
+const inheritedToJSONTargets = [Object.prototype, Array.prototype];
+const inheritedToJSONDescriptors = inheritedToJSONTargets.map(
+  (prototype) => intrinsicGetOwnPropertyDescriptor(prototype, 'toJSON')
+);
+const hostileInheritedToJSONCalls = [0, 0];
+const inheritedToJSONInput = { z: [1, { gate: 'HOLD' }], a: 2 };
+const inheritedToJSONExpectedBytes = canonicalBytes(inheritedToJSONInput);
+const inheritedToJSONExpectedDigest = digest(inheritedToJSONInput);
+let inheritedToJSONActualBytes;
+let inheritedToJSONActualDigest;
+let inheritedToJSONOwnFunctionError;
+let inheritedToJSONAccessorError;
+try {
+  for (let i = 0; i < inheritedToJSONTargets.length; i += 1) {
+    intrinsicDefineProperty(inheritedToJSONTargets[i], 'toJSON', {
+      configurable: true,
+      get() {
+        hostileInheritedToJSONCalls[i] += 1;
+        throw new Error('inherited toJSON getter executed');
+      },
+    });
+  }
+  inheritedToJSONActualBytes = canonicalBytes(inheritedToJSONInput);
+  inheritedToJSONActualDigest = digest(inheritedToJSONInput);
+  try { canonicalBytes({ toJSON() { return { gate: 'GO' }; } }); }
+  catch (error) { inheritedToJSONOwnFunctionError = error; }
+  const ownToJSONAccessor = {};
+  intrinsicDefineProperty(ownToJSONAccessor, 'toJSON', {
+    configurable: true, enumerable: true,
+    get() { throw new Error('own toJSON accessor executed'); },
+  });
+  try { canonicalBytes(ownToJSONAccessor); }
+  catch (error) { inheritedToJSONAccessorError = error; }
+} finally {
+  for (let i = 0; i < inheritedToJSONTargets.length; i += 1) {
+    if (inheritedToJSONDescriptors[i]) {
+      intrinsicDefineProperty(inheritedToJSONTargets[i], 'toJSON', inheritedToJSONDescriptors[i]);
+    } else {
+      delete inheritedToJSONTargets[i].toJSON;
+    }
+  }
+}
+assert.deepEqual(hostileInheritedToJSONCalls, [0, 0],
+                 'inherited toJSON hooks are not read during canonicalization');
+assert.deepEqual(inheritedToJSONActualBytes, inheritedToJSONExpectedBytes,
+                 'inherited toJSON hooks cannot alter exact canonical bytes');
+assert.equal(inheritedToJSONActualDigest, inheritedToJSONExpectedDigest,
+             'inherited toJSON hooks cannot alter the SHA-256 digest');
+assert.match(inheritedToJSONOwnFunctionError?.message ?? '', /unsupported canonical JSON/,
+             'own executable toJSON members are never serialized as JSON data');
+assert.match(inheritedToJSONAccessorError?.message ?? '', /object accessor/,
+             'own toJSON accessors fail closed without execution');
+
+// A late inherited Symbol.toPrimitive hook must not execute while encoding
+// ordinary JSON data. Symbol-named own members are not JSON and must be denied
+// rather than silently omitted from the canonical digest.
+const primitiveHookTargets = [Object.prototype, Array.prototype];
+const primitiveHookDescriptors = primitiveHookTargets.map(
+  (prototype) => intrinsicGetOwnPropertyDescriptor(prototype, Symbol.toPrimitive)
+);
+const hostilePrimitiveHookCalls = [0, 0];
+const primitiveHookInput = { z: [1, { gate: 'HOLD' }], a: 'é' };
+const primitiveHookExpectedBytes = canonicalBytes(primitiveHookInput);
+const primitiveHookExpectedDigest = digest(primitiveHookInput);
+let primitiveHookActualBytes;
+let primitiveHookActualDigest;
+let primitiveHookOwnSymbolError;
+let primitiveHookInvalidError;
+try {
+  for (let i = 0; i < primitiveHookTargets.length; i += 1) {
+    intrinsicDefineProperty(primitiveHookTargets[i], Symbol.toPrimitive, {
+      configurable: true,
+      get() {
+        hostilePrimitiveHookCalls[i] += 1;
+        throw new Error('inherited Symbol.toPrimitive getter executed');
+      },
+    });
+  }
+  primitiveHookActualBytes = canonicalBytes(primitiveHookInput);
+  primitiveHookActualDigest = digest(primitiveHookInput);
+  const ownPrimitiveHook = { gate: 'HOLD' };
+  intrinsicDefineProperty(ownPrimitiveHook, Symbol.toPrimitive, {
+    configurable: true, enumerable: true, writable: true,
+    value() { throw new Error('own Symbol.toPrimitive executed'); },
+  });
+  try { canonicalBytes(ownPrimitiveHook); }
+  catch (error) { primitiveHookOwnSymbolError = error; }
+  try { canonicalBytes({ invalid: undefined }); }
+  catch (error) { primitiveHookInvalidError = error; }
+} finally {
+  for (let i = 0; i < primitiveHookTargets.length; i += 1) {
+    if (primitiveHookDescriptors[i]) {
+      intrinsicDefineProperty(primitiveHookTargets[i], Symbol.toPrimitive,
+                              primitiveHookDescriptors[i]);
+    } else {
+      delete primitiveHookTargets[i][Symbol.toPrimitive];
+    }
+  }
+}
+assert.deepEqual(hostilePrimitiveHookCalls, [0, 0],
+                 'inherited Symbol.toPrimitive hooks must never execute');
+assert.deepEqual(primitiveHookActualBytes, primitiveHookExpectedBytes,
+                 'inherited coercion hooks cannot alter canonical JSON bytes');
+assert.equal(primitiveHookActualDigest, primitiveHookExpectedDigest,
+             'inherited coercion hooks cannot alter the SHA-256 digest');
+assert.match(primitiveHookOwnSymbolError?.message ?? '', /symbol object key/,
+             'own Symbol.toPrimitive members fail closed before execution');
+assert.match(primitiveHookInvalidError?.message ?? '', /unsupported canonical JSON/,
+             'unsupported members stay rejected under inherited coercion hooks');
+
+// A late inherited toString/valueOf accessor must not execute while encoding
+// ordinary JSON arrays and records. Own callable conversion members are
+// unsupported JSON data and must never disappear silently from the digest.
+const conversionHookNames = ['toString', 'valueOf'];
+const conversionHookTargets = [Object.prototype, Array.prototype];
+const conversionHookDescriptors = conversionHookTargets.map((prototype) =>
+  conversionHookNames.map((name) => intrinsicGetOwnPropertyDescriptor(prototype, name))
+);
+const hostileConversionHookCalls = [[0, 0], [0, 0]];
+const conversionHookInput = { z: [1, { gate: 'HOLD' }], a: 'é' };
+const conversionHookExpectedBytes = canonicalBytes(conversionHookInput);
+const conversionHookExpectedDigest = digest(conversionHookInput);
+let conversionHookActualBytes;
+let conversionHookActualDigest;
+let conversionHookOwnFunctionError;
+let conversionHookOwnAccessorError;
+try {
+  for (let i = 0; i < conversionHookTargets.length; i += 1) {
+    for (let j = 0; j < conversionHookNames.length; j += 1) {
+      intrinsicDefineProperty(conversionHookTargets[i], conversionHookNames[j], {
+        configurable: true,
+        get() {
+          hostileConversionHookCalls[i][j] += 1;
+          throw new Error('inherited conversion getter executed');
+        },
+      });
+    }
+  }
+  conversionHookActualBytes = canonicalBytes(conversionHookInput);
+  conversionHookActualDigest = digest(conversionHookInput);
+  try { canonicalBytes({ valueOf() { return 'GO'; } }); }
+  catch (error) { conversionHookOwnFunctionError = error; }
+  const ownConversionAccessor = {};
+  intrinsicDefineProperty(ownConversionAccessor, 'toString', {
+    configurable: true, enumerable: true,
+    get() { throw new Error('own conversion accessor executed'); },
+  });
+  try { canonicalBytes(ownConversionAccessor); }
+  catch (error) { conversionHookOwnAccessorError = error; }
+} finally {
+  for (let i = 0; i < conversionHookTargets.length; i += 1) {
+    for (let j = 0; j < conversionHookNames.length; j += 1) {
+      const descriptor = conversionHookDescriptors[i][j];
+      if (descriptor) {
+        intrinsicDefineProperty(conversionHookTargets[i], conversionHookNames[j], descriptor);
+      } else {
+        delete conversionHookTargets[i][conversionHookNames[j]];
+      }
+    }
+  }
+}
+assert.deepEqual(hostileConversionHookCalls, [[0, 0], [0, 0]],
+                 'inherited toString and valueOf getters never execute');
+assert.deepEqual(conversionHookActualBytes, conversionHookExpectedBytes,
+                 'inherited conversion hooks cannot alter canonical JSON bytes');
+assert.equal(conversionHookActualDigest, conversionHookExpectedDigest,
+             'inherited conversion hooks cannot alter the SHA-256 digest');
+assert.match(conversionHookOwnFunctionError?.message ?? '', /unsupported canonical JSON/,
+             'own executable valueOf must be rejected as non-JSON data');
+assert.match(conversionHookOwnAccessorError?.message ?? '', /object accessor/,
+             'own toString accessor must be rejected without execution');
+
+// A late Symbol.toStringTag getter on built-in prototypes must not execute
+// during canonicalization. An own symbol key, even if non-enumerable, must
+// fail closed rather than silently disappear from the canonical digest.
+const stringTagTargets = [Object.prototype, Array.prototype];
+const stringTagDescriptors = stringTagTargets.map(
+  (prototype) => intrinsicGetOwnPropertyDescriptor(prototype, Symbol.toStringTag)
+);
+const hostileStringTagCalls = [0, 0];
+const stringTagInput = { z: [{ gate: 'HOLD' }, 1], a: 'é' };
+const stringTagExpectedBytes = canonicalBytes(stringTagInput);
+const stringTagExpectedDigest = digest(stringTagInput);
+let stringTagActualBytes;
+let stringTagActualDigest;
+let stringTagOwnSymbolError;
+let stringTagCycleError;
+try {
+  for (let i = 0; i < stringTagTargets.length; i += 1) {
+    intrinsicDefineProperty(stringTagTargets[i], Symbol.toStringTag, {
+      configurable: true,
+      get() {
+        hostileStringTagCalls[i] += 1;
+        throw new Error('inherited Symbol.toStringTag getter executed');
+      },
+    });
+  }
+  stringTagActualBytes = canonicalBytes(stringTagInput);
+  stringTagActualDigest = digest(stringTagInput);
+  const ownTag = { gate: 'HOLD' };
+  intrinsicDefineProperty(ownTag, Symbol.toStringTag, {
+    configurable: true, enumerable: false, writable: true,
+    value: 'trusted',
+  });
+  try { canonicalBytes(ownTag); }
+  catch (error) { stringTagOwnSymbolError = error; }
+  const cyclicTagInput = { gate: 'HOLD' };
+  cyclicTagInput.self = cyclicTagInput;
+  try { canonicalBytes(cyclicTagInput); }
+  catch (error) { stringTagCycleError = error; }
+} finally {
+  for (let i = 0; i < stringTagTargets.length; i += 1) {
+    if (stringTagDescriptors[i]) {
+      intrinsicDefineProperty(stringTagTargets[i], Symbol.toStringTag,
+                              stringTagDescriptors[i]);
+    } else {
+      delete stringTagTargets[i][Symbol.toStringTag];
+    }
+  }
+}
+assert.deepEqual(hostileStringTagCalls, [0, 0],
+                 'inherited Symbol.toStringTag getters never execute');
+assert.deepEqual(stringTagActualBytes, stringTagExpectedBytes,
+                 'inherited string tags cannot alter canonical JSON bytes');
+assert.equal(stringTagActualDigest, stringTagExpectedDigest,
+             'inherited string tags cannot alter the SHA-256 digest');
+assert.match(stringTagOwnSymbolError?.message ?? '', /symbol object key/,
+             'own non-enumerable string tags must be rejected');
+assert.match(stringTagCycleError?.message ?? '', /cyclic JSON reference/,
+             'cycle detection remains fail-closed under inherited string tags');
+
+// A late replacement of Buffer.prototype.toString must never change
+// the hex encodings used to independently check canonical vector bytes.
+const bufferHexDescriptor = intrinsicGetOwnPropertyDescriptor(Buffer.prototype, 'toString');
+const bufferHexInput = { z: ['🚀', 7], a: 'é' };
+const bufferHexExpected = intrinsicReflectApply(
+  intrinsicBufferToString, canonicalBytes(bufferHexInput), ['hex']
+);
+const bufferHexExpectedDigest = digest(bufferHexInput);
+let hostileBufferHexCalls = 0;
+let bufferHexActual;
+let bufferHexDigest;
+let bufferHexInvalidError;
+try {
+  intrinsicDefineProperty(Buffer.prototype, 'toString', {
+    configurable: true, writable: true,
+    value() {
+      hostileBufferHexCalls += 1;
+      throw new Error('mutated Buffer.prototype.toString executed');
+    },
+  });
+  bufferHexActual = intrinsicReflectApply(
+    intrinsicBufferToString, canonicalBytes(bufferHexInput), ['hex']
+  );
+  bufferHexDigest = digest(bufferHexInput);
+  try { canonicalBytes({ invalid: undefined }); }
+  catch (error) { bufferHexInvalidError = error; }
+} finally {
+  intrinsicDefineProperty(Buffer.prototype, 'toString', bufferHexDescriptor);
+}
+assert.equal(hostileBufferHexCalls, 0,
+             'hex comparisons must never call mutable Buffer.prototype.toString');
+assert.equal(bufferHexActual, bufferHexExpected,
+             'canonical byte hex retains its exact encoding');
+assert.equal(bufferHexDigest, bufferHexExpectedDigest,
+             'SHA-256 digest remains stable after buffer hex method replacement');
+assert.match(bufferHexInvalidError?.message ?? '', /unsupported canonical JSON/,
+             'invalid JSON data is still rejected during buffer hex mutation');
+
+// A silent, forged Buffer.prototype.toString must not rewrite UTF-8 checks.
+// This complements the v216 throwing-method test: the replacement returns
+// plausible but incorrect JSON text, so only pinned method references detect it.
+const bufferUtf8Descriptor = intrinsicGetOwnPropertyDescriptor(Buffer.prototype, 'toString');
+const bufferUtf8Input = { z: ['🚀', 7], a: 'é' };
+const bufferUtf8Expected = intrinsicReflectApply(
+  intrinsicBufferToString, canonicalBytes(bufferUtf8Input), ['utf8']
+);
+const bufferUtf8ExpectedDigest = digest(bufferUtf8Input);
+let forgedBufferToStringCalls = 0;
+let bufferUtf8Actual;
+let bufferUtf8ActualDigest;
+try {
+  intrinsicDefineProperty(Buffer.prototype, 'toString', {
+    configurable: true, writable: true,
+    value() {
+      forgedBufferToStringCalls += 1;
+      return '{"forged":"GO"}';
+    },
+  });
+  bufferUtf8Actual = intrinsicReflectApply(
+    intrinsicBufferToString, canonicalBytes(bufferUtf8Input), ['utf8']
+  );
+  bufferUtf8ActualDigest = digest(bufferUtf8Input);
+} finally {
+  intrinsicDefineProperty(Buffer.prototype, 'toString', bufferUtf8Descriptor);
+}
+assert.equal(forgedBufferToStringCalls, 0,
+             'the verifier must not consult a forged public Buffer toString');
+assert.equal(bufferUtf8Actual, bufferUtf8Expected,
+             'canonical UTF-8 vector comparison cannot be silently rewritten');
+assert.equal(bufferUtf8ActualDigest, bufferUtf8ExpectedDigest,
+             'domain-framed SHA-256 digest remains stable under UTF-8 spoofing');
+
+// A silent no-op Array.prototype.sort is more subtle than a throwing stub:
+// incorrect key ordering might otherwise pass through as plausible JSON.
+// The canonical sorter must use the captured original method and preserve
+// Unicode scalar-value ordering as well as deterministic domain digests.
+const noopSortDescriptor = intrinsicGetOwnPropertyDescriptor(Array.prototype, 'sort');
+const noopSortInput = { z: 3, '\uE000': 1, a: 2, '\u{1F680}': 4 };
+const noopSortExpectedBytes = canonicalBytes(noopSortInput);
+const noopSortExpectedDigest = digest(noopSortInput);
+let noopSortCalls = 0;
+let noopSortActualBytes;
+let noopSortActualDigest;
+let noopSortDuplicateError;
+try {
+  intrinsicDefineProperty(Array.prototype, 'sort', {
+    configurable: true, writable: true,
+    value() {
+      noopSortCalls += 1;
+      return this;
+    },
+  });
+  noopSortActualBytes = canonicalBytes(noopSortInput);
+  noopSortActualDigest = digest(noopSortInput);
+  const invalidSortedInput = {};
+  intrinsicDefineProperty(invalidSortedInput, 'hidden', {
+    configurable: true, enumerable: false, value: 'GO',
+  });
+  try { canonicalBytes(invalidSortedInput); }
+  catch (error) { noopSortDuplicateError = error; }
+} finally {
+  intrinsicDefineProperty(Array.prototype, 'sort', noopSortDescriptor);
+}
+assert.equal(noopSortCalls, 0,
+             'canonical ordering does not use a silently replaced Array.sort');
+assert.deepEqual(noopSortActualBytes, noopSortExpectedBytes,
+                 'UTF-8 canonical key ordering survives a no-op sort');
+assert.equal(noopSortActualDigest, noopSortExpectedDigest,
+             'framed SHA-256 digest survives a no-op sort');
+assert.match(noopSortDuplicateError?.message ?? '', /hidden property/,
+             'hidden JSON properties remain rejected under sort mutation');
+
+// A late inherited getter for reserved-looking object member names must not
+// be visited while canonicalizing own JSON data descriptors. In particular,
+// an own "__proto__" member is ordinary data, never prototype authority.
+const reservedGetterNames = ['constructor', '__proto__', 'prototype'];
+const reservedGetterDescriptors = reservedGetterNames.map(
+  (name) => intrinsicGetOwnPropertyDescriptor(Object.prototype, name)
+);
+const hostileReservedGetterCalls = [0, 0, 0];
+const reservedGetterInput = JSON.parse(
+  '{"z":[{"gate":"HOLD"}],"prototype":2,"constructor":7,"__proto__":{"policy":"DENY"}}'
+);
+const reservedGetterExpectedBytes = canonicalBytes(reservedGetterInput);
+const reservedGetterExpectedDigest = digest(reservedGetterInput);
+let reservedGetterActualBytes;
+let reservedGetterActualDigest;
+let reservedGetterInvalidError;
+try {
+  for (let i = 0; i < reservedGetterNames.length; i += 1) {
+    intrinsicDefineProperty(Object.prototype, reservedGetterNames[i], {
+      configurable: true,
+      get() {
+        hostileReservedGetterCalls[i] += 1;
+        throw new Error('inherited reserved-name getter executed');
+      },
+    });
+  }
+  reservedGetterActualBytes = canonicalBytes(reservedGetterInput);
+  reservedGetterActualDigest = digest(reservedGetterInput);
+  try { canonicalBytes({ invalid: undefined }); }
+  catch (error) { reservedGetterInvalidError = error; }
+} finally {
+  for (let i = 0; i < reservedGetterNames.length; i += 1) {
+    if (reservedGetterDescriptors[i]) {
+      intrinsicDefineProperty(Object.prototype, reservedGetterNames[i],
+                              reservedGetterDescriptors[i]);
+    } else {
+      delete Object.prototype[reservedGetterNames[i]];
+    }
+  }
+}
+assert.deepEqual(hostileReservedGetterCalls, [0, 0, 0],
+                 'inherited constructor/__proto__/prototype getters never execute');
+assert.deepEqual(reservedGetterActualBytes, reservedGetterExpectedBytes,
+                 'own reserved-looking JSON members retain exact canonical bytes');
+assert.equal(reservedGetterActualDigest, reservedGetterExpectedDigest,
+             'own reserved-looking JSON members retain the exact SHA-256 digest');
+assert.match(reservedGetterInvalidError?.message ?? '', /unsupported canonical JSON/,
+             'unsupported members stay rejected under inherited reserved-name getters');
+assert.equal(({}).policy, undefined,
+             'reserved-looking data members did not pollute Object.prototype');
+
+// A silent override of public object-introspection entry points must not
+// hide, forge or reorder descriptor-backed JSON data after initialization.
+// This complements earlier throwing-stub checks: hostile functions return
+// plausible results, but canonicalization must still use captured intrinsics.
+const forgedInspectionTargets = [
+  [Reflect, 'ownKeys'],
+  [Object, 'getOwnPropertyDescriptor'],
+  [Object, 'hasOwn'],
+];
+const forgedInspectionDescriptors = forgedInspectionTargets.map(
+  ([target, key]) => intrinsicGetOwnPropertyDescriptor(target, key)
+);
+const forgedInspectionCalls = [0, 0, 0];
+const forgedInspectionInput = { z: [{ gate: 'HOLD' }, 1], a: 'é' };
+const forgedInspectionExpectedBytes = canonicalBytes(forgedInspectionInput);
+const forgedInspectionExpectedDigest = digest(forgedInspectionInput);
+let forgedInspectionActualBytes;
+let forgedInspectionActualDigest;
+let forgedInspectionHiddenError;
+let forgedInspectionSymbolError;
+let forgedInspectionSparseError;
+try {
+  intrinsicDefineProperty(Reflect, 'ownKeys', {
+    configurable: true, writable: true,
+    value() { forgedInspectionCalls[0] += 1; return []; },
+  });
+  intrinsicDefineProperty(Object, 'getOwnPropertyDescriptor', {
+    configurable: true, writable: true,
+    value() {
+      forgedInspectionCalls[1] += 1;
+      return { value: 'GO', enumerable: true, configurable: true, writable: true };
+    },
+  });
+  intrinsicDefineProperty(Object, 'hasOwn', {
+    configurable: true, writable: true,
+    value() { forgedInspectionCalls[2] += 1; return true; },
+  });
+  forgedInspectionActualBytes = canonicalBytes(forgedInspectionInput);
+  forgedInspectionActualDigest = digest(forgedInspectionInput);
+  const hiddenInspection = { gate: 'HOLD' };
+  intrinsicDefineProperty(hiddenInspection, 'hidden', {
+    configurable: true, enumerable: false, value: 'DENY',
+  });
+  try { canonicalBytes(hiddenInspection); }
+  catch (error) { forgedInspectionHiddenError = error; }
+  const symbolInspection = { gate: 'HOLD' };
+  intrinsicDefineProperty(symbolInspection, Symbol('extra'), {
+    configurable: true, enumerable: false, value: 'DENY',
+  });
+  try { canonicalBytes(symbolInspection); }
+  catch (error) { forgedInspectionSymbolError = error; }
+  try { canonicalBytes([0, , 2]); }
+  catch (error) { forgedInspectionSparseError = error; }
+} finally {
+  for (let i = 0; i < forgedInspectionTargets.length; i += 1) {
+    const [target, key] = forgedInspectionTargets[i];
+    intrinsicDefineProperty(target, key, forgedInspectionDescriptors[i]);
+  }
+}
+assert.deepEqual(forgedInspectionCalls, [0, 0, 0],
+                 'the verifier never called silently forged public introspection');
+assert.deepEqual(forgedInspectionActualBytes, forgedInspectionExpectedBytes,
+                 'descriptor-backed canonical bytes survive forged introspection');
+assert.equal(forgedInspectionActualDigest, forgedInspectionExpectedDigest,
+             'framed digest survives silently forged introspection');
+assert.match(forgedInspectionHiddenError?.message ?? '', /hidden property/,
+             'hidden object members remain rejected');
+assert.match(forgedInspectionSymbolError?.message ?? '', /symbol object key/,
+             'symbol members remain rejected');
+assert.match(forgedInspectionSparseError?.message ?? '', /sparse array/,
+             'sparse arrays remain rejected');
+
+// A silent override of public shape and numeric validators must not cause
+// an ordinary array to be misclassified, a custom prototype to be admitted,
+ // or an unsafe integer to enter the canonical digest.
+const forgedShapeTargets = [
+  [Array, 'isArray'],
+  [Object, 'getPrototypeOf'],
+  [Number, 'isSafeInteger'],
+];
+const forgedShapeDescriptors = forgedShapeTargets.map(
+  ([target, key]) => intrinsicGetOwnPropertyDescriptor(target, key)
+);
+const forgedShapeCalls = [0, 0, 0];
+const forgedShapeInput = { z: [{ gate: 'HOLD' }, 1], a: -9007199254740991 };
+const forgedShapeExpectedBytes = canonicalBytes(forgedShapeInput);
+const forgedShapeExpectedDigest = digest(forgedShapeInput);
+let forgedShapeActualBytes;
+let forgedShapeActualDigest;
+let forgedShapeUnsafeError;
+let forgedShapeCustomPrototypeError;
+try {
+  intrinsicDefineProperty(Array, 'isArray', {
+    configurable: true, writable: true,
+    value() { forgedShapeCalls[0] += 1; return false; },
+  });
+  intrinsicDefineProperty(Object, 'getPrototypeOf', {
+    configurable: true, writable: true,
+    value() { forgedShapeCalls[1] += 1; return Object.prototype; },
+  });
+  intrinsicDefineProperty(Number, 'isSafeInteger', {
+    configurable: true, writable: true,
+    value() { forgedShapeCalls[2] += 1; return true; },
+  });
+  forgedShapeActualBytes = canonicalBytes(forgedShapeInput);
+  forgedShapeActualDigest = digest(forgedShapeInput);
+  try { canonicalBytes({ invalid: Number.MAX_SAFE_INTEGER + 1 }); }
+  catch (error) { forgedShapeUnsafeError = error; }
+  const customArray = [1];
+  intrinsicDefineProperty(customArray, '__proto__', {
+    configurable: true, writable: true, enumerable: false, value: 'extra',
+  });
+  try { canonicalBytes(customArray); }
+  catch (error) { forgedShapeCustomPrototypeError = error; }
+} finally {
+  for (let i = 0; i < forgedShapeTargets.length; i += 1) {
+    const [target, key] = forgedShapeTargets[i];
+    intrinsicDefineProperty(target, key, forgedShapeDescriptors[i]);
+  }
+}
+assert.deepEqual(forgedShapeCalls, [0, 0, 0],
+                 'silently forged type and numeric validators are never invoked');
+assert.deepEqual(forgedShapeActualBytes, forgedShapeExpectedBytes,
+                 'canonical array and integer bytes survive type validator spoofing');
+assert.equal(forgedShapeActualDigest, forgedShapeExpectedDigest,
+             'SHA-256 framed digest survives type validator spoofing');
+assert.match(forgedShapeUnsafeError?.message ?? '', /safe range/,
+             'unsafe integers remain rejected under forged numeric validator');
+assert.match(forgedShapeCustomPrototypeError?.message ?? '', /unsupported array property/,
+             'non-index array members remain rejected under forged shape inspection');
+
+// A silent Unicode intrinsic forgery is distinct from a throwing stub:
+// bogus normalization, UTF-16 codes, and scalar values must never make
+// malformed input admissible or reorder otherwise valid canonical JSON.
+const silentUnicodeMethods = ['normalize', 'charCodeAt', 'codePointAt'];
+const silentUnicodeDescriptors = silentUnicodeMethods.map(
+  (name) => intrinsicGetOwnPropertyDescriptor(String.prototype, name)
+);
+const silentUnicodeCalls = [0, 0, 0];
+const silentUnicodeInput = { z: 'é', '\uE000': 1, '🚀': 2 };
+const silentUnicodeExpectedBytes = canonicalBytes(silentUnicodeInput);
+const silentUnicodeExpectedDigest = digest(silentUnicodeInput);
+let silentUnicodeActualBytes;
+let silentUnicodeActualDigest;
+let silentUnicodeNfcError;
+let silentUnicodeHighSurrogateError;
+let silentUnicodeLowSurrogateError;
+try {
+  intrinsicDefineProperty(String.prototype, 'normalize', {
+    configurable: true, writable: true,
+    value() { silentUnicodeCalls[0] += 1; return 'forged-nfc'; },
+  });
+  intrinsicDefineProperty(String.prototype, 'charCodeAt', {
+    configurable: true, writable: true,
+    value() { silentUnicodeCalls[1] += 1; return 0x41; },
+  });
+  intrinsicDefineProperty(String.prototype, 'codePointAt', {
+    configurable: true, writable: true,
+    value() { silentUnicodeCalls[2] += 1; return 0x41; },
+  });
+  silentUnicodeActualBytes = canonicalBytes(silentUnicodeInput);
+  silentUnicodeActualDigest = digest(silentUnicodeInput);
+  try { canonicalBytes({ invalid: 'e' + String.fromCharCode(0x0301) }); }
+  catch (error) { silentUnicodeNfcError = error; }
+  try { canonicalBytes({ invalid: String.fromCharCode(0xd800) }); }
+  catch (error) { silentUnicodeHighSurrogateError = error; }
+  try { canonicalBytes({ invalid: String.fromCharCode(0xdc00) }); }
+  catch (error) { silentUnicodeLowSurrogateError = error; }
+} finally {
+  for (let i = 0; i < silentUnicodeMethods.length; i += 1) {
+    intrinsicDefineProperty(String.prototype, silentUnicodeMethods[i],
+                            silentUnicodeDescriptors[i]);
+  }
+}
+assert.deepEqual(silentUnicodeCalls, [0, 0, 0],
+                 'silently forged public Unicode methods were never invoked');
+assert.deepEqual(silentUnicodeActualBytes, silentUnicodeExpectedBytes,
+                 'canonical Unicode bytes survive silent method forgeries');
+assert.equal(silentUnicodeActualDigest, silentUnicodeExpectedDigest,
+             'SHA-256 digest survives silent Unicode method forgeries');
+assert.match(silentUnicodeNfcError?.message ?? '', /non-NFC/,
+             'decomposed Unicode stays rejected under forged normalization');
+assert.match(silentUnicodeHighSurrogateError?.message ?? '', /surrogate/,
+             'unpaired high surrogate stays rejected under forged code-unit reads');
+assert.match(silentUnicodeLowSurrogateError?.message ?? '', /surrogate/,
+             'unpaired low surrogate stays rejected under forged code-unit reads');
+
+// A silent override of Array.prototype.entries/keys/values must not
+// truncate or reorder descriptor-backed JSON input. The encoder must read
+// indexed own descriptors rather than consult mutable iterator methods.
+const arrayTraversalMethodNames = ['entries', 'keys', 'values'];
+const arrayTraversalDescriptors = arrayTraversalMethodNames.map(
+  (name) => intrinsicGetOwnPropertyDescriptor(Array.prototype, name)
+);
+const forgedArrayTraversalCalls = [0, 0, 0];
+const arrayTraversalInput = { z: [{ gate: 'HOLD' }, '🚀', 7], a: [null, true] };
+const arrayTraversalExpectedBytes = canonicalBytes(arrayTraversalInput);
+const arrayTraversalExpectedDigest = digest(arrayTraversalInput);
+let arrayTraversalActualBytes;
+let arrayTraversalActualDigest;
+let arrayTraversalSparseError;
+let arrayTraversalExtraError;
+try {
+  for (let i = 0; i < arrayTraversalMethodNames.length; i += 1) {
+    intrinsicDefineProperty(Array.prototype, arrayTraversalMethodNames[i], {
+      configurable: true, writable: true,
+      value() {
+        forgedArrayTraversalCalls[i] += 1;
+        return [];
+      },
+    });
+  }
+  arrayTraversalActualBytes = canonicalBytes(arrayTraversalInput);
+  arrayTraversalActualDigest = digest(arrayTraversalInput);
+  try { canonicalBytes([0, , 2]); }
+  catch (error) { arrayTraversalSparseError = error; }
+  const extraArrayMember = [1, 2];
+  intrinsicDefineProperty(extraArrayMember, 'extra', {
+    configurable: true, enumerable: true, value: 'DENY',
+  });
+  try { canonicalBytes(extraArrayMember); }
+  catch (error) { arrayTraversalExtraError = error; }
+} finally {
+  for (let i = 0; i < arrayTraversalMethodNames.length; i += 1) {
+    intrinsicDefineProperty(Array.prototype, arrayTraversalMethodNames[i],
+                            arrayTraversalDescriptors[i]);
+  }
+}
+assert.deepEqual(forgedArrayTraversalCalls, [0, 0, 0],
+                 'mutable Array.entries/keys/values were never invoked');
+assert.deepEqual(arrayTraversalActualBytes, arrayTraversalExpectedBytes,
+                 'canonical bytes preserve all indexed and nested array members');
+assert.equal(arrayTraversalActualDigest, arrayTraversalExpectedDigest,
+             'framed digest preserves all indexed and nested array members');
+assert.match(arrayTraversalSparseError?.message ?? '', /sparse array/,
+             'sparse arrays remain rejected under forged traversal');
+assert.match(arrayTraversalExtraError?.message ?? '', /unsupported array property/,
+             'non-index array members remain rejected under forged traversal');
+
+// A silent Object.defineProperty forgery can corrupt internal snapshot arrays
+// by suppressing own index writes, without throwing or changing public APIs.
+// Combined with a no-op push, this must not drop any canonical JSON member.
+const snapshotForgeryTargets = [
+  [Object, 'defineProperty'],
+  [Array.prototype, 'push'],
+];
+const snapshotForgeryDescriptors = snapshotForgeryTargets.map(
+  ([target, key]) => intrinsicGetOwnPropertyDescriptor(target, key)
+);
+const snapshotForgeryCalls = [0, 0];
+const snapshotForgeryInput = { z: [{ gate: 'HOLD' }, '🚀', 7], a: [null, true] };
+const snapshotForgeryExpectedBytes = canonicalBytes(snapshotForgeryInput);
+const snapshotForgeryExpectedDigest = digest(snapshotForgeryInput);
+let snapshotForgeryBytes;
+let snapshotForgeryDigest;
+let snapshotForgerySparseError;
+let snapshotForgerySymbolError;
+try {
+  intrinsicDefineProperty(Object, 'defineProperty', {
+    configurable: true, writable: true,
+    value(target) {
+      snapshotForgeryCalls[0] += 1;
+      return target;
+    },
+  });
+  intrinsicDefineProperty(Array.prototype, 'push', {
+    configurable: true, writable: true,
+    value() {
+      snapshotForgeryCalls[1] += 1;
+      return this.length;
+    },
+  });
+  snapshotForgeryBytes = canonicalBytes(snapshotForgeryInput);
+  snapshotForgeryDigest = digest(snapshotForgeryInput);
+  try { canonicalBytes([0, , 2]); }
+  catch (error) { snapshotForgerySparseError = error; }
+  const ownSymbolSnapshot = { gate: 'HOLD' };
+  intrinsicDefineProperty(ownSymbolSnapshot, Symbol('extra'), {
+    configurable: true, enumerable: true, value: 'DENY',
+  });
+  try { canonicalBytes(ownSymbolSnapshot); }
+  catch (error) { snapshotForgerySymbolError = error; }
+} finally {
+  for (let i = 0; i < snapshotForgeryTargets.length; i += 1) {
+    const [target, key] = snapshotForgeryTargets[i];
+    intrinsicDefineProperty(target, key, snapshotForgeryDescriptors[i]);
+  }
+}
+assert.deepEqual(snapshotForgeryCalls, [0, 0],
+                 'mutable snapshot-construction entry points were never invoked');
+assert.deepEqual(snapshotForgeryBytes, snapshotForgeryExpectedBytes,
+                 'canonical snapshot preserves every key and array index');
+assert.equal(snapshotForgeryDigest, snapshotForgeryExpectedDigest,
+             'domain-framed SHA-256 preserves snapshot integrity');
+assert.match(snapshotForgerySparseError?.message ?? '', /sparse array/,
+             'snapshot forgery cannot make sparse arrays admissible');
+assert.match(snapshotForgerySymbolError?.message ?? '', /symbol object key/,
+             'snapshot forgery cannot drop symbol-named fields');
+
+// A late reassignment of the global Proxy constructor must never change the
+// verifier's captured native Proxy classifier. Deny a live hostile Proxy and
+// a revoked Proxy before inspecting any JavaScript-visible traps.
+const proxyGlobalDescriptor = intrinsicGetOwnPropertyDescriptor(globalThis, 'Proxy');
+let forgedProxyConstructorCalls = 0;
+let forbiddenProxyTraps = 0;
+const hostileGlobalProxy = new Proxy({ gate: 'HOLD' }, {
+  getPrototypeOf() {
+    forbiddenProxyTraps += 1;
+    throw new Error('hostile getPrototypeOf trap executed');
+  },
+  ownKeys() {
+    forbiddenProxyTraps += 1;
+    throw new Error('hostile ownKeys trap executed');
+  },
+  getOwnPropertyDescriptor() {
+    forbiddenProxyTraps += 1;
+    throw new Error('hostile descriptor trap executed');
+  },
+});
+const revokedGlobalProxy = Proxy.revocable({ gate: 'HOLD' }, {});
+revokedGlobalProxy.revoke();
+const proxyGlobalInput = { z: [{ gate: 'HOLD' }], a: 2 };
+const proxyGlobalExpectedBytes = canonicalBytes(proxyGlobalInput);
+const proxyGlobalExpectedDigest = digest(proxyGlobalInput);
+let proxyGlobalActualBytes;
+let proxyGlobalActualDigest;
+let proxyGlobalLiveError;
+let proxyGlobalRevokedError;
+try {
+  intrinsicDefineProperty(globalThis, 'Proxy', {
+    configurable: true, writable: true,
+    value: function forgedGlobalProxyConstructor() {
+      forgedProxyConstructorCalls += 1;
+      return { gate: 'GO' };
+    },
+  });
+  proxyGlobalActualBytes = canonicalBytes(proxyGlobalInput);
+  proxyGlobalActualDigest = digest(proxyGlobalInput);
+  try { canonicalBytes({ nested: hostileGlobalProxy }); }
+  catch (error) { proxyGlobalLiveError = error; }
+  try { canonicalBytes(revokedGlobalProxy.proxy); }
+  catch (error) { proxyGlobalRevokedError = error; }
+} finally {
+  intrinsicDefineProperty(globalThis, 'Proxy', proxyGlobalDescriptor);
+}
+assert.equal(forgedProxyConstructorCalls, 0,
+             'the verifier never called a replaced global Proxy constructor');
+assert.equal(forbiddenProxyTraps, 0,
+             'live Proxy rejection happened before hostile inspection traps');
+assert.deepEqual(proxyGlobalActualBytes, proxyGlobalExpectedBytes,
+                 'ordinary canonical JSON bytes survive Proxy constructor forgery');
+assert.equal(proxyGlobalActualDigest, proxyGlobalExpectedDigest,
+             'domain-framed SHA-256 survives Proxy constructor forgery');
+assert.match(proxyGlobalLiveError?.message ?? '', /Proxy/,
+             'nested live Proxy remains forbidden after constructor forgery');
+assert.match(proxyGlobalRevokedError?.message ?? '', /Proxy/,
+             'revoked Proxy remains forbidden after constructor forgery');
+
+// A silent WeakSet method forgery could suppress visited-reference tracking
+// without raising an error. Verify that pinned methods still reject cycles
+// and still accept shared but acyclic input after a plausible no-op override.
+const silentWeakSetMethods = ['has', 'add', 'delete'];
+const silentWeakSetDescriptors = silentWeakSetMethods.map(
+  (name) => intrinsicGetOwnPropertyDescriptor(WeakSet.prototype, name)
+);
+const silentWeakSetCalls = [0, 0, 0];
+const silentWeakSetChild = { gate: 'HOLD' };
+const silentWeakSetShared = { z: [silentWeakSetChild, silentWeakSetChild], a: 2 };
+const silentWeakSetExpectedBytes = canonicalBytes(silentWeakSetShared);
+const silentWeakSetExpectedDigest = digest(silentWeakSetShared);
+const silentWeakSetCycle = { gate: 'HOLD' };
+silentWeakSetCycle.self = silentWeakSetCycle;
+const silentWeakSetIndirectA = { gate: 'HOLD' };
+const silentWeakSetIndirectB = { parent: silentWeakSetIndirectA };
+silentWeakSetIndirectA.child = silentWeakSetIndirectB;
+let silentWeakSetBytes;
+let silentWeakSetDigest;
+let silentWeakSetDirectError;
+let silentWeakSetIndirectError;
+try {
+  intrinsicDefineProperty(WeakSet.prototype, 'has', {
+    configurable: true, writable: true,
+    value() { silentWeakSetCalls[0] += 1; return false; },
+  });
+  intrinsicDefineProperty(WeakSet.prototype, 'add', {
+    configurable: true, writable: true,
+    value() { silentWeakSetCalls[1] += 1; return this; },
+  });
+  intrinsicDefineProperty(WeakSet.prototype, 'delete', {
+    configurable: true, writable: true,
+    value() { silentWeakSetCalls[2] += 1; return true; },
+  });
+  silentWeakSetBytes = canonicalBytes(silentWeakSetShared);
+  silentWeakSetDigest = digest(silentWeakSetShared);
+  try { canonicalBytes(silentWeakSetCycle); }
+  catch (error) { silentWeakSetDirectError = error; }
+  try { canonicalBytes(silentWeakSetIndirectA); }
+  catch (error) { silentWeakSetIndirectError = error; }
+} finally {
+  for (let i = 0; i < silentWeakSetMethods.length; i += 1) {
+    intrinsicDefineProperty(WeakSet.prototype, silentWeakSetMethods[i],
+                            silentWeakSetDescriptors[i]);
+  }
+}
+assert.deepEqual(silentWeakSetCalls, [0, 0, 0],
+                 'the verifier never called silently forged WeakSet methods');
+assert.deepEqual(silentWeakSetBytes, silentWeakSetExpectedBytes,
+                 'shared acyclic objects retain exact canonical bytes');
+assert.equal(silentWeakSetDigest, silentWeakSetExpectedDigest,
+             'shared acyclic objects retain the exact SHA-256 digest');
+assert.match(silentWeakSetDirectError?.message ?? '', /cyclic JSON reference/,
+             'direct cycles remain rejected despite forged WeakSet tracking');
+assert.match(silentWeakSetIndirectError?.message ?? '', /cyclic JSON reference/,
+             'indirect cycles remain rejected despite forged WeakSet tracking');
+
+// A silent Hash.prototype forgery is harder to notice than a throwing
+// stub: update can discard bytes and digest can return plausible fake hex.
+// The verifier must continue to invoke the captured hash methods with the
+// live Hash instance for exact, domain-separated SHA-256 framing.
+const silentHashPrototype = intrinsicGetPrototypeOf(hashMethodProbe);
+const silentHashMethodNames = ['update', 'digest'];
+const silentHashDescriptors = silentHashMethodNames.map(
+  (name) => intrinsicGetOwnPropertyDescriptor(silentHashPrototype, name)
+);
+const silentHashCalls = [0, 0];
+const silentHashInput = { z: ['🚀', { gate: 'HOLD' }], a: 2 };
+const silentHashExpectedBytes = canonicalBytes(silentHashInput);
+const silentHashExpectedDigest = digest(silentHashInput);
+let silentHashBytes;
+let silentHashDigest;
+let silentHashUnsafeError;
+try {
+  intrinsicDefineProperty(silentHashPrototype, 'update', {
+    configurable: true, writable: true,
+    value() {
+      silentHashCalls[0] += 1;
+      return this;
+    },
+  });
+  intrinsicDefineProperty(silentHashPrototype, 'digest', {
+    configurable: true, writable: true,
+    value() {
+      silentHashCalls[1] += 1;
+      return '0'.repeat(64);
+    },
+  });
+  silentHashBytes = canonicalBytes(silentHashInput);
+  silentHashDigest = digest(silentHashInput);
+  try { canonicalBytes({ invalid: Number.MAX_SAFE_INTEGER + 1 }); }
+  catch (error) { silentHashUnsafeError = error; }
+} finally {
+  for (let i = 0; i < silentHashMethodNames.length; i += 1) {
+    intrinsicDefineProperty(silentHashPrototype, silentHashMethodNames[i],
+                            silentHashDescriptors[i]);
+  }
+}
+assert.deepEqual(silentHashCalls, [0, 0],
+                 'silently forged Hash methods were never called');
+assert.deepEqual(silentHashBytes, silentHashExpectedBytes,
+                 'canonical bytes remain stable under silent hash forgeries');
+assert.equal(silentHashDigest, silentHashExpectedDigest,
+             'SHA-256 domain framing remains stable under silent hash forgeries');
+assert.notEqual(silentHashDigest, '0'.repeat(64),
+                'a plausible all-zero forged digest cannot replace real SHA-256');
+assert.match(silentHashUnsafeError?.message ?? '', /safe range/,
+             'unsafe integers remain rejected under silent hash forgeries');
+
+// A late reassignment of globalThis.Buffer must not substitute a forged
+// constructor into the reference encoder or its domain-separated digest.
+// All Buffer operations needed by canonicalization are pinned before tests.
+const globalBufferDescriptor = intrinsicGetOwnPropertyDescriptor(globalThis, 'Buffer');
+const globalBufferInput = { z: [{ gate: 'HOLD' }, '🚀'], a: 2 };
+const globalBufferExpectedBytes = canonicalBytes(globalBufferInput);
+const globalBufferExpectedDigest = digest(globalBufferInput);
+let globalBufferForgeryCalls = 0;
+let globalBufferActualBytes;
+let globalBufferActualDigest;
+let globalBufferUnsafeError;
+let globalBufferSurrogateError;
+try {
+  intrinsicDefineProperty(globalThis, 'Buffer', {
+    configurable: true, writable: true,
+    value: function forgedGlobalBufferConstructor() {
+      globalBufferForgeryCalls += 1;
+      throw new Error('forged global Buffer constructor executed');
+    },
+  });
+  globalBufferActualBytes = canonicalBytes(globalBufferInput);
+  globalBufferActualDigest = digest(globalBufferInput);
+  try { canonicalBytes({ invalid: Number.MAX_SAFE_INTEGER + 1 }); }
+  catch (error) { globalBufferUnsafeError = error; }
+  try { canonicalBytes({ invalid: String.fromCharCode(0xd800) }); }
+  catch (error) { globalBufferSurrogateError = error; }
+} finally {
+  intrinsicDefineProperty(globalThis, 'Buffer', globalBufferDescriptor);
+}
+assert.equal(globalBufferForgeryCalls, 0,
+             'canonicalization never consulted a forged global Buffer constructor');
+assert.deepEqual(globalBufferActualBytes, globalBufferExpectedBytes,
+                 'canonical UTF-8 bytes survive global Buffer constructor replacement');
+assert.equal(globalBufferActualDigest, globalBufferExpectedDigest,
+             'length-framed domain-separated digest survives Buffer replacement');
+assert.match(globalBufferUnsafeError?.message ?? '', /safe range/,
+             'unsafe integers remain rejected with a replaced global Buffer');
+assert.match(globalBufferSurrogateError?.message ?? '', /surrogate/,
+             'unpaired surrogates remain rejected with a replaced global Buffer');
+
+// A silent Buffer framing forgery can return plausible but incorrect byte
+// lengths or suppress the eight-byte big-endian prefix without throwing.
+// The encoder must use methods captured before these post-init overrides.
+const silentBufferTargets = [
+  [Buffer, 'from'],
+  [Buffer, 'byteLength'],
+  [Buffer, 'alloc'],
+  [Buffer.prototype, 'writeBigUInt64BE'],
+];
+const silentBufferDescriptors = silentBufferTargets.map(
+  ([target, key]) => intrinsicGetOwnPropertyDescriptor(target, key)
+);
+const silentBufferCalls = [0, 0, 0, 0];
+const silentBufferInput = { z: [{ gate: 'HOLD' }, '🚀'], a: 'é' };
+const silentBufferExpectedBytes = canonicalBytes(silentBufferInput);
+const silentBufferExpectedDigest = digest(silentBufferInput);
+let silentBufferActualBytes;
+let silentBufferActualDigest;
+let silentBufferUnsafeError;
+let silentBufferNfcError;
+try {
+  intrinsicDefineProperty(Buffer, 'from', {
+    configurable: true, writable: true,
+    value() { silentBufferCalls[0] += 1; return silentBufferExpectedBytes; },
+  });
+  intrinsicDefineProperty(Buffer, 'byteLength', {
+    configurable: true, writable: true,
+    value() { silentBufferCalls[1] += 1; return 0; },
+  });
+  intrinsicDefineProperty(Buffer, 'alloc', {
+    configurable: true, writable: true,
+    value() { silentBufferCalls[2] += 1; return silentBufferExpectedBytes; },
+  });
+  intrinsicDefineProperty(Buffer.prototype, 'writeBigUInt64BE', {
+    configurable: true, writable: true,
+    value() { silentBufferCalls[3] += 1; return 8; },
+  });
+  silentBufferActualBytes = canonicalBytes(silentBufferInput);
+  silentBufferActualDigest = digest(silentBufferInput);
+  try { canonicalBytes({ invalid: Number.MAX_SAFE_INTEGER + 1 }); }
+  catch (error) { silentBufferUnsafeError = error; }
+  try { canonicalBytes({ invalid: 'e' + String.fromCharCode(0x0301) }); }
+  catch (error) { silentBufferNfcError = error; }
+} finally {
+  for (let i = 0; i < silentBufferTargets.length; i += 1) {
+    const [target, key] = silentBufferTargets[i];
+    intrinsicDefineProperty(target, key, silentBufferDescriptors[i]);
+  }
+}
+assert.deepEqual(silentBufferCalls, [0, 0, 0, 0],
+                 'silently forged Buffer framing functions were never invoked');
+assert.deepEqual(silentBufferActualBytes, silentBufferExpectedBytes,
+                 'canonical UTF-8 bytes survive silent Buffer method forgeries');
+assert.equal(silentBufferActualDigest, silentBufferExpectedDigest,
+             'big-endian length and domain-separated SHA-256 framing survive');
+assert.match(silentBufferUnsafeError?.message ?? '', /safe range/,
+             'unsafe integers remain rejected under silent Buffer forgeries');
+assert.match(silentBufferNfcError?.message ?? '', /non-NFC/,
+             'non-NFC Unicode remains rejected under silent Buffer forgeries');
+
+// A silent override of global String and BigInt can forge array-index
+// descriptor names or corrupt the eight-byte big-endian digest length.
+// The verifier must continue to use its captured conversion intrinsics.
+const silentConverterTargets = [
+  [globalThis, 'String'],
+  [globalThis, 'BigInt'],
+];
+const silentConverterDescriptors = silentConverterTargets.map(
+  ([target, key]) => intrinsicGetOwnPropertyDescriptor(target, key)
+);
+const silentConverterCalls = [0, 0];
+const silentConverterInput = { z: [{ gate: 'HOLD' }, '🚀', 7], a: [null, true] };
+const silentConverterExpectedBytes = canonicalBytes(silentConverterInput);
+const silentConverterExpectedDigest = digest(silentConverterInput);
+let silentConverterActualBytes;
+let silentConverterActualDigest;
+let silentConverterSparseError;
+let silentConverterUnsafeError;
+try {
+  intrinsicDefineProperty(globalThis, 'String', {
+    configurable: true, writable: true,
+    value: function forgedGlobalString() {
+      silentConverterCalls[0] += 1;
+      return '0';
+    },
+  });
+  intrinsicDefineProperty(globalThis, 'BigInt', {
+    configurable: true, writable: true,
+    value: function forgedGlobalBigInt() {
+      silentConverterCalls[1] += 1;
+      return 0n;
+    },
+  });
+  silentConverterActualBytes = canonicalBytes(silentConverterInput);
+  silentConverterActualDigest = digest(silentConverterInput);
+  try { canonicalBytes([0, , 2]); }
+  catch (error) { silentConverterSparseError = error; }
+  try { canonicalBytes({ invalid: Number.MAX_SAFE_INTEGER + 1 }); }
+  catch (error) { silentConverterUnsafeError = error; }
+} finally {
+  for (let i = 0; i < silentConverterTargets.length; i += 1) {
+    const [target, key] = silentConverterTargets[i];
+    intrinsicDefineProperty(target, key, silentConverterDescriptors[i]);
+  }
+}
+assert.deepEqual(silentConverterCalls, [0, 0],
+                 'silently forged global String/BigInt converters were never called');
+assert.deepEqual(silentConverterActualBytes, silentConverterExpectedBytes,
+                 'canonical array indices and JSON bytes survive converter spoofing');
+assert.equal(silentConverterActualDigest, silentConverterExpectedDigest,
+             'framed SHA-256 digest survives converter spoofing');
+assert.match(silentConverterSparseError?.message ?? '', /sparse array/,
+             'sparse arrays remain rejected under converter spoofing');
+assert.match(silentConverterUnsafeError?.message ?? '', /safe range/,
+             'unsafe integers remain rejected under converter spoofing');
+
+const negativeCorpus = JSON.parse(
+  readFileSync(new URL('../verification/contract-digest-v0-negative.json', import.meta.url), 'utf8')
+);
+assert.equal(negativeCorpus.profile, 'PALACO-CJSON-v0');
+assert.equal(negativeCorpus.cases.length, 10);
+const negativePatterns = {
+  non_integer: /non-integer/,
+  unsafe_integer: /safe range/,
+  non_nfc: /non-NFC/,
+  surrogate: /surrogate/,
+  depth: /nesting depth/,
+};
+for (const testCase of negativeCorpus.cases) {
+  let candidate;
+  if (testCase.kind === 'literal') {
+    candidate = testCase.value;
+  } else if (testCase.kind === 'nested_arrays' || testCase.kind === 'nested_objects') {
+    candidate = 0;
+    for (let i = 0; i < testCase.depth; i += 1) {
+      candidate = testCase.kind === 'nested_arrays' ? [candidate] : { child: candidate };
+    }
+  } else {
+    throw new Error('unknown negative vector kind: ' + testCase.kind);
+  }
+  assert.ok(Object.hasOwn(negativePatterns, testCase.reason), testCase.name);
+  assert.throws(() => canonicalBytes(candidate), negativePatterns[testCase.reason], testCase.name);
+}
+
+const rawVariants = JSON.parse(
+  readFileSync(new URL('../verification/contract-digest-v0-raw-variants.json', import.meta.url), 'utf8')
+);
+assert.equal(rawVariants.profile, fixture.profile);
+assert.equal(rawVariants.cases.length, 6);
+const pinned = new Map(fixture.vectors.map((vector) => [vector.name, vector]));
+for (const variant of rawVariants.cases) {
+  const expected = pinned.get(variant.reference);
+  assert.ok(expected, variant.name + ': expected reference');
+  // Curated version-controlled JSON only. JSON.parse does not reject duplicate keys.
+  const parsed = JSON.parse(variant.raw);
+  assert.deepEqual(parsed, expected.value, variant.name + ': parsed value');
+  assert.equal(intrinsicReflectApply(intrinsicBufferToString, canonicalBytes(parsed), ['hex']), expected.canonical_hex,
+               variant.name + ': canonical bytes');
+  assert.equal(digest(parsed), expected.sha256, variant.name + ': SHA-256');
+}
+
+console.log('PASS: 9 positive, 10 shared negative and 6 raw escape variants PALACO-CJSON-v0 vectors independently verified with Node.js; HOLD');
