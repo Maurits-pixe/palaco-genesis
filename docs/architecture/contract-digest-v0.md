@@ -224,6 +224,8 @@ The v211 regression replaces the global `WeakSet` constructor after the Node ver
 
 The v212 regression installs throwing inherited `toJSON` getters on `Object.prototype` and `Array.prototype` after verifier initialization. Descriptor-based canonicalization must avoid both getters, preserve exact canonical bytes and the SHA-256 digest, reject an own executable `toJSON` member as unsupported JSON data, and reject an own `toJSON` accessor without executing it. Original prototype descriptors are restored in `finally`. This demonstrates post-initialization resilience of the review-only verifier, not isolation from hostile code running in the same process.
 
+The v213 regression installs throwing inherited `Symbol.toPrimitive` getters on `Object.prototype` and `Array.prototype` after verifier initialization. Canonicalization must neither invoke them nor change canonical bytes or the domain-framed SHA-256 digest. An own executable `Symbol.toPrimitive` member must fail closed as a symbol-named key rather than disappear from the digest. The test restores original prototype descriptors in `finally` before assertions. The scope remains a review-only verifier, not a sandbox or proof about hostile code executing before initialization.
+
 ## Shared negative interoperability corpus
 
 `verification/contract-digest-v0-negative.json` defines ten invalid
