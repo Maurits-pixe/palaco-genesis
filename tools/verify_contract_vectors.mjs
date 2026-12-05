@@ -2637,6 +2637,62 @@ assert.match(silentBufferUnsafeError?.message ?? '', /safe range/,
 assert.match(silentBufferNfcError?.message ?? '', /non-NFC/,
              'non-NFC Unicode remains rejected under silent Buffer forgeries');
 
+// A silent override of global String and BigInt can forge array-index
+// descriptor names or corrupt the eight-byte big-endian digest length.
+// The verifier must continue to use its captured conversion intrinsics.
+const silentConverterTargets = [
+  [globalThis, 'String'],
+  [globalThis, 'BigInt'],
+];
+const silentConverterDescriptors = silentConverterTargets.map(
+  ([target, key]) => intrinsicGetOwnPropertyDescriptor(target, key)
+);
+const silentConverterCalls = [0, 0];
+const silentConverterInput = { z: [{ gate: 'HOLD' }, '🚀', 7], a: [null, true] };
+const silentConverterExpectedBytes = canonicalBytes(silentConverterInput);
+const silentConverterExpectedDigest = digest(silentConverterInput);
+let silentConverterActualBytes;
+let silentConverterActualDigest;
+let silentConverterSparseError;
+let silentConverterUnsafeError;
+try {
+  intrinsicDefineProperty(globalThis, 'String', {
+    configurable: true, writable: true,
+    value: function forgedGlobalString() {
+      silentConverterCalls[0] += 1;
+      return '0';
+    },
+  });
+  intrinsicDefineProperty(globalThis, 'BigInt', {
+    configurable: true, writable: true,
+    value: function forgedGlobalBigInt() {
+      silentConverterCalls[1] += 1;
+      return 0n;
+    },
+  });
+  silentConverterActualBytes = canonicalBytes(silentConverterInput);
+  silentConverterActualDigest = digest(silentConverterInput);
+  try { canonicalBytes([0, , 2]); }
+  catch (error) { silentConverterSparseError = error; }
+  try { canonicalBytes({ invalid: Number.MAX_SAFE_INTEGER + 1 }); }
+  catch (error) { silentConverterUnsafeError = error; }
+} finally {
+  for (let i = 0; i < silentConverterTargets.length; i += 1) {
+    const [target, key] = silentConverterTargets[i];
+    intrinsicDefineProperty(target, key, silentConverterDescriptors[i]);
+  }
+}
+assert.deepEqual(silentConverterCalls, [0, 0],
+                 'silently forged global String/BigInt converters were never called');
+assert.deepEqual(silentConverterActualBytes, silentConverterExpectedBytes,
+                 'canonical array indices and JSON bytes survive converter spoofing');
+assert.equal(silentConverterActualDigest, silentConverterExpectedDigest,
+             'framed SHA-256 digest survives converter spoofing');
+assert.match(silentConverterSparseError?.message ?? '', /sparse array/,
+             'sparse arrays remain rejected under converter spoofing');
+assert.match(silentConverterUnsafeError?.message ?? '', /safe range/,
+             'unsafe integers remain rejected under converter spoofing');
+
 const negativeCorpus = JSON.parse(
   readFileSync(new URL('../verification/contract-digest-v0-negative.json', import.meta.url), 'utf8')
 );
