@@ -12,6 +12,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from cryptography import x509
+from cryptography.hazmat.primitives.asymmetric import ec, rsa, padding
 from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.x509 import ocsp
@@ -92,7 +93,18 @@ def verify_pinned_issuer_ocsp_and_crl(
             raise ValueError("unsupported-ocsp-signature-hash")
         root_key = root.public_key()
         # Shared v2.8 crypto policy: ECDSA P-256 or RSA >=3072 with SHA256.
-        gate._verify_signed_object(response, root_key)
+        if isinstance(root_key, ec.EllipticCurvePublicKey):
+            if not isinstance(root_key.curve, ec.SECP256R1):
+                raise ValueError("unsupported-ocsp-ca-curve")
+            root_key.verify(response.signature, response.tbs_response_bytes,
+                            ec.ECDSA(hashes.SHA256()))
+        elif isinstance(root_key, rsa.RSAPublicKey):
+            if root_key.key_size < 3072:
+                raise ValueError("weak-ocsp-ca-rsa-key")
+            root_key.verify(response.signature, response.tbs_response_bytes,
+                            padding.PKCS1v15(), hashes.SHA256())
+        else:
+            raise ValueError("unsupported-ocsp-ca-public-key")
     except (ValueError, InvalidSignature, TypeError, OverflowError,
             x509.ExtensionNotFound, AttributeError) as exc:
         return _deny("invalid-ocsp-response-" + str(exc))
