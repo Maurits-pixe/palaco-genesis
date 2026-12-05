@@ -2201,6 +2201,62 @@ assert.match(forgedShapeUnsafeError?.message ?? '', /safe range/,
 assert.match(forgedShapeCustomPrototypeError?.message ?? '', /unsupported array property/,
              'non-index array members remain rejected under forged shape inspection');
 
+// A silent Unicode intrinsic forgery is distinct from a throwing stub:
+// bogus normalization, UTF-16 codes, and scalar values must never make
+// malformed input admissible or reorder otherwise valid canonical JSON.
+const silentUnicodeMethods = ['normalize', 'charCodeAt', 'codePointAt'];
+const silentUnicodeDescriptors = silentUnicodeMethods.map(
+  (name) => intrinsicGetOwnPropertyDescriptor(String.prototype, name)
+);
+const silentUnicodeCalls = [0, 0, 0];
+const silentUnicodeInput = { z: 'é', '\uE000': 1, '🚀': 2 };
+const silentUnicodeExpectedBytes = canonicalBytes(silentUnicodeInput);
+const silentUnicodeExpectedDigest = digest(silentUnicodeInput);
+let silentUnicodeActualBytes;
+let silentUnicodeActualDigest;
+let silentUnicodeNfcError;
+let silentUnicodeHighSurrogateError;
+let silentUnicodeLowSurrogateError;
+try {
+  intrinsicDefineProperty(String.prototype, 'normalize', {
+    configurable: true, writable: true,
+    value() { silentUnicodeCalls[0] += 1; return 'forged-nfc'; },
+  });
+  intrinsicDefineProperty(String.prototype, 'charCodeAt', {
+    configurable: true, writable: true,
+    value() { silentUnicodeCalls[1] += 1; return 0x41; },
+  });
+  intrinsicDefineProperty(String.prototype, 'codePointAt', {
+    configurable: true, writable: true,
+    value() { silentUnicodeCalls[2] += 1; return 0x41; },
+  });
+  silentUnicodeActualBytes = canonicalBytes(silentUnicodeInput);
+  silentUnicodeActualDigest = digest(silentUnicodeInput);
+  try { canonicalBytes({ invalid: 'e' + String.fromCharCode(0x0301) }); }
+  catch (error) { silentUnicodeNfcError = error; }
+  try { canonicalBytes({ invalid: String.fromCharCode(0xd800) }); }
+  catch (error) { silentUnicodeHighSurrogateError = error; }
+  try { canonicalBytes({ invalid: String.fromCharCode(0xdc00) }); }
+  catch (error) { silentUnicodeLowSurrogateError = error; }
+} finally {
+  for (let i = 0; i < silentUnicodeMethods.length; i += 1) {
+    intrinsicDefineProperty(String.prototype, silentUnicodeMethods[i],
+                            silentUnicodeDescriptors[i]);
+  }
+}
+assert.deepEqual(silentUnicodeCalls, [0, 0, 0],
+                 'silently forged public Unicode methods were never invoked');
+assert.deepEqual(silentUnicodeActualBytes, silentUnicodeExpectedBytes,
+                 'canonical Unicode bytes survive silent method forgeries');
+assert.equal(silentUnicodeActualDigest, silentUnicodeExpectedDigest,
+             'SHA-256 digest survives silent Unicode method forgeries');
+assert.match(silentUnicodeNfcError?.message ?? '', /non-NFC/,
+             'decomposed Unicode stays rejected under forged normalization');
+assert.match(silentUnicodeHighSurrogateError?.message ?? '', /surrogate/,
+             'unpaired high surrogate stays rejected under forged code-unit reads');
+assert.match(silentUnicodeLowSurrogateError?.message ?? '', /surrogate/,
+             'unpaired low surrogate stays rejected under forged code-unit reads');
+
 const negativeCorpus = JSON.parse(
   readFileSync(new URL('../verification/contract-digest-v0-negative.json', import.meta.url), 'utf8')
 );
