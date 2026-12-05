@@ -2257,6 +2257,58 @@ assert.match(silentUnicodeHighSurrogateError?.message ?? '', /surrogate/,
 assert.match(silentUnicodeLowSurrogateError?.message ?? '', /surrogate/,
              'unpaired low surrogate stays rejected under forged code-unit reads');
 
+// A silent override of Array.prototype.entries/keys/values must not
+// truncate or reorder descriptor-backed JSON input. The encoder must read
+// indexed own descriptors rather than consult mutable iterator methods.
+const arrayTraversalMethodNames = ['entries', 'keys', 'values'];
+const arrayTraversalDescriptors = arrayTraversalMethodNames.map(
+  (name) => intrinsicGetOwnPropertyDescriptor(Array.prototype, name)
+);
+const forgedArrayTraversalCalls = [0, 0, 0];
+const arrayTraversalInput = { z: [{ gate: 'HOLD' }, '🚀', 7], a: [null, true] };
+const arrayTraversalExpectedBytes = canonicalBytes(arrayTraversalInput);
+const arrayTraversalExpectedDigest = digest(arrayTraversalInput);
+let arrayTraversalActualBytes;
+let arrayTraversalActualDigest;
+let arrayTraversalSparseError;
+let arrayTraversalExtraError;
+try {
+  for (let i = 0; i < arrayTraversalMethodNames.length; i += 1) {
+    intrinsicDefineProperty(Array.prototype, arrayTraversalMethodNames[i], {
+      configurable: true, writable: true,
+      value() {
+        forgedArrayTraversalCalls[i] += 1;
+        return [];
+      },
+    });
+  }
+  arrayTraversalActualBytes = canonicalBytes(arrayTraversalInput);
+  arrayTraversalActualDigest = digest(arrayTraversalInput);
+  try { canonicalBytes([0, , 2]); }
+  catch (error) { arrayTraversalSparseError = error; }
+  const extraArrayMember = [1, 2];
+  intrinsicDefineProperty(extraArrayMember, 'extra', {
+    configurable: true, enumerable: true, value: 'DENY',
+  });
+  try { canonicalBytes(extraArrayMember); }
+  catch (error) { arrayTraversalExtraError = error; }
+} finally {
+  for (let i = 0; i < arrayTraversalMethodNames.length; i += 1) {
+    intrinsicDefineProperty(Array.prototype, arrayTraversalMethodNames[i],
+                            arrayTraversalDescriptors[i]);
+  }
+}
+assert.deepEqual(forgedArrayTraversalCalls, [0, 0, 0],
+                 'mutable Array.entries/keys/values were never invoked');
+assert.deepEqual(arrayTraversalActualBytes, arrayTraversalExpectedBytes,
+                 'canonical bytes preserve all indexed and nested array members');
+assert.equal(arrayTraversalActualDigest, arrayTraversalExpectedDigest,
+             'framed digest preserves all indexed and nested array members');
+assert.match(arrayTraversalSparseError?.message ?? '', /sparse array/,
+             'sparse arrays remain rejected under forged traversal');
+assert.match(arrayTraversalExtraError?.message ?? '', /unsupported array property/,
+             'non-index array members remain rejected under forged traversal');
+
 const negativeCorpus = JSON.parse(
   readFileSync(new URL('../verification/contract-digest-v0-negative.json', import.meta.url), 'utf8')
 );
