@@ -41,6 +41,7 @@ const intrinsicNumberIsSafeInteger = Number.isSafeInteger;
 const intrinsicMathMax = Math.max;
 const intrinsicBufferByteLength = Buffer.byteLength;
 const intrinsicBufferFrom = Buffer.from;
+const intrinsicBufferToString = Buffer.prototype.toString;
 const intrinsicBufferAlloc = Buffer.alloc;
 const intrinsicWriteBigUInt64BE = Buffer.prototype.writeBigUInt64BE;
 const intrinsicBigIntConverter = BigInt;
@@ -261,10 +262,10 @@ function digest(value) {
 }
 
 assert.equal(fixture.profile, 'PALACO-CJSON-v0');
-assert.equal(DOMAIN.toString('hex'), fixture.domain_hex);
+assert.equal(intrinsicReflectApply(intrinsicBufferToString, DOMAIN, ['hex']), fixture.domain_hex);
 assert.equal(fixture.vectors.length, 9);
 for (const vector of fixture.vectors) {
-  assert.equal(canonicalBytes(vector.value).toString('hex'), vector.canonical_hex, vector.name + ' bytes');
+  assert.equal(intrinsicReflectApply(intrinsicBufferToString, canonicalBytes(vector.value), ['hex']), vector.canonical_hex, vector.name + ' bytes');
   assert.equal(digest(vector.value), vector.sha256, vector.name + ' digest');
 }
 // Independently reconstruct the complete SHA-256 framed input from the
@@ -1906,6 +1907,44 @@ assert.match(stringTagOwnSymbolError?.message ?? '', /symbol object key/,
 assert.match(stringTagCycleError?.message ?? '', /cyclic JSON reference/,
              'cycle detection remains fail-closed under inherited string tags');
 
+// A late replacement of Buffer.prototype.toString must never change
+// the hex encodings used to independently check canonical vector bytes.
+const bufferHexDescriptor = intrinsicGetOwnPropertyDescriptor(Buffer.prototype, 'toString');
+const bufferHexInput = { z: ['🚀', 7], a: 'é' };
+const bufferHexExpected = intrinsicReflectApply(
+  intrinsicBufferToString, canonicalBytes(bufferHexInput), ['hex']
+);
+const bufferHexExpectedDigest = digest(bufferHexInput);
+let hostileBufferHexCalls = 0;
+let bufferHexActual;
+let bufferHexDigest;
+let bufferHexInvalidError;
+try {
+  intrinsicDefineProperty(Buffer.prototype, 'toString', {
+    configurable: true, writable: true,
+    value() {
+      hostileBufferHexCalls += 1;
+      throw new Error('mutated Buffer.prototype.toString executed');
+    },
+  });
+  bufferHexActual = intrinsicReflectApply(
+    intrinsicBufferToString, canonicalBytes(bufferHexInput), ['hex']
+  );
+  bufferHexDigest = digest(bufferHexInput);
+  try { canonicalBytes({ invalid: undefined }); }
+  catch (error) { bufferHexInvalidError = error; }
+} finally {
+  intrinsicDefineProperty(Buffer.prototype, 'toString', bufferHexDescriptor);
+}
+assert.equal(hostileBufferHexCalls, 0,
+             'hex comparisons must never call mutable Buffer.prototype.toString');
+assert.equal(bufferHexActual, bufferHexExpected,
+             'canonical byte hex retains its exact encoding');
+assert.equal(bufferHexDigest, bufferHexExpectedDigest,
+             'SHA-256 digest remains stable after buffer hex method replacement');
+assert.match(bufferHexInvalidError?.message ?? '', /unsupported canonical JSON/,
+             'invalid JSON data is still rejected during buffer hex mutation');
+
 const negativeCorpus = JSON.parse(
   readFileSync(new URL('../verification/contract-digest-v0-negative.json', import.meta.url), 'utf8')
 );
@@ -1946,7 +1985,7 @@ for (const variant of rawVariants.cases) {
   // Curated version-controlled JSON only. JSON.parse does not reject duplicate keys.
   const parsed = JSON.parse(variant.raw);
   assert.deepEqual(parsed, expected.value, variant.name + ': parsed value');
-  assert.equal(canonicalBytes(parsed).toString('hex'), expected.canonical_hex,
+  assert.equal(intrinsicReflectApply(intrinsicBufferToString, canonicalBytes(parsed), ['hex']), expected.canonical_hex,
                variant.name + ': canonical bytes');
   assert.equal(digest(parsed), expected.sha256, variant.name + ': SHA-256');
 }
