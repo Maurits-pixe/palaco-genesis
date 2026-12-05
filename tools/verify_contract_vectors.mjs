@@ -1785,6 +1785,68 @@ assert.match(primitiveHookOwnSymbolError?.message ?? '', /symbol object key/,
 assert.match(primitiveHookInvalidError?.message ?? '', /unsupported canonical JSON/,
              'unsupported members stay rejected under inherited coercion hooks');
 
+// A late inherited toString/valueOf accessor must not execute while encoding
+// ordinary JSON arrays and records. Own callable conversion members are
+// unsupported JSON data and must never disappear silently from the digest.
+const conversionHookNames = ['toString', 'valueOf'];
+const conversionHookTargets = [Object.prototype, Array.prototype];
+const conversionHookDescriptors = conversionHookTargets.map((prototype) =>
+  conversionHookNames.map((name) => intrinsicGetOwnPropertyDescriptor(prototype, name))
+);
+const hostileConversionHookCalls = [[0, 0], [0, 0]];
+const conversionHookInput = { z: [1, { gate: 'HOLD' }], a: 'é' };
+const conversionHookExpectedBytes = canonicalBytes(conversionHookInput);
+const conversionHookExpectedDigest = digest(conversionHookInput);
+let conversionHookActualBytes;
+let conversionHookActualDigest;
+let conversionHookOwnFunctionError;
+let conversionHookOwnAccessorError;
+try {
+  for (let i = 0; i < conversionHookTargets.length; i += 1) {
+    for (let j = 0; j < conversionHookNames.length; j += 1) {
+      intrinsicDefineProperty(conversionHookTargets[i], conversionHookNames[j], {
+        configurable: true,
+        get() {
+          hostileConversionHookCalls[i][j] += 1;
+          throw new Error('inherited conversion getter executed');
+        },
+      });
+    }
+  }
+  conversionHookActualBytes = canonicalBytes(conversionHookInput);
+  conversionHookActualDigest = digest(conversionHookInput);
+  try { canonicalBytes({ valueOf() { return 'GO'; } }); }
+  catch (error) { conversionHookOwnFunctionError = error; }
+  const ownConversionAccessor = {};
+  intrinsicDefineProperty(ownConversionAccessor, 'toString', {
+    configurable: true, enumerable: true,
+    get() { throw new Error('own conversion accessor executed'); },
+  });
+  try { canonicalBytes(ownConversionAccessor); }
+  catch (error) { conversionHookOwnAccessorError = error; }
+} finally {
+  for (let i = 0; i < conversionHookTargets.length; i += 1) {
+    for (let j = 0; j < conversionHookNames.length; j += 1) {
+      const descriptor = conversionHookDescriptors[i][j];
+      if (descriptor) {
+        intrinsicDefineProperty(conversionHookTargets[i], conversionHookNames[j], descriptor);
+      } else {
+        delete conversionHookTargets[i][conversionHookNames[j]];
+      }
+    }
+  }
+}
+assert.deepEqual(hostileConversionHookCalls, [[0, 0], [0, 0]],
+                 'inherited toString and valueOf getters never execute');
+assert.deepEqual(conversionHookActualBytes, conversionHookExpectedBytes,
+                 'inherited conversion hooks cannot alter canonical JSON bytes');
+assert.equal(conversionHookActualDigest, conversionHookExpectedDigest,
+             'inherited conversion hooks cannot alter the SHA-256 digest');
+assert.match(conversionHookOwnFunctionError?.message ?? '', /unsupported canonical JSON/,
+             'own executable valueOf must be rejected as non-JSON data');
+assert.match(conversionHookOwnAccessorError?.message ?? '', /object accessor/,
+             'own toString accessor must be rejected without execution');
+
 const negativeCorpus = JSON.parse(
   readFileSync(new URL('../verification/contract-digest-v0-negative.json', import.meta.url), 'utf8')
 );
