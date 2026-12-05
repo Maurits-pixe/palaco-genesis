@@ -370,7 +370,7 @@ assert.equal(digest(specialKeys), createHash('sha256')
 const multibyteValue = { symbol: String.fromCodePoint(0x1f680) };
 const multibytePayload = canonicalBytes(multibyteValue);
 assert.equal(multibytePayload.length, 17, 'canonical UTF-8 byte length');
-assert.equal(multibytePayload.toString('utf8').length, 15,
+assert.equal(intrinsicReflectApply(intrinsicBufferToString, multibytePayload, ['utf8']).length, 15,
              'UTF-16 string length must not be used for SHA-256 framing');
 const multibyteFrame = Buffer.from('0000000000000011', 'hex');
 const manuallyFramedDigest = createHash('sha256')
@@ -389,10 +389,10 @@ const negativeZero = JSON.parse('{"counter":-0}');
 const positiveZero = JSON.parse('{"counter":0}');
 assert.ok(Object.is(negativeZero.counter, -0),
           'fixture retains the JavaScript negative-zero value');
-assert.equal(canonicalBytes(negativeZero).toString('utf8'), '{"counter":0}');
+assert.equal(intrinsicReflectApply(intrinsicBufferToString, canonicalBytes(negativeZero), ['utf8']), '{"counter":0}');
 assert.equal(digest(negativeZero), digest(positiveZero),
              'integer negative zero and zero must have matching digests');
-assert.equal(canonicalBytes({ counter: 0 }).toString('utf8'), '{"counter":0}');
+assert.equal(intrinsicReflectApply(intrinsicBufferToString, canonicalBytes({ counter: 0 }), ['utf8']), '{"counter":0}');
 assert.throws(() => canonicalBytes({ counter: -0.5 }), /non-integer/,
               'nonintegral negative decimals cannot enter the digest');
 assert.deepEqual(canonicalBytes({ b: -Number.MAX_SAFE_INTEGER, a: -0 }),
@@ -403,8 +403,8 @@ assert.deepEqual(canonicalBytes({ b: -Number.MAX_SAFE_INTEGER, a: -0 }),
 assert.notEqual(digest({ items: ['HOLD', 'DENY', 0] }),
                 digest({ items: ['DENY', 'HOLD', 0] }),
                 'array reordering changes the canonical digest');
-assert.equal(canonicalBytes({ flag: true }).toString('utf8'), '{"flag":true}');
-assert.equal(canonicalBytes({ flag: 1 }).toString('utf8'), '{"flag":1}');
+assert.equal(intrinsicReflectApply(intrinsicBufferToString, canonicalBytes({ flag: true }), ['utf8']), '{"flag":true}');
+assert.equal(intrinsicReflectApply(intrinsicBufferToString, canonicalBytes({ flag: 1 }), ['utf8']), '{"flag":1}');
 assert.notEqual(digest({ flag: true }), digest({ flag: 1 }),
                 'boolean true is not integer one');
 assert.notEqual(digest({ flag: false }), digest({ flag: 0 }),
@@ -1944,6 +1944,40 @@ assert.equal(bufferHexDigest, bufferHexExpectedDigest,
              'SHA-256 digest remains stable after buffer hex method replacement');
 assert.match(bufferHexInvalidError?.message ?? '', /unsupported canonical JSON/,
              'invalid JSON data is still rejected during buffer hex mutation');
+
+// A silent, forged Buffer.prototype.toString must not rewrite UTF-8 checks.
+// This complements the v216 throwing-method test: the replacement returns
+// plausible but incorrect JSON text, so only pinned method references detect it.
+const bufferUtf8Descriptor = intrinsicGetOwnPropertyDescriptor(Buffer.prototype, 'toString');
+const bufferUtf8Input = { z: ['🚀', 7], a: 'é' };
+const bufferUtf8Expected = intrinsicReflectApply(
+  intrinsicBufferToString, canonicalBytes(bufferUtf8Input), ['utf8']
+);
+const bufferUtf8ExpectedDigest = digest(bufferUtf8Input);
+let forgedBufferToStringCalls = 0;
+let bufferUtf8Actual;
+let bufferUtf8ActualDigest;
+try {
+  intrinsicDefineProperty(Buffer.prototype, 'toString', {
+    configurable: true, writable: true,
+    value() {
+      forgedBufferToStringCalls += 1;
+      return '{"forged":"GO"}';
+    },
+  });
+  bufferUtf8Actual = intrinsicReflectApply(
+    intrinsicBufferToString, canonicalBytes(bufferUtf8Input), ['utf8']
+  );
+  bufferUtf8ActualDigest = digest(bufferUtf8Input);
+} finally {
+  intrinsicDefineProperty(Buffer.prototype, 'toString', bufferUtf8Descriptor);
+}
+assert.equal(forgedBufferToStringCalls, 0,
+             'the verifier must not consult a forged public Buffer toString');
+assert.equal(bufferUtf8Actual, bufferUtf8Expected,
+             'canonical UTF-8 vector comparison cannot be silently rewritten');
+assert.equal(bufferUtf8ActualDigest, bufferUtf8ExpectedDigest,
+             'domain-framed SHA-256 digest remains stable under UTF-8 spoofing');
 
 const negativeCorpus = JSON.parse(
   readFileSync(new URL('../verification/contract-digest-v0-negative.json', import.meta.url), 'utf8')
