@@ -16,6 +16,7 @@ on:
       - "tools/rfc3161_envelope_preflight.py"
       - "tools/rfc3161_tstinfo_preflight.py"
       - "tools/rfc3161_cms_signer_verification.py"
+      - "tools/rfc3161_tsa_certificate_gate.py"
       - "tools/sampling_handoff_receipt_ledger.py"
       - "tests/test_review_session_ledger_succession.py"
       - "tests/test_review_session_succession_evidence.py"
@@ -28,6 +29,7 @@ on:
       - "tests/test_rfc3161_envelope_preflight.py"
       - "tests/test_rfc3161_tstinfo_preflight.py"
       - "tests/test_rfc3161_cms_signer_verification.py"
+      - "tests/test_rfc3161_tsa_certificate_gate.py"
       - ".github/workflows/session-ledger-security.yml"
   workflow_dispatch:
 
@@ -47,7 +49,7 @@ jobs:
           python-version: "3.12"
       - name: Install verifier cryptography dependency
         run: python -m pip install "cryptography>=43,<47"
-      - name: Run v1.7–v2.7 security regressions
+      - name: Run v1.7–v2.8 security regressions
         run: |
           python -m unittest discover -s tests -p 'test_review_session_ledger_succession.py' -v
           python -m unittest discover -s tests -p 'test_review_session_succession_evidence.py' -v
@@ -60,3 +62,4 @@ jobs:
           python -m unittest discover -s tests -p 'test_rfc3161_envelope_preflight.py' -v
           python -m unittest discover -s tests -p 'test_rfc3161_tstinfo_preflight.py' -v
           python -m unittest discover -s tests -p 'test_rfc3161_cms_signer_verification.py' -v
+          python -m unittest discover -s tests -p 'test_rfc3161_tsa_certificate_gate.py' -v
