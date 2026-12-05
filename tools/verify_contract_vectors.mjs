@@ -1290,7 +1290,7 @@ const unicodeGuardDescriptors = unicodeGuardMethods.map(
   (name) => intrinsicGetOwnPropertyDescriptor(String.prototype, name)
 );
 const unicodeGuardCalls = [0, 0, 0];
-const unicodeGuardInput = { z: 'é', '\uE000': 1, '🚀': 2 };
+const unicodeGuardInput = { z: 'é', [String.fromCodePoint(0xe000)]: 1, '🚀': 2 };
 let unicodeGuardBytes;
 let unicodeGuardDigest;
 let unicodeGuardNfcError;
@@ -1307,16 +1307,16 @@ try {
   }
   unicodeGuardBytes = canonicalBytes(unicodeGuardInput);
   unicodeGuardDigest = digest(unicodeGuardInput);
-  try { canonicalBytes({ invalid: 'e\\u0301' }); }
+  try { canonicalBytes({ invalid: 'e' + String.fromCharCode(0x0301) }); }
   catch (error) { unicodeGuardNfcError = error; }
-  try { canonicalBytes({ invalid: '\\ud800' }); }
+  try { canonicalBytes({ invalid: String.fromCharCode(0xd800) }); }
   catch (error) { unicodeGuardSurrogateError = error; }
 } finally {
   for (let i = 0; i < unicodeGuardMethods.length; i += 1) {
     intrinsicDefineProperty(String.prototype, unicodeGuardMethods[i], unicodeGuardDescriptors[i]);
   }
 }
-const unicodeGuardExpected = Buffer.from('{"z":"é","\\uE000":1,"🚀":2}', 'utf8');
+const unicodeGuardExpected = Buffer.from('{"z":"é","' + String.fromCodePoint(0xe000) + '":1,"🚀":2}', 'utf8');
 assert.deepEqual(unicodeGuardCalls, [0, 0, 0],
                  'the verifier never called mutable Unicode methods');
 assert.deepEqual(unicodeGuardBytes, unicodeGuardExpected,
