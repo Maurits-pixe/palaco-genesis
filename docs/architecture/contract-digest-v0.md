@@ -204,6 +204,8 @@ The follow-on regression mutates both `Reflect.apply` and `Function.prototype.ap
 
 The next negative regression replaces `Object.defineProperty`, `Object.getOwnPropertyDescriptor` and `Reflect.ownKeys` *after* the Node verifier captures the corresponding intrinsic references. The regression requires that no hostile override is called, valid canonical JSON bytes and the domain-framed SHA-256 digest remain stable, and invalid object values and sparse arrays still fail closed. The original property descriptors are restored in `finally` before test assertions. This is post-initialization tampering resistance for review-only verification, **not** a sandbox or proof about a compromised initialization environment.
 
+The follow-on **shape-guard mutation** regression replaces `Object.getPrototypeOf`, `Object.hasOwn`, `Array.isArray` and `Number.isSafeInteger` after the verifier has captured their original function references. It verifies canonical JSON byte equality, stable domain-framed SHA-256 digests, rejection of unsupported object members and sparse arrays, and zero calls to the hostile replacement functions. Property descriptors are restored in `finally`. This evaluates only post-initialization tampering in a review-only verifier and does not attest or sandbox hostile initialization.
+
 ## Shared negative interoperability corpus
 
 `verification/contract-digest-v0-negative.json` defines ten invalid
