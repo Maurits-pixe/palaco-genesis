@@ -222,6 +222,8 @@ The v210 regression replaces the global `String` and `BigInt` converters after t
 
 The v211 regression replaces the global `WeakSet` constructor after the Node verifier captures the original constructor. It requires zero calls to the replacement, unchanged canonical UTF-8 bytes and SHA-256 digests for repeated shared (acyclic) data, and fail-closed rejection of cyclic references and unsupported JSON members. The global property descriptor is restored in `finally` before assertions. The test addresses post-initialization replacement of the constructor binding, not a compromised initialization environment or complete process isolation.
 
+The v212 regression installs throwing inherited `toJSON` getters on `Object.prototype` and `Array.prototype` after verifier initialization. Descriptor-based canonicalization must avoid both getters, preserve exact canonical bytes and the SHA-256 digest, reject an own executable `toJSON` member as unsupported JSON data, and reject an own `toJSON` accessor without executing it. Original prototype descriptors are restored in `finally`. This demonstrates post-initialization resilience of the review-only verifier, not isolation from hostile code running in the same process.
+
 ## Shared negative interoperability corpus
 
 `verification/contract-digest-v0-negative.json` defines ten invalid
