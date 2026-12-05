@@ -236,6 +236,8 @@ The v217 regression closes five remaining direct `Buffer.prototype.toString('utf
 
 The v218 regression silently replaces `Array.prototype.sort` with a no-op after verifier initialization. It checks that the original captured sort still orders JSON object keys by Unicode scalar value, including BMP and astral keys, without invoking the replacement; canonical UTF-8 bytes and domain-framed SHA-256 digests must match pre-mutation references. Non-enumerable hidden members must still fail closed. The original property descriptor is restored in `finally`. This test covers post-initialization tampering in a review-only verifier, not full Node-process isolation.
 
+The v219 regression installs throwing inherited getters for `constructor`, `__proto__`, and `prototype` on `Object.prototype` after verifier initialization. It checks that an object with those names as *own* JSON data fields retains its exact canonical UTF-8 bytes and domain-framed SHA-256 digest; no hostile getter may execute, unsupported JSON data must still fail closed, and no global prototype pollution may occur. All original property descriptors are restored in `finally` before assertions. The test addresses post-initialization prototype changes in a review-only verifier, not full Node process isolation.
+
 ## Shared negative interoperability corpus
 
 `verification/contract-digest-v0-negative.json` defines ten invalid
