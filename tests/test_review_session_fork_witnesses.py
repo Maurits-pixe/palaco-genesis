@@ -129,6 +129,13 @@ class IndependentForkWitnessTests(unittest.TestCase):
         self.assertEqual(out["reason"],
                          "unverified-or-nonconflicting-fork-duplicate-successor-claim-not-independent")
 
+    def test_same_public_key_under_two_witness_ids_denied(self):
+        duplicate_keys = {"alice": self.public["alice"], "bob": self.public["alice"]}
+        signed = [dict(x) for x in self.signatures]
+        signed[1]["signature_hex"] = signed[0]["signature_hex"]
+        result = self.check(signatures=signed, keys=duplicate_keys)
+        self.assertEqual(result["reason"], "duplicate-fork-witness-public-key")
+
     def test_wrong_signature_types_fail_closed(self):
         out = self.check(signatures=[{"witness_id": "alice", "signature_hex": 42},
                                      self.signatures[1]])
