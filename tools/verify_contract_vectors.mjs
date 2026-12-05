@@ -2537,6 +2537,46 @@ assert.notEqual(silentHashDigest, '0'.repeat(64),
 assert.match(silentHashUnsafeError?.message ?? '', /safe range/,
              'unsafe integers remain rejected under silent hash forgeries');
 
+// A late reassignment of globalThis.Buffer must not substitute a forged
+// constructor into the reference encoder or its domain-separated digest.
+// All Buffer operations needed by canonicalization are pinned before tests.
+const globalBufferDescriptor = intrinsicGetOwnPropertyDescriptor(globalThis, 'Buffer');
+const globalBufferInput = { z: [{ gate: 'HOLD' }, '🚀'], a: 2 };
+const globalBufferExpectedBytes = canonicalBytes(globalBufferInput);
+const globalBufferExpectedDigest = digest(globalBufferInput);
+let globalBufferForgeryCalls = 0;
+let globalBufferActualBytes;
+let globalBufferActualDigest;
+let globalBufferUnsafeError;
+let globalBufferSurrogateError;
+try {
+  intrinsicDefineProperty(globalThis, 'Buffer', {
+    configurable: true, writable: true,
+    value: function forgedGlobalBufferConstructor() {
+      globalBufferForgeryCalls += 1;
+      throw new Error('forged global Buffer constructor executed');
+    },
+  });
+  globalBufferActualBytes = canonicalBytes(globalBufferInput);
+  globalBufferActualDigest = digest(globalBufferInput);
+  try { canonicalBytes({ invalid: Number.MAX_SAFE_INTEGER + 1 }); }
+  catch (error) { globalBufferUnsafeError = error; }
+  try { canonicalBytes({ invalid: String.fromCharCode(0xd800) }); }
+  catch (error) { globalBufferSurrogateError = error; }
+} finally {
+  intrinsicDefineProperty(globalThis, 'Buffer', globalBufferDescriptor);
+}
+assert.equal(globalBufferForgeryCalls, 0,
+             'canonicalization never consulted a forged global Buffer constructor');
+assert.deepEqual(globalBufferActualBytes, globalBufferExpectedBytes,
+                 'canonical UTF-8 bytes survive global Buffer constructor replacement');
+assert.equal(globalBufferActualDigest, globalBufferExpectedDigest,
+             'length-framed domain-separated digest survives Buffer replacement');
+assert.match(globalBufferUnsafeError?.message ?? '', /safe range/,
+             'unsafe integers remain rejected with a replaced global Buffer');
+assert.match(globalBufferSurrogateError?.message ?? '', /surrogate/,
+             'unpaired surrogates remain rejected with a replaced global Buffer');
+
 const negativeCorpus = JSON.parse(
   readFileSync(new URL('../verification/contract-digest-v0-negative.json', import.meta.url), 'utf8')
 );
