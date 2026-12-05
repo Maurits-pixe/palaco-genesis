@@ -15,6 +15,8 @@ const MAX_DEPTH = 64;
 // Capture the sorter before any test can modify shared Array.prototype.
 const intrinsicArraySort = Array.prototype.sort;
 const intrinsicDefineProperty = Object.defineProperty;
+// Preserve invocation semantics even if Function.prototype.call changes later.
+const intrinsicReflectApply = Reflect.apply;
 const MAX_CANONICAL_NODES = 100_000;
 const MAX_CANONICAL_BYTES = 1024 * 1024;
  // Capture review-verifier intrinsics before later mutable globals can change.
@@ -54,8 +56,8 @@ function compareCodepoints(a, b) {
   let i = 0;
   let j = 0;
   while (i < a.length && j < b.length) {
-    const left = intrinsicCodePointAt.call(a, i);
-    const right = intrinsicCodePointAt.call(b, j);
+    const left = intrinsicReflectApply(intrinsicCodePointAt, a, [i]);
+    const right = intrinsicReflectApply(intrinsicCodePointAt, b, [j]);
     if (left !== right) return left < right ? -1 : 1;
     i += left > 0xffff ? 2 : 1;
     j += right > 0xffff ? 2 : 1;
@@ -66,11 +68,11 @@ function compareCodepoints(a, b) {
 }
 
 function assertValidString(s) {
-  if (intrinsicNormalize.call(s, 'NFC') !== s) throw new Error('non-NFC Unicode text');
+  if (intrinsicReflectApply(intrinsicNormalize, s, ['NFC']) !== s) throw new Error('non-NFC Unicode text');
   for (let i = 0; i < s.length; i += 1) {
-    const code = intrinsicCharCodeAt.call(s, i);
+    const code = intrinsicReflectApply(intrinsicCharCodeAt, s, [i]);
     if (code >= 0xd800 && code <= 0xdbff) {
-      const next = intrinsicCharCodeAt.call(s, i + 1);
+      const next = intrinsicReflectApply(intrinsicCharCodeAt, s, [i + 1]);
       if (!(next >= 0xdc00 && next <= 0xdfff)) {
         throw new Error('unpaired Unicode surrogate');
       }
@@ -134,7 +136,7 @@ function encode(value, depth = 0, active = new intrinsicWeakSetConstructor(), bu
     if (intrinsicGetPrototypeOf(value) !== intrinsicArrayPrototype) {
       throw new Error('unsupported array prototype');
     }
-    if (intrinsicWeakSetHas.call(active, value)) throw new Error('cyclic JSON reference');
+    if (intrinsicReflectApply(intrinsicWeakSetHas, active, [value])) throw new Error('cyclic JSON reference');
     if (depth >= MAX_DEPTH) throw new Error('JSON nesting depth exceeds limit');
     // Read and pin the array's own data descriptor rather than value.length:
     // a Proxy may trap ordinary property gets, including repeated length reads.
@@ -165,7 +167,7 @@ function encode(value, depth = 0, active = new intrinsicWeakSetConstructor(), bu
       appendSnapshotEntry(entries, descriptor.value);
     }
     charge(2 + intrinsicMathMax(0, entries.length - 1));
-    intrinsicWeakSetAdd.call(active, value);
+    intrinsicReflectApply(intrinsicWeakSetAdd, active, [value]);
     try {
       let result = '[';
       for (let i = 0; i < entries.length; i += 1) {
@@ -174,11 +176,11 @@ function encode(value, depth = 0, active = new intrinsicWeakSetConstructor(), bu
       }
       return result + ']';
     } finally {
-      intrinsicWeakSetDelete.call(active, value);
+      intrinsicReflectApply(intrinsicWeakSetDelete, active, [value]);
     }
   }
   if (typeof value === 'object' && intrinsicGetPrototypeOf(value) === intrinsicObjectPrototype) {
-    if (intrinsicWeakSetHas.call(active, value)) throw new Error('cyclic JSON reference');
+    if (intrinsicReflectApply(intrinsicWeakSetHas, active, [value])) throw new Error('cyclic JSON reference');
     if (depth >= MAX_DEPTH) throw new Error('JSON nesting depth exceeds limit');
     const keys = intrinsicOwnKeys(value);
     // Object keys are JSON values too. Reserve one visit per key, and
@@ -221,9 +223,9 @@ function encode(value, depth = 0, active = new intrinsicWeakSetConstructor(), bu
       // reads are necessary, even if the supplied object is a Proxy.
       appendSnapshotEntry(entries, [key, encodedKey, descriptor.value]);
     }
-    intrinsicWeakSetAdd.call(active, value);
+    intrinsicReflectApply(intrinsicWeakSetAdd, active, [value]);
     try {
-      intrinsicArraySort.call(entries, (leftEntry, rightEntry) => compareCodepoints(leftEntry[0], rightEntry[0]));
+      intrinsicReflectApply(intrinsicArraySort, entries, [(leftEntry, rightEntry) => compareCodepoints(leftEntry[0], rightEntry[0])]);
       let result = '{';
       for (let i = 0; i < entries.length; i += 1) {
         if (i !== 0) result += ',';
@@ -233,7 +235,7 @@ function encode(value, depth = 0, active = new intrinsicWeakSetConstructor(), bu
       }
       return result + '}';
     } finally {
-      intrinsicWeakSetDelete.call(active, value);
+      intrinsicReflectApply(intrinsicWeakSetDelete, active, [value]);
     }
   }
   throw new Error('unsupported canonical JSON value type');
@@ -250,12 +252,12 @@ function canonicalBytes(value) {
 function digest(value) {
   const payload = canonicalBytes(value);
   const length = intrinsicBufferAlloc(8);
-  intrinsicWriteBigUInt64BE.call(length, intrinsicBigIntConverter(payload.length));
+  intrinsicReflectApply(intrinsicWriteBigUInt64BE, length, [intrinsicBigIntConverter(payload.length)]);
   const hash = createHash('sha256');
-  intrinsicHashUpdate.call(hash, DOMAIN);
-  intrinsicHashUpdate.call(hash, length);
-  intrinsicHashUpdate.call(hash, payload);
-  return intrinsicHashDigest.call(hash, 'hex');
+  intrinsicReflectApply(intrinsicHashUpdate, hash, [DOMAIN]);
+  intrinsicReflectApply(intrinsicHashUpdate, hash, [length]);
+  intrinsicReflectApply(intrinsicHashUpdate, hash, [payload]);
+  return intrinsicReflectApply(intrinsicHashDigest, hash, ['hex']);
 }
 
 assert.equal(fixture.profile, 'PALACO-CJSON-v0');
