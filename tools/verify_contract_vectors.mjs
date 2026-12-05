@@ -1534,6 +1534,58 @@ assert.match(weakSetCycleError?.message ?? '', /cyclic JSON reference/,
 assert.match(weakSetUndefinedError?.message ?? '', /unsupported canonical JSON/,
              'unsupported members remain rejected after WeakSet mutation');
 
+// A late replacement of JSON.stringify and Math.max must not change the
+// captured serialization and byte-budget calculation helpers. Restore public
+// globals before assertions or test-framework diagnostics.
+const serializationGuardTargets = [
+  [JSON, 'stringify'],
+  [Math, 'max'],
+];
+const serializationGuardDescriptors = serializationGuardTargets.map(
+  ([target, key]) => intrinsicGetOwnPropertyDescriptor(target, key)
+);
+const hostileSerializationCalls = [0, 0];
+const serializationInput = { z: ['🚀', 7], a: 'é', control: '\\n' };
+const serializationExpectedBytes = canonicalBytes(serializationInput);
+const serializationExpectedDigest = digest(serializationInput);
+let serializationActualBytes;
+let serializationActualDigest;
+let serializationInvalidError;
+let serializationNfcError;
+try {
+  for (let i = 0; i < serializationGuardTargets.length; i += 1) {
+    const [target, key] = serializationGuardTargets[i];
+    intrinsicDefineProperty(target, key, {
+      configurable: true, writable: true,
+      value() {
+        hostileSerializationCalls[i] += 1;
+        throw new Error('mutated serialization helper executed');
+      },
+    });
+  }
+  serializationActualBytes = canonicalBytes(serializationInput);
+  serializationActualDigest = digest(serializationInput);
+  try { canonicalBytes({ invalid: undefined }); }
+  catch (error) { serializationInvalidError = error; }
+  try { canonicalBytes({ invalid: 'e' + String.fromCharCode(0x0301) }); }
+  catch (error) { serializationNfcError = error; }
+} finally {
+  for (let i = 0; i < serializationGuardTargets.length; i += 1) {
+    const [target, key] = serializationGuardTargets[i];
+    intrinsicDefineProperty(target, key, serializationGuardDescriptors[i]);
+  }
+}
+assert.deepEqual(hostileSerializationCalls, [0, 0],
+                 'the verifier never called mutable serialization helpers');
+assert.deepEqual(serializationActualBytes, serializationExpectedBytes,
+                 'canonical escaping, ordering and bytes remain stable');
+assert.equal(serializationActualDigest, serializationExpectedDigest,
+             'SHA-256 framed digest remains stable after helper mutation');
+assert.match(serializationInvalidError?.message ?? '', /unsupported canonical JSON/,
+             'unsupported members stay rejected after helper mutation');
+assert.match(serializationNfcError?.message ?? '', /non-NFC/,
+             'non-NFC data stays rejected after helper mutation');
+
 const negativeCorpus = JSON.parse(
   readFileSync(new URL('../verification/contract-digest-v0-negative.json', import.meta.url), 'utf8')
 );
