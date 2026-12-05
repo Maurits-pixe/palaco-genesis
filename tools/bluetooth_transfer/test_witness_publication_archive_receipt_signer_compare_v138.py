@@ -27,15 +27,15 @@ class IndependentlyReplayedSignerComparisonTests(unittest.TestCase):
         fx = self.fx
         original = fx.raw if raw is None else raw
         prior = {
-            "coverage": fx.fx.fx.raw,
-            "independent_coverage_digest": digest(fx.fx.fx.raw),
-            "v132_verification_args": fx.fx.fx.fx._v132_args(),
-            "trusted_genesis": fx.fx.fx.fx.fx.genesis,
-            "pinned_genesis_digest": fx.fx.fx.fx.root,
-            "pinned_transition_head": fx.fx.fx.fx.fx.head,
+            "coverage": fx.fx.fx.fx.raw,
+            "independent_coverage_digest": digest(fx.fx.fx.fx.raw),
+            "v132_verification_args": fx.fx.fx.fx.fx._v132_args(),
+            "trusted_genesis": fx.fx.fx.fx.fx.fx.genesis,
+            "pinned_genesis_digest": fx.fx.fx.fx.fx.root,
+            "pinned_transition_head": fx.fx.fx.fx.fx.fx.head,
             "pinned_transition_count": 1,
-            "certificates": fx.fx.fx.certificates,
-            "independent_certificate_pins": fx.fx.fx.pins,
+            "certificates": fx.fx.fx.fx.certificates,
+            "independent_certificate_pins": fx.fx.fx.fx.pins,
         }
         args = {
             "raw": original,
@@ -46,13 +46,13 @@ class IndependentlyReplayedSignerComparisonTests(unittest.TestCase):
             "independently_pinned_v136_digest": digest(fx.fx.raw),
             "v136_verification_args": {
                 "participation_verification_args": prior,
-                "v132_verification_args": fx.fx.fx.fx._v132_args(),
-                "original_source_descriptors": fx.fx.fx.fx.sources,
+                "v132_verification_args": fx.fx.fx.fx.fx._v132_args(),
+                "original_source_descriptors": fx.fx.fx.fx.fx.sources,
             },
-            "v132_zip": fx.fx.fx.fx.fx.raw,
-            "trusted_genesis": fx.fx.fx.fx.fx.genesis,
-            "pinned_genesis_digest": fx.fx.fx.fx.root,
-            "pinned_transition_head": fx.fx.fx.fx.fx.head,
+            "v132_zip": fx.fx.fx.fx.fx.fx.raw,
+            "trusted_genesis": fx.fx.fx.fx.fx.fx.genesis,
+            "pinned_genesis_digest": fx.fx.fx.fx.fx.root,
+            "pinned_transition_head": fx.fx.fx.fx.fx.fx.head,
             "pinned_transition_count": 1,
         }
         args.update(changes)
