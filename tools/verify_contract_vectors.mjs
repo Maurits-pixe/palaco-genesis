@@ -1096,6 +1096,39 @@ assert.equal(objectPrototypeDigest, digest(objectPrototypeInput),
 assert.match(sparseObjectPrototypeError?.message ?? '', /sparse array/,
              'inherited Object.prototype numeric accessors cannot fill sparse slots');
 
+// Function.prototype.call may be mutated after verifier initialization.
+// A captured Reflect.apply must preserve all canonicalization operations.
+const originalFunctionCallDescriptor = Object.getOwnPropertyDescriptor(Function.prototype, 'call');
+let callMutationCanonical;
+let callMutationDigest;
+let callMutationInvalidError;
+let hostileCallInvocations = 0;
+try {
+  Object.defineProperty(Function.prototype, 'call', {
+    configurable: true, writable: true,
+    value: function hostileCall() {
+      hostileCallInvocations += 1;
+      throw new Error('mutated Function.prototype.call was executed');
+    },
+  });
+  const sample = { z: [1, { gate: 'HOLD' }], a: 'é' };
+  callMutationCanonical = canonicalBytes(sample);
+  callMutationDigest = digest(sample);
+  try { canonicalBytes({ invalid: undefined }); }
+  catch (error) { callMutationInvalidError = error; }
+} finally {
+  Object.defineProperty(Function.prototype, 'call', originalFunctionCallDescriptor);
+}
+const callMutationExpected = Buffer.from('{"a":"é","z":[1,{"gate":"HOLD"}]}', 'utf8');
+assert.deepEqual(callMutationCanonical, callMutationExpected,
+                 'canonical bytes do not depend on mutable Function.prototype.call');
+assert.equal(callMutationDigest, digest({ a: 'é', z: [1, { gate: 'HOLD' }] }),
+             'digest remains stable after Function.prototype.call replacement');
+assert.match(callMutationInvalidError?.message ?? '', /unsupported canonical JSON/,
+             'invalid values continue to fail closed under Function.prototype.call mutation');
+assert.equal(hostileCallInvocations, 0,
+             'verifier did not invoke the hostile Function.prototype.call');
+
 const negativeCorpus = JSON.parse(
   readFileSync(new URL('../verification/contract-digest-v0-negative.json', import.meta.url), 'utf8')
 );
