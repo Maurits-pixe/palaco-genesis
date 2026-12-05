@@ -250,6 +250,8 @@ The v224 regression replaces public `Object.defineProperty` with a silent no-op 
 
 The v225 regression replaces the global `Proxy` constructor after constructing a live hostile Proxy and a revoked Proxy. The independent Node verifier must still use its initialization-pinned native `node:util.types.isProxy` classifier, reject both Proxies before invoking JavaScript inspection traps, preserve canonical UTF-8 bytes and domain-framed SHA-256 digests for ordinary data, and never invoke the forged constructor. It restores the original global descriptor in `finally`. This tests post-initialization constructor substitution in a review-only verifier, not complete Node process isolation or pre-initialization integrity.
 
+The v226 regression silently overrides `WeakSet.prototype.has`, `add`, and `delete` after the verifier has captured their original methods. It verifies zero invocations of the forgeries, exact canonical bytes and domain-framed SHA-256 digests for repeated shared (acyclic) data, and fail-closed rejection of both direct and indirect cyclic references. The original property descriptors are restored in `finally` before assertions. The test addresses post-initialization spoofing in the review-only Node verifier; it does not isolate a compromised runtime or establish trust in intrinsics changed before initialization.
+
 ## Shared negative interoperability corpus
 
 `verification/contract-digest-v0-negative.json` defines ten invalid
