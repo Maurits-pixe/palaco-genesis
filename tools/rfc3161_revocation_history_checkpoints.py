@@ -138,6 +138,10 @@ def inspect_revocation_split_view(history_a, history_b):
             return _deny("invalid-competing-revocation-history")
         if left["genesis_checkpoint_sha256"] != right["genesis_checkpoint_sha256"]:
             return _deny("competing-histories-do-not-share-genesis")
+        # A longer valid history is a possible successor, not a split view.
+        if (left["snapshot_count"] != right["snapshot_count"]
+                or left["terminal_crl_number"] != right["terminal_crl_number"]):
+            return _deny("competing-histories-at-different-revisions")
         if left["terminal_checkpoint_sha256"] == right["terminal_checkpoint_sha256"]:
             return _deny("no-independent-split-view-presented")
     except (TypeError, KeyError, ValueError):
