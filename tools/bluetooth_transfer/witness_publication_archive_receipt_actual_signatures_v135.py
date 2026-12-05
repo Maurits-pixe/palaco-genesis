@@ -110,7 +110,7 @@ def _participation(source: dict, index: int, v132_zip: bytes) -> list[dict]:
                         or info.compress_size != info.file_size):
                     raise EvidenceRejected("unsafe archived succession member")
                 archived = packed.read(member)
-        if not archived.startswith(b"SQLite format 3\\x00"):
+        if not archived.startswith(b"SQLite format 3\x00"):
             raise EvidenceRejected("invalid original succession database")
         with tempfile.TemporaryDirectory(prefix="palaco-v135-") as directory:
             journal = Path(directory) / "succession.sqlite"
