@@ -234,6 +234,8 @@ The v216 verifier change captures `Buffer.prototype.toString` at initialization 
 
 The v217 regression closes five remaining direct `Buffer.prototype.toString('utf8')` calls in canonical-vector assertions by invoking the initialization-pinned `Buffer.prototype.toString` reference via the captured `Reflect.apply`. It installs a silent forged-text replacement after initialization and checks that no forged method runs, UTF-8 bytes decode to the same exact text, and domain-framed SHA-256 remains unchanged. The original property descriptor is restored in `finally`. This test covers post-initialization tampering with review-only vector comparison; it does not certify the initialization environment or isolate untrusted JavaScript.
 
+The v218 regression silently replaces `Array.prototype.sort` with a no-op after verifier initialization. It checks that the original captured sort still orders JSON object keys by Unicode scalar value, including BMP and astral keys, without invoking the replacement; canonical UTF-8 bytes and domain-framed SHA-256 digests must match pre-mutation references. Non-enumerable hidden members must still fail closed. The original property descriptor is restored in `finally`. This test covers post-initialization tampering in a review-only verifier, not full Node-process isolation.
+
 ## Shared negative interoperability corpus
 
 `verification/contract-digest-v0-negative.json` defines ten invalid
