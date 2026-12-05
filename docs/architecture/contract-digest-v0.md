@@ -220,6 +220,8 @@ The v209 regression replaces public `JSON.stringify` and `Math.max` after the No
 
 The v210 regression replaces the global `String` and `BigInt` converters after the Node verifier captures their original references. It checks canonical integer and indexed-array UTF-8 bytes, stable domain-framed SHA-256 digests (including the eight-byte big-endian length), rejection of integers outside the safe interoperable range, and zero calls to the hostile converters. Original global property descriptors are restored in `finally` before assertions. The test only addresses post-initialization mutations of a review-only verifier and does not establish process isolation or trust in pre-initialization globals.
 
+The v211 regression replaces the global `WeakSet` constructor after the Node verifier captures the original constructor. It requires zero calls to the replacement, unchanged canonical UTF-8 bytes and SHA-256 digests for repeated shared (acyclic) data, and fail-closed rejection of cyclic references and unsupported JSON members. The global property descriptor is restored in `finally` before assertions. The test addresses post-initialization replacement of the constructor binding, not a compromised initialization environment or complete process isolation.
+
 ## Shared negative interoperability corpus
 
 `verification/contract-digest-v0-negative.json` defines ten invalid
