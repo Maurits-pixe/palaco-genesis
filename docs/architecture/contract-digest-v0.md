@@ -200,6 +200,8 @@ The follow-up regression additionally installs numeric getter/setter accessors o
 
 The Node verifier now captures `Reflect.apply` at initialization and uses it to call pinned string, array-sort, weak-set, buffer and hash methods. An additional regression replaces `Function.prototype.call` after initialization and checks canonical bytes, SHA-256 digest and fail-closed rejection of invalid input. This limits late prototype-mutation exposure in the review-only verifier; it does not protect an environment compromised before initialization.
 
+The follow-on regression mutates both `Reflect.apply` and `Function.prototype.apply` after intrinsic capture, then verifies that neither hostile replacement is invoked by canonicalization. The expected canonical bytes, digest equality, unsupported-value rejection, and descriptor restoration are checked independently after the prototype changes are reverted. This checks late mutation only; it is not a sandbox or an attestation of the initialization environment.
+
 ## Shared negative interoperability corpus
 
 `verification/contract-digest-v0-negative.json` defines ten invalid
