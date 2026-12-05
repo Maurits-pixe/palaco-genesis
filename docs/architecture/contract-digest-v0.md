@@ -240,6 +240,8 @@ The v219 regression installs throwing inherited getters for `constructor`, `__pr
 
 The v220 regression silently overrides the public `Reflect.ownKeys`, `Object.getOwnPropertyDescriptor` and `Object.hasOwn` functions after the Node verifier captures their original references. It verifies zero invocations of the forgeries, exact canonical bytes and domain-framed SHA-256 digests for nested JSON, and fail-closed rejection of hidden properties, symbol-named properties, and sparse arrays. Original global method descriptors are restored in `finally` before assertions. This protects the review-only verifier against post-initialization introspection spoofing; it does not isolate a compromised Node process or establish trust in pre-initialization globals.
 
+The v221 regression silently overrides `Array.isArray`, `Object.getPrototypeOf`, and `Number.isSafeInteger` after the verifier captured the original references. It verifies zero invocations of the forgeries, exact canonical bytes and domain-framed SHA-256 digests for mixed array/object and safe-boundary integer data, and fail-closed rejection of unsafe integers and non-index array members. All original property descriptors are restored in `finally` before assertions. The test only addresses post-initialization spoofing in a review-only verifier, not full Node process isolation or trust in pre-initialization globals.
+
 ## Shared negative interoperability corpus
 
 `verification/contract-digest-v0-negative.json` defines ten invalid
