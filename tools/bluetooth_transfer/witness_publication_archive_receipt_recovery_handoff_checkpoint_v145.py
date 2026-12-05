@@ -94,7 +94,11 @@ def _history(prior_path: Path, next_path: Path, prior_database_digest: str,
             or len(next_sources) != next_count
             or next_sources[:prior_count] != prior_sources):
         raise EvidenceRejected("exactly one original independently sourced successor required")
-    # Fully replay BOTH complete original histories before comparing snapshots.
+    # Check immutable byte pins and sidecars before ANY SQLite connection:
+    # opening a DB may automatically recover/delete a suspicious hot journal.
+    previous_rows = _snapshot(prior_path, prior_database_digest)
+    next_rows = _snapshot(next_path, next_database_digest)
+    # Only now replay both fully anchored original histories.
     before = inspect_registry(prior_path, prior_head, prior_count,
                               prior_sources, trusted_archivists)
     after = inspect_registry(next_path, next_head, next_count,
@@ -103,8 +107,6 @@ def _history(prior_path: Path, next_path: Path, prior_database_digest: str,
             or before["latest_digest"] != prior_head
             or after["latest_digest"] != next_head):
         raise EvidenceRejected("transfer source registry did not verify")
-    previous_rows = _snapshot(prior_path, prior_database_digest)
-    next_rows = _snapshot(next_path, next_database_digest)
     if (len(previous_rows) != prior_count or len(next_rows) != next_count
             or next_rows[:prior_count] != previous_rows
             or next_rows[-1][0] != next_count
