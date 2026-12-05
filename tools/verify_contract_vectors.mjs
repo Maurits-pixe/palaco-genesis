@@ -2428,6 +2428,63 @@ assert.match(proxyGlobalLiveError?.message ?? '', /Proxy/,
 assert.match(proxyGlobalRevokedError?.message ?? '', /Proxy/,
              'revoked Proxy remains forbidden after constructor forgery');
 
+// A silent WeakSet method forgery could suppress visited-reference tracking
+// without raising an error. Verify that pinned methods still reject cycles
+// and still accept shared but acyclic input after a plausible no-op override.
+const silentWeakSetMethods = ['has', 'add', 'delete'];
+const silentWeakSetDescriptors = silentWeakSetMethods.map(
+  (name) => intrinsicGetOwnPropertyDescriptor(WeakSet.prototype, name)
+);
+const silentWeakSetCalls = [0, 0, 0];
+const silentWeakSetChild = { gate: 'HOLD' };
+const silentWeakSetShared = { z: [silentWeakSetChild, silentWeakSetChild], a: 2 };
+const silentWeakSetExpectedBytes = canonicalBytes(silentWeakSetShared);
+const silentWeakSetExpectedDigest = digest(silentWeakSetShared);
+const silentWeakSetCycle = { gate: 'HOLD' };
+silentWeakSetCycle.self = silentWeakSetCycle;
+const silentWeakSetIndirectA = { gate: 'HOLD' };
+const silentWeakSetIndirectB = { parent: silentWeakSetIndirectA };
+silentWeakSetIndirectA.child = silentWeakSetIndirectB;
+let silentWeakSetBytes;
+let silentWeakSetDigest;
+let silentWeakSetDirectError;
+let silentWeakSetIndirectError;
+try {
+  intrinsicDefineProperty(WeakSet.prototype, 'has', {
+    configurable: true, writable: true,
+    value() { silentWeakSetCalls[0] += 1; return false; },
+  });
+  intrinsicDefineProperty(WeakSet.prototype, 'add', {
+    configurable: true, writable: true,
+    value() { silentWeakSetCalls[1] += 1; return this; },
+  });
+  intrinsicDefineProperty(WeakSet.prototype, 'delete', {
+    configurable: true, writable: true,
+    value() { silentWeakSetCalls[2] += 1; return true; },
+  });
+  silentWeakSetBytes = canonicalBytes(silentWeakSetShared);
+  silentWeakSetDigest = digest(silentWeakSetShared);
+  try { canonicalBytes(silentWeakSetCycle); }
+  catch (error) { silentWeakSetDirectError = error; }
+  try { canonicalBytes(silentWeakSetIndirectA); }
+  catch (error) { silentWeakSetIndirectError = error; }
+} finally {
+  for (let i = 0; i < silentWeakSetMethods.length; i += 1) {
+    intrinsicDefineProperty(WeakSet.prototype, silentWeakSetMethods[i],
+                            silentWeakSetDescriptors[i]);
+  }
+}
+assert.deepEqual(silentWeakSetCalls, [0, 0, 0],
+                 'the verifier never called silently forged WeakSet methods');
+assert.deepEqual(silentWeakSetBytes, silentWeakSetExpectedBytes,
+                 'shared acyclic objects retain exact canonical bytes');
+assert.equal(silentWeakSetDigest, silentWeakSetExpectedDigest,
+             'shared acyclic objects retain the exact SHA-256 digest');
+assert.match(silentWeakSetDirectError?.message ?? '', /cyclic JSON reference/,
+             'direct cycles remain rejected despite forged WeakSet tracking');
+assert.match(silentWeakSetIndirectError?.message ?? '', /cyclic JSON reference/,
+             'indirect cycles remain rejected despite forged WeakSet tracking');
+
 const negativeCorpus = JSON.parse(
   readFileSync(new URL('../verification/contract-digest-v0-negative.json', import.meta.url), 'utf8')
 );
