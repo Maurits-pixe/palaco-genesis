@@ -134,8 +134,9 @@ class CompleteHistoricalSignerReportTests(unittest.TestCase):
             self.sign(signers=(self.signers[0], self.signers[0]))
 
     def test_untrusted_governor_denied(self):
+        candidate = self.sign(signers=(self.signers[0], Ed25519PrivateKey.generate()))
         with self.assertRaises(EvidenceRejected):
-            self.sign(signers=(self.signers[0], Ed25519PrivateKey.generate()))
+            self.verify(raw=candidate)
 
     def test_substituted_original_v136_denied(self):
         changed = json.loads(self.fx.raw)
