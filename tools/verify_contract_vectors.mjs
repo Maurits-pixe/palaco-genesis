@@ -1176,6 +1176,60 @@ assert.equal(pinnedApplyDigest, digest(pinnedApplyInput),
 assert.match(pinnedApplyInvalidError?.message ?? '', /unsupported canonical JSON/,
              'unsupported input still fails closed under apply-method replacement');
 
+// A late replacement of object-reflection entry points must not affect
+// the pinned descriptor snapshot path or silently omit JSON members.
+// Hostile globals are restored before the test library is called.
+const reflectionTargets = [
+  [Object, 'defineProperty'],
+  [Object, 'getOwnPropertyDescriptor'],
+  [Reflect, 'ownKeys'],
+];
+const originalReflectionDescriptors = reflectionTargets.map(
+  ([target, key]) => intrinsicGetOwnPropertyDescriptor(target, key)
+);
+const hostileReflectionCalls = [0, 0, 0];
+const reflectionInput = { z: [3, { gate: 'HOLD' }], b: 2, a: 1 };
+let reflectionCanonical;
+let reflectionDigest;
+let reflectionInvalidError;
+let reflectionSparseError;
+try {
+  for (let i = 0; i < reflectionTargets.length; i += 1) {
+    const [target, key] = reflectionTargets[i];
+    intrinsicDefineProperty(target, key, {
+      configurable: true, writable: true,
+      value() {
+        hostileReflectionCalls[i] += 1;
+        throw new Error('mutated object reflection intrinsic executed');
+      },
+    });
+  }
+  reflectionCanonical = canonicalBytes(reflectionInput);
+  reflectionDigest = digest(reflectionInput);
+  try { canonicalBytes({ a: 1, hidden: undefined }); }
+  catch (error) { reflectionInvalidError = error; }
+  try { canonicalBytes([, 1]); }
+  catch (error) { reflectionSparseError = error; }
+} finally {
+  for (let i = 0; i < reflectionTargets.length; i += 1) {
+    const [target, key] = reflectionTargets[i];
+    intrinsicDefineProperty(target, key, originalReflectionDescriptors[i]);
+  }
+}
+const reflectionExpected = Buffer.from(
+  '{"a":1,"b":2,"z":[3,{"gate":"HOLD"}]}', 'utf8'
+);
+assert.deepEqual(hostileReflectionCalls, [0, 0, 0],
+                 'no late reflection override was called by the verifier');
+assert.deepEqual(reflectionCanonical, reflectionExpected,
+                 'late reflection replacement cannot omit or reorder members');
+assert.equal(reflectionDigest, digest(reflectionInput),
+             'SHA-256 framed digest is unchanged by late reflection replacements');
+assert.match(reflectionInvalidError?.message ?? '', /unsupported canonical JSON/,
+             'invalid object member cannot disappear under reflection mutation');
+assert.match(reflectionSparseError?.message ?? '', /sparse array/,
+             'sparse arrays remain rejected under reflection mutation');
+
 const negativeCorpus = JSON.parse(
   readFileSync(new URL('../verification/contract-digest-v0-negative.json', import.meta.url), 'utf8')
 );
