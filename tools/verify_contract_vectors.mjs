@@ -1328,6 +1328,68 @@ assert.match(unicodeGuardNfcError?.message ?? '', /non-NFC/,
 assert.match(unicodeGuardSurrogateError?.message ?? '', /surrogate/,
              'unpaired surrogates remain rejected after Unicode method mutation');
 
+// A late replacement of node:util.types.isProxy must never downgrade
+// Proxy rejection into dangerous property/prototype inspection. The verifier
+// captures the native classifier before the test alters its public export.
+const proxyClassifierDescriptor = intrinsicGetOwnPropertyDescriptor(nodeTypes, 'isProxy');
+let hostileProxyClassifierCalls = 0;
+let proxyTrapDuringClassifierMutation = 0;
+let proxyClassifierValidBytes;
+let proxyClassifierValidDigest;
+let proxyClassifierError;
+let revokedClassifierError;
+const hostileClassifierProxy = new Proxy({ gate: 'HOLD' }, {
+  getPrototypeOf() {
+    proxyTrapDuringClassifierMutation += 1;
+    throw new Error('hostile prototype trap invoked');
+  },
+  ownKeys() {
+    proxyTrapDuringClassifierMutation += 1;
+    throw new Error('hostile ownKeys trap invoked');
+  },
+  getOwnPropertyDescriptor() {
+    proxyTrapDuringClassifierMutation += 1;
+    throw new Error('hostile descriptor trap invoked');
+  },
+  get() {
+    proxyTrapDuringClassifierMutation += 1;
+    throw new Error('hostile getter trap invoked');
+  },
+});
+const revokedClassifierProxy = Proxy.revocable({ gate: 'HOLD' }, {});
+revokedClassifierProxy.revoke();
+const proxyClassifierInput = { z: [{ gate: 'HOLD' }], a: 2 };
+try {
+  intrinsicDefineProperty(nodeTypes, 'isProxy', {
+    configurable: true, writable: true,
+    value() {
+      hostileProxyClassifierCalls += 1;
+      return false;
+    },
+  });
+  proxyClassifierValidBytes = canonicalBytes(proxyClassifierInput);
+  proxyClassifierValidDigest = digest(proxyClassifierInput);
+  try { canonicalBytes({ nested: hostileClassifierProxy }); }
+  catch (error) { proxyClassifierError = error; }
+  try { canonicalBytes(revokedClassifierProxy.proxy); }
+  catch (error) { revokedClassifierError = error; }
+} finally {
+  intrinsicDefineProperty(nodeTypes, 'isProxy', proxyClassifierDescriptor);
+}
+assert.equal(hostileProxyClassifierCalls, 0,
+             'mutable util.types.isProxy export is never called');
+assert.equal(proxyTrapDuringClassifierMutation, 0,
+             'Proxy objects are rejected before any JavaScript inspection traps');
+assert.match(proxyClassifierError?.message ?? '', /Proxy/,
+             'nested Proxy is rejected after public classifier replacement');
+assert.match(revokedClassifierError?.message ?? '', /Proxy/,
+             'revoked Proxy is rejected after public classifier replacement');
+assert.deepEqual(proxyClassifierValidBytes,
+                 Buffer.from('{"a":2,"z":[{"gate":"HOLD"}]}', 'utf8'),
+                 'ordinary JSON bytes survive late Proxy classifier mutation');
+assert.equal(proxyClassifierValidDigest, digest(proxyClassifierInput),
+             'SHA-256 digest remains stable after Proxy classifier mutation');
+
 const negativeCorpus = JSON.parse(
   readFileSync(new URL('../verification/contract-digest-v0-negative.json', import.meta.url), 'utf8')
 );
