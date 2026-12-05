@@ -104,6 +104,7 @@ class HistoricalWitnessTrustTests(unittest.TestCase):
     def test_historically_revoked_witness_denied(self):
         self.old["revoked_ids"] = ["alice"]
         self.new["revoked_ids"] = ["alice"]
+        self.new["members"]["charlie"] = {"key_hex": "c" * 64, "organization": "org-three"}
         self.prepare()
         result = self.check()
         self.assertEqual(result["reason"], "historical-witness-replayed-or-revoked-fork-witness")
