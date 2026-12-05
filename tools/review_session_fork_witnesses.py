@@ -105,6 +105,7 @@ def verify_independent_fork_witnesses(
     signed_message = DOMAIN + _canonical(payload)
     witnessed = set()
     organizations = set()
+    signing_keys = set()
     for entry in witness_signatures:
         if type(entry) is not dict or set(entry) != SIGNATURE_FIELDS:
             return _deny("invalid-fork-witness-entry")
@@ -126,12 +127,15 @@ def verify_independent_fork_witnesses(
                 or type(organization) is not str
                 or not 1 <= len(organization) <= MAX_WITNESS_ID):
             return _deny("missing-authenticated-fork-witness-trust")
+        if key_hex in signing_keys:
+            return _deny("duplicate-fork-witness-public-key")
         try:
             Ed25519PublicKey.from_public_bytes(bytes.fromhex(key_hex)).verify(
                 raw_sig, signed_message)
         except (ValueError, InvalidSignature):
             return _deny("invalid-fork-witness-signature")
         witnessed.add(witness_id)
+        signing_keys.add(key_hex)
         organizations.add(organization)
     if len(organizations) < MIN_ORGANIZATIONS:
         return _deny("insufficient-independent-fork-witness-organizations")
