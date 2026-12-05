@@ -208,6 +208,8 @@ The follow-on **shape-guard mutation** regression replaces `Object.getPrototypeO
 
 The v203 regression installs throwing replacements for `String.prototype.normalize`, `String.prototype.charCodeAt`, and `String.prototype.codePointAt` after the verifier has captured their original methods. Canonicalization must retain Unicode scalar key ordering, exact canonical bytes and digest equality; non-NFC strings and lone surrogates must still fail closed. The test restores all original method descriptors before assertions. The claim is limited to post-initialization mutations of a review-only verifier, not compromise before intrinsic capture.
 
+The v204 regression replaces the public `node:util.types.isProxy` export after the Node verifier captures the original classifier. Both a nested hostile Proxy (with throwing inspection traps) and a revoked Proxy must still be rejected before any traps are called, while ordinary canonical JSON bytes and the domain-framed SHA-256 digest remain stable. The original property descriptor is restored in `finally`. This demonstrates post-initialization classifier-reference integrity only, not process isolation or resistance to compromise before initialization.
+
 ## Shared negative interoperability corpus
 
 `verification/contract-digest-v0-negative.json` defines ten invalid
