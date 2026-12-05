@@ -1129,6 +1129,53 @@ assert.match(callMutationInvalidError?.message ?? '', /unsupported canonical JSO
 assert.equal(hostileCallInvocations, 0,
              'verifier did not invoke the hostile Function.prototype.call');
 
+// A captured Reflect.apply must remain usable when the public reflection
+// function and Function.prototype.apply are replaced after initialization.
+// Mutate only during canonicalization; restore descriptors before assertions
+// or diagnostics, because test frameworks may rely on these global methods.
+const originalReflectApplyDescriptor = Object.getOwnPropertyDescriptor(Reflect, 'apply');
+const originalFunctionApplyDescriptor = Object.getOwnPropertyDescriptor(Function.prototype, 'apply');
+let hostileReflectApplyCalls = 0;
+let hostileFunctionApplyCalls = 0;
+let pinnedApplyBytes;
+let pinnedApplyDigest;
+let pinnedApplyInvalidError;
+const pinnedApplyInput = { z: [{ gate: 'HOLD' }, 3], a: 'é' };
+try {
+  Object.defineProperty(Reflect, 'apply', {
+    configurable: true, writable: true,
+    value() {
+      hostileReflectApplyCalls += 1;
+      throw new Error('mutated Reflect.apply executed');
+    },
+  });
+  Object.defineProperty(Function.prototype, 'apply', {
+    configurable: true, writable: true,
+    value() {
+      hostileFunctionApplyCalls += 1;
+      throw new Error('mutated Function.prototype.apply executed');
+    },
+  });
+  pinnedApplyBytes = canonicalBytes(pinnedApplyInput);
+  pinnedApplyDigest = digest(pinnedApplyInput);
+  try { canonicalBytes({ invalid: undefined }); }
+  catch (error) { pinnedApplyInvalidError = error; }
+} finally {
+  Object.defineProperty(Reflect, 'apply', originalReflectApplyDescriptor);
+  Object.defineProperty(Function.prototype, 'apply', originalFunctionApplyDescriptor);
+}
+const pinnedApplyExpected = Buffer.from('{"a":"é","z":[{"gate":"HOLD"},3]}', 'utf8');
+assert.equal(hostileReflectApplyCalls, 0,
+             'canonicalizer did not consult mutable Reflect.apply after capture');
+assert.equal(hostileFunctionApplyCalls, 0,
+             'canonicalizer did not consult mutable Function.prototype.apply');
+assert.deepEqual(pinnedApplyBytes, pinnedApplyExpected,
+                 'canonical bytes are stable under public apply-method replacement');
+assert.equal(pinnedApplyDigest, digest(pinnedApplyInput),
+             'domain-separated digest stays stable under apply-method replacement');
+assert.match(pinnedApplyInvalidError?.message ?? '', /unsupported canonical JSON/,
+             'unsupported input still fails closed under apply-method replacement');
+
 const negativeCorpus = JSON.parse(
   readFileSync(new URL('../verification/contract-digest-v0-negative.json', import.meta.url), 'utf8')
 );
