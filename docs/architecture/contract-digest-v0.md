@@ -216,6 +216,8 @@ The v207 negative regression replaces `update` and `digest` on the Node `Hash` i
 
 The v208 negative regression replaces `WeakSet.prototype.has`, `add` and `delete` after the verifier has captured their original methods. It verifies that the hostile replacements are never called, shared acyclic references retain identical canonical bytes and SHA-256 digests, and cycles and unsupported JSON members are still rejected. Original property descriptors are restored in `finally` before assertions. The test only covers post-initialization prototype mutations in a review-only verifier and does not provide complete isolation against compromised JavaScript runtimes.
 
+The v209 regression replaces public `JSON.stringify` and `Math.max` after the Node verifier captures the original serialization and byte-budget helper references. It verifies that neither hostile replacement runs, canonical JSON escaping and ordering retain exact bytes and SHA-256 digests, and unsupported JSON members and non-NFC Unicode still fail closed. Both property descriptors are restored in `finally` before assertions. The test addresses post-initialization mutable globals only; it is not a sandbox or proof about a compromised initialization environment.
+
 ## Shared negative interoperability corpus
 
 `verification/contract-digest-v0-negative.json` defines ten invalid
