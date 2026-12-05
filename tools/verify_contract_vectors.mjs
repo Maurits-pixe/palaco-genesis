@@ -2309,6 +2309,66 @@ assert.match(arrayTraversalSparseError?.message ?? '', /sparse array/,
 assert.match(arrayTraversalExtraError?.message ?? '', /unsupported array property/,
              'non-index array members remain rejected under forged traversal');
 
+// A silent Object.defineProperty forgery can corrupt internal snapshot arrays
+// by suppressing own index writes, without throwing or changing public APIs.
+// Combined with a no-op push, this must not drop any canonical JSON member.
+const snapshotForgeryTargets = [
+  [Object, 'defineProperty'],
+  [Array.prototype, 'push'],
+];
+const snapshotForgeryDescriptors = snapshotForgeryTargets.map(
+  ([target, key]) => intrinsicGetOwnPropertyDescriptor(target, key)
+);
+const snapshotForgeryCalls = [0, 0];
+const snapshotForgeryInput = { z: [{ gate: 'HOLD' }, '🚀', 7], a: [null, true] };
+const snapshotForgeryExpectedBytes = canonicalBytes(snapshotForgeryInput);
+const snapshotForgeryExpectedDigest = digest(snapshotForgeryInput);
+let snapshotForgeryBytes;
+let snapshotForgeryDigest;
+let snapshotForgerySparseError;
+let snapshotForgerySymbolError;
+try {
+  intrinsicDefineProperty(Object, 'defineProperty', {
+    configurable: true, writable: true,
+    value(target) {
+      snapshotForgeryCalls[0] += 1;
+      return target;
+    },
+  });
+  intrinsicDefineProperty(Array.prototype, 'push', {
+    configurable: true, writable: true,
+    value() {
+      snapshotForgeryCalls[1] += 1;
+      return this.length;
+    },
+  });
+  snapshotForgeryBytes = canonicalBytes(snapshotForgeryInput);
+  snapshotForgeryDigest = digest(snapshotForgeryInput);
+  try { canonicalBytes([0, , 2]); }
+  catch (error) { snapshotForgerySparseError = error; }
+  const ownSymbolSnapshot = { gate: 'HOLD' };
+  intrinsicDefineProperty(ownSymbolSnapshot, Symbol('extra'), {
+    configurable: true, enumerable: true, value: 'DENY',
+  });
+  try { canonicalBytes(ownSymbolSnapshot); }
+  catch (error) { snapshotForgerySymbolError = error; }
+} finally {
+  for (let i = 0; i < snapshotForgeryTargets.length; i += 1) {
+    const [target, key] = snapshotForgeryTargets[i];
+    intrinsicDefineProperty(target, key, snapshotForgeryDescriptors[i]);
+  }
+}
+assert.deepEqual(snapshotForgeryCalls, [0, 0],
+                 'mutable snapshot-construction entry points were never invoked');
+assert.deepEqual(snapshotForgeryBytes, snapshotForgeryExpectedBytes,
+                 'canonical snapshot preserves every key and array index');
+assert.equal(snapshotForgeryDigest, snapshotForgeryExpectedDigest,
+             'domain-framed SHA-256 preserves snapshot integrity');
+assert.match(snapshotForgerySparseError?.message ?? '', /sparse array/,
+             'snapshot forgery cannot make sparse arrays admissible');
+assert.match(snapshotForgerySymbolError?.message ?? '', /symbol object key/,
+             'snapshot forgery cannot drop symbol-named fields');
+
 const negativeCorpus = JSON.parse(
   readFileSync(new URL('../verification/contract-digest-v0-negative.json', import.meta.url), 'utf8')
 );
