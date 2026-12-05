@@ -467,12 +467,18 @@ test('v333 first-stop provenance remains coherent when deadline expires during e
       assert.equal(new Set(runtimeIds).size,11);assert.equal(records.filter(r=>r.disposed).length,6);
       assert.equal(records.filter(r=>r.manualDisposal).length,5);assert.equal(releases,7);assert.equal(records.filter(r=>r.callbackFailed).length,1);
       const expectedBindingStates=['BOUND','BOUND','NOT_ATTEMPTED','NOT_ATTEMPTED','FAILED','BOUND','BOUND','BOUND','NOT_ATTEMPTED','NOT_ATTEMPTED','FAILED'];
+      const capturedStatuses=[evidence.normalStatus,evidence.heldStatus,evidence.failedStatus,evidence.cancelledStatus,
+        evidence.bindStatus,evidence.faultStatus,evidence.runtimeFailureStatus,evidence.runtimeAbortStatus,
+        evidence.deadlineCancellationStatus,evidence.deadlineFailureStatus,evidence.priorBindFailureStatus];
       for(const record of records){
         const s=record.runtime.control.getStatus(),q=s.closureAssessment;assert.equal(s.closeCompletionConfirmed,true);
         const index=records.indexOf(record);
         const context=q.shutdownContext;assert.equal(q.shutdownContextFacts,'COHERENT');assert.ok(Object.isFrozen(context));
         assert.ok(Object.isFrozen(context.deadlineIssues));assert.equal(context.runtimeId,s.runtimeId);
-        assert.equal(context.ownerStopRequested,s.ownerStopRequested);assert.equal(context.firstStopSource,s.stopInitiation.source);
+        assert.equal(context.ownerStopRequested,capturedStatuses[index].ownerStopRequested);
+        if(s.ownerStopRequested!==context.ownerStopRequested){assert.equal(s.ownerStopRequested,true);assert.equal(context.ownerStopRequested,false);}
+        assert.deepEqual(context,capturedStatuses[index].closureAssessment.shutdownContext);
+        assert.equal(context.firstStopSource,s.stopInitiation.source);
         assert.equal(context.firstStopPhase,s.stopInitiation.phase);assert.equal(context.deadlineObservedPhase,s.deadlineObservedPhase);
         assert.deepEqual(context.deadlineIssues,s.deadlineIssues);
         assert.equal(q.startupBudgetFacts,'COHERENT');assert.deepEqual(q.startupBudget,s.deadline);
@@ -516,7 +522,7 @@ test('v333 first-stop provenance remains coherent when deadline expires during e
       evidence.bindingStateCounts={BOUND:5,NOT_ATTEMPTED:4,FAILED:2};evidence.allIssuerFactsCoherent=true;
       assert.equal(evidence.faultStatus.closureAssessment.binding.state,'BOUND');assert.equal(evidence.faultStatus.runtime.listener.state,'STOPPED');assert.equal(evidence.faultStatus.state,'HELD');
       evidence.allStartupBudgetFactsCoherent=true;evidence.startupBudgetStateCounts={SETTLED_WITHIN_BUDGET:7,OWNER_STOPPED:1,EXCEEDED:3,CLOCK_FAILED:0};
-      evidence.allShutdownContextFactsCoherent=true;
+      evidence.allShutdownContextFactsCoherent=true;evidence.historicalOwnerObservationPreserved=true;
       evidence.listenerHoldPreserved=true;evidence.allCleanupFactsCoherent=true;
       evidence.authorityUnaffectedObserved=true;evidence.projectionRecordUnchanged=true;evidence.noCredentialOrDiagnosticInStatus=true;
       evidence.resourceOwnershipObserved=true;evidence.runtimeIds=runtimeIds;

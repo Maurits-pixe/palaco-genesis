@@ -89,10 +89,11 @@ test('deadline during existing bind-failure cleanup preserves the earlier source
  assert.equal(a.shutdownContext.deadlineObservedPhase,'SETTLING');assert.equal(a.startupBudget.state,'EXCEEDED');
  assert.equal(a.binding.issue,'HTTPS_ADDRESS_IN_USE');assert.equal(a.drain,'CONFIRMED');
 });
-test('later explicit owner close cannot replace an already retained startup failure',()=>{
- const f=earlierBindFailure();f.ownerStopRequested=true;const a=assess(f);
- assert.equal(a.shutdownContext.ownerStopRequested,true);assert.equal(a.shutdownContext.firstStopSource,'STARTUP_FAILURE');
- assert.deepEqual(a.stopInitiation,f.stopInitiation);
+test('later explicit owner observation cannot rewrite a captured context or replace the earlier startup failure',()=>{
+ const f=earlierBindFailure(),a=assess(f);f.ownerStopRequested=true;const b=assess(f);
+ assert.equal(a.shutdownContext.ownerStopRequested,false);assert.equal(b.shutdownContext.ownerStopRequested,true);
+ assert.equal(a.shutdownContext.firstStopSource,'STARTUP_FAILURE');assert.equal(b.shutdownContext.firstStopSource,'STARTUP_FAILURE');
+ assert.deepEqual(a.stopInitiation,f.stopInitiation);assert.deepEqual(b.stopInitiation,f.stopInitiation);
 });
 test('first-stop source phase binding and underlying startup disposition must agree',()=>{
  for(const patch of [{source:'STARTUP_FAILURE'},{source:'LISTENER_FAILURE',phase:'ASSESSING_HOST'},{phase:'SETTLING'},{phase:'ASSESSING_HOST'}]){
