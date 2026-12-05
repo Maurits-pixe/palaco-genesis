@@ -100,9 +100,12 @@ class IssuerOcspCrosscheckTests(unittest.TestCase):
     def test_wrong_certid_and_responder_denied(self):
         self.assertIn("ocsp-certid-does-not-match-tsa",
                       self.check(self.generate(bad_certid=True))["reason"])
+        different = fixture.signed_cert(
+            fixture.name("Untrusted OCSP responder"), self.f.root_name,
+            self.f.root_key.public_key(), self.f.root_key, True, serial=103)
         self.assertIn("unsupported-ocsp-responder",
                       self.check(self.generate(responder_cert=x509.load_der_x509_certificate(
-                          self.f.tsa)))["reason"])
+                          different)))["reason"])
 
     def test_forged_ocsp_signature_denied(self):
         tampered = bytearray(self.ocsp)
