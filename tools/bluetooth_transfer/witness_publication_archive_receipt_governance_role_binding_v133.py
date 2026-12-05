@@ -103,8 +103,7 @@ def sign_role_binding(v132_digest: str, genesis_digest: str,
     approved = {public_id(k.public_key()): k.public_key() for k in governors}
     if (len(approved) != 2 or type(active_governance_keys) is not dict
             or any(identity not in active_governance_keys
-                   or active_governance_keys[identity].public_bytes_raw()
-                       != key.public_bytes_raw()
+                   or public_id(active_governance_keys[identity]) != public_id(key)
                    for identity, key in approved.items())):
         raise EvidenceRejected("role governors must be active in governance epoch")
     checkpoint_hash, _ = _proof(source, source_index, role, proof_identity)
