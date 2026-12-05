@@ -1,6 +1,8 @@
 """v14.0 SQLite comparison ledger transaction, anti-replay and CAS regressions."""
 import sqlite3
 import tempfile
+from concurrent.futures import ThreadPoolExecutor
+from threading import Barrier
 import unittest
 from pathlib import Path
 
@@ -181,6 +183,27 @@ class DurableComparisonLedgerTests(unittest.TestCase):
         with self.assertRaises(EvidenceRejected):
             self.store(receipt=b"invalid")
         self.assertEqual(self.verify()["entries"], 0)
+
+    def test_two_concurrent_writers_only_one_commits(self):
+        barrier = Barrier(2)
+
+        def writer():
+            barrier.wait(timeout=10)
+            try:
+                result = append(self.path, ZERO, [], self.fx.raw,
+                                self.evidence, self.fx.roster)
+                return result["authorization"] == "DENY"
+            except EvidenceRejected:
+                return False
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            outcomes = list(pool.map(lambda _: writer(), range(2)))
+        self.assertEqual(outcomes.count(True), 1)
+        self.assertEqual(outcomes.count(False), 1)
+        self.assertEqual(self.rows(), 1)
+        checked = inspect(self.path, digest(self.fx.raw), 1,
+                          [self.evidence], self.fx.roster)
+        self.assertEqual(checked["entries"], 1)
 
     def test_database_symlink_refused(self):
         link = self.path.parent / "link.sqlite"
