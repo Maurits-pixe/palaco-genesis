@@ -2485,6 +2485,58 @@ assert.match(silentWeakSetDirectError?.message ?? '', /cyclic JSON reference/,
 assert.match(silentWeakSetIndirectError?.message ?? '', /cyclic JSON reference/,
              'indirect cycles remain rejected despite forged WeakSet tracking');
 
+// A silent Hash.prototype forgery is harder to notice than a throwing
+// stub: update can discard bytes and digest can return plausible fake hex.
+// The verifier must continue to invoke the captured hash methods with the
+// live Hash instance for exact, domain-separated SHA-256 framing.
+const silentHashPrototype = intrinsicGetPrototypeOf(hashMethodProbe);
+const silentHashMethodNames = ['update', 'digest'];
+const silentHashDescriptors = silentHashMethodNames.map(
+  (name) => intrinsicGetOwnPropertyDescriptor(silentHashPrototype, name)
+);
+const silentHashCalls = [0, 0];
+const silentHashInput = { z: ['🚀', { gate: 'HOLD' }], a: 2 };
+const silentHashExpectedBytes = canonicalBytes(silentHashInput);
+const silentHashExpectedDigest = digest(silentHashInput);
+let silentHashBytes;
+let silentHashDigest;
+let silentHashUnsafeError;
+try {
+  intrinsicDefineProperty(silentHashPrototype, 'update', {
+    configurable: true, writable: true,
+    value() {
+      silentHashCalls[0] += 1;
+      return this;
+    },
+  });
+  intrinsicDefineProperty(silentHashPrototype, 'digest', {
+    configurable: true, writable: true,
+    value() {
+      silentHashCalls[1] += 1;
+      return '0'.repeat(64);
+    },
+  });
+  silentHashBytes = canonicalBytes(silentHashInput);
+  silentHashDigest = digest(silentHashInput);
+  try { canonicalBytes({ invalid: Number.MAX_SAFE_INTEGER + 1 }); }
+  catch (error) { silentHashUnsafeError = error; }
+} finally {
+  for (let i = 0; i < silentHashMethodNames.length; i += 1) {
+    intrinsicDefineProperty(silentHashPrototype, silentHashMethodNames[i],
+                            silentHashDescriptors[i]);
+  }
+}
+assert.deepEqual(silentHashCalls, [0, 0],
+                 'silently forged Hash methods were never called');
+assert.deepEqual(silentHashBytes, silentHashExpectedBytes,
+                 'canonical bytes remain stable under silent hash forgeries');
+assert.equal(silentHashDigest, silentHashExpectedDigest,
+             'SHA-256 domain framing remains stable under silent hash forgeries');
+assert.notEqual(silentHashDigest, '0'.repeat(64),
+                'a plausible all-zero forged digest cannot replace real SHA-256');
+assert.match(silentHashUnsafeError?.message ?? '', /safe range/,
+             'unsafe integers remain rejected under silent hash forgeries');
+
 const negativeCorpus = JSON.parse(
   readFileSync(new URL('../verification/contract-digest-v0-negative.json', import.meta.url), 'utf8')
 );
