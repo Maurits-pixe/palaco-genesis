@@ -230,6 +230,8 @@ The v214 regression installs throwing inherited `toString` and `valueOf` getters
 
 The v215 regression installs throwing inherited `Symbol.toStringTag` getters on `Object.prototype` and `Array.prototype` after verifier initialization. Descriptor-based canonicalization must not invoke either getter, must preserve canonical UTF-8 bytes and the domain-framed SHA-256 digest, and must continue rejecting cyclic references. A non-enumerable *own* `Symbol.toStringTag` member must be rejected as a symbol-named key rather than silently removed from the digest. The test restores original prototype descriptors in `finally` before assertions. The scope is post-initialization resilience of the review-only verifier, not process isolation.
 
+The v216 verifier change captures `Buffer.prototype.toString` at initialization and uses the pinned method via captured `Reflect.apply` when comparing canonical vector bytes and domain bytes in hexadecimal. The regression replaces the mutable prototype method after initialization; it requires unchanged canonical hex, SHA-256 digest and fail-closed rejection of invalid input, with zero calls to the replacement. Its original descriptor is restored in `finally`. This hardens read-only vector comparison against post-initialization tampering only; it is not complete Node-process isolation.
+
 ## Shared negative interoperability corpus
 
 `verification/contract-digest-v0-negative.json` defines ten invalid
