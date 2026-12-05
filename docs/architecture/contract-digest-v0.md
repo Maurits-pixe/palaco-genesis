@@ -248,6 +248,8 @@ The v223 regression silently replaces public `Array.prototype.entries`, `keys`, 
 
 The v224 regression replaces public `Object.defineProperty` with a silent no-op and `Array.prototype.push` with a silent length-only return after verifier initialization. Because internal canonical snapshots must be populated through the initialization-pinned `Object.defineProperty`, the replacements must never run and no JSON field or array entry may be dropped. Exact canonical UTF-8 bytes and domain-framed SHA-256 digests are compared with pre-mutation references, while sparse arrays and symbol-named members must still fail closed. Both original descriptors are restored in `finally` before assertions. The test only addresses post-initialization tampering in the review-only verifier and does not provide complete Node process isolation.
 
+The v225 regression replaces the global `Proxy` constructor after constructing a live hostile Proxy and a revoked Proxy. The independent Node verifier must still use its initialization-pinned native `node:util.types.isProxy` classifier, reject both Proxies before invoking JavaScript inspection traps, preserve canonical UTF-8 bytes and domain-framed SHA-256 digests for ordinary data, and never invoke the forged constructor. It restores the original global descriptor in `finally`. This tests post-initialization constructor substitution in a review-only verifier, not complete Node process isolation or pre-initialization integrity.
+
 ## Shared negative interoperability corpus
 
 `verification/contract-digest-v0-negative.json` defines ten invalid
