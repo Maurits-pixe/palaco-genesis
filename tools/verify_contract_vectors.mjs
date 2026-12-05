@@ -2369,6 +2369,65 @@ assert.match(snapshotForgerySparseError?.message ?? '', /sparse array/,
 assert.match(snapshotForgerySymbolError?.message ?? '', /symbol object key/,
              'snapshot forgery cannot drop symbol-named fields');
 
+// A late reassignment of the global Proxy constructor must never change the
+// verifier's captured native Proxy classifier. Deny a live hostile Proxy and
+// a revoked Proxy before inspecting any JavaScript-visible traps.
+const proxyGlobalDescriptor = intrinsicGetOwnPropertyDescriptor(globalThis, 'Proxy');
+let forgedProxyConstructorCalls = 0;
+let forbiddenProxyTraps = 0;
+const hostileGlobalProxy = new Proxy({ gate: 'HOLD' }, {
+  getPrototypeOf() {
+    forbiddenProxyTraps += 1;
+    throw new Error('hostile getPrototypeOf trap executed');
+  },
+  ownKeys() {
+    forbiddenProxyTraps += 1;
+    throw new Error('hostile ownKeys trap executed');
+  },
+  getOwnPropertyDescriptor() {
+    forbiddenProxyTraps += 1;
+    throw new Error('hostile descriptor trap executed');
+  },
+});
+const revokedGlobalProxy = Proxy.revocable({ gate: 'HOLD' }, {});
+revokedGlobalProxy.revoke();
+const proxyGlobalInput = { z: [{ gate: 'HOLD' }], a: 2 };
+const proxyGlobalExpectedBytes = canonicalBytes(proxyGlobalInput);
+const proxyGlobalExpectedDigest = digest(proxyGlobalInput);
+let proxyGlobalActualBytes;
+let proxyGlobalActualDigest;
+let proxyGlobalLiveError;
+let proxyGlobalRevokedError;
+try {
+  intrinsicDefineProperty(globalThis, 'Proxy', {
+    configurable: true, writable: true,
+    value: function forgedGlobalProxyConstructor() {
+      forgedProxyConstructorCalls += 1;
+      return { gate: 'GO' };
+    },
+  });
+  proxyGlobalActualBytes = canonicalBytes(proxyGlobalInput);
+  proxyGlobalActualDigest = digest(proxyGlobalInput);
+  try { canonicalBytes({ nested: hostileGlobalProxy }); }
+  catch (error) { proxyGlobalLiveError = error; }
+  try { canonicalBytes(revokedGlobalProxy.proxy); }
+  catch (error) { proxyGlobalRevokedError = error; }
+} finally {
+  intrinsicDefineProperty(globalThis, 'Proxy', proxyGlobalDescriptor);
+}
+assert.equal(forgedProxyConstructorCalls, 0,
+             'the verifier never called a replaced global Proxy constructor');
+assert.equal(forbiddenProxyTraps, 0,
+             'live Proxy rejection happened before hostile inspection traps');
+assert.deepEqual(proxyGlobalActualBytes, proxyGlobalExpectedBytes,
+                 'ordinary canonical JSON bytes survive Proxy constructor forgery');
+assert.equal(proxyGlobalActualDigest, proxyGlobalExpectedDigest,
+             'domain-framed SHA-256 survives Proxy constructor forgery');
+assert.match(proxyGlobalLiveError?.message ?? '', /Proxy/,
+             'nested live Proxy remains forbidden after constructor forgery');
+assert.match(proxyGlobalRevokedError?.message ?? '', /Proxy/,
+             'revoked Proxy remains forbidden after constructor forgery');
+
 const negativeCorpus = JSON.parse(
   readFileSync(new URL('../verification/contract-digest-v0-negative.json', import.meta.url), 'utf8')
 );
