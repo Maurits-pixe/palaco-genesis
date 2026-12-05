@@ -11,6 +11,7 @@ ROOT = Path(__file__).resolve().parents[1]
 spec = importlib.util.spec_from_file_location(
     "revocation_succession_v30", ROOT / "tools/rfc3161_revocation_succession.py")
 mod = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(mod)
 fixture_spec = importlib.util.spec_from_file_location(
     "ocsp_fixture_v29", ROOT / "tests/test_rfc3161_ocsp_crl_crosscheck.py")
 fixture = importlib.util.module_from_spec(fixture_spec)
