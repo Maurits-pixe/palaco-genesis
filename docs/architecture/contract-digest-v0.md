@@ -214,6 +214,8 @@ The v206 regression replaces the public `Buffer.from`, `Buffer.byteLength`, `Buf
 
 The v207 negative regression replaces `update` and `digest` on the Node `Hash` instance prototype after the verifier has captured both original method references. It verifies that neither hostile replacement is executed and that canonical UTF-8 bytes, domain-framed SHA-256 digest and fail-closed rejection of non-integer data remain unchanged. The original method descriptors are restored in `finally`. This tests post-initialization method substitution only; it does not authenticate the SHA-256 implementation or isolate a compromised Node process.
 
+The v208 negative regression replaces `WeakSet.prototype.has`, `add` and `delete` after the verifier has captured their original methods. It verifies that the hostile replacements are never called, shared acyclic references retain identical canonical bytes and SHA-256 digests, and cycles and unsupported JSON members are still rejected. Original property descriptors are restored in `finally` before assertions. The test only covers post-initialization prototype mutations in a review-only verifier and does not provide complete isolation against compromised JavaScript runtimes.
+
 ## Shared negative interoperability corpus
 
 `verification/contract-digest-v0-negative.json` defines ten invalid
