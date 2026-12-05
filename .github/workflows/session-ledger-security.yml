@@ -22,6 +22,7 @@ on:
       - "tools/rfc3161_revocation_history_checkpoints.py"
       - "tools/rfc3161_revocation_publication_witnesses.py"
       - "tools/rfc3161_publication_witness_trust_succession.py"
+      - "tools/rfc3161_witness_signing_time_claims.py"
       - "tools/sampling_handoff_receipt_ledger.py"
       - "tests/test_review_session_ledger_succession.py"
       - "tests/test_review_session_succession_evidence.py"
@@ -40,6 +41,7 @@ on:
       - "tests/test_rfc3161_revocation_history_checkpoints.py"
       - "tests/test_rfc3161_revocation_publication_witnesses.py"
       - "tests/test_rfc3161_publication_witness_trust_succession.py"
+      - "tests/test_rfc3161_witness_signing_time_claims.py"
       - ".github/workflows/session-ledger-security.yml"
   workflow_dispatch:
 
@@ -59,7 +61,7 @@ jobs:
           python-version: "3.12"
       - name: Install verifier cryptography dependency
         run: python -m pip install "cryptography>=43,<47"
-      - name: Run v1.7–v3.3 security regressions
+      - name: Run v1.7–v3.4 security regressions
         run: |
           python -m unittest discover -s tests -p 'test_review_session_ledger_succession.py' -v
           python -m unittest discover -s tests -p 'test_review_session_succession_evidence.py' -v
@@ -78,3 +80,4 @@ jobs:
           python -m unittest discover -s tests -p 'test_rfc3161_revocation_history_checkpoints.py' -v
           python -m unittest discover -s tests -p 'test_rfc3161_revocation_publication_witnesses.py' -v
           python -m unittest discover -s tests -p 'test_rfc3161_publication_witness_trust_succession.py' -v
+          python -m unittest discover -s tests -p 'test_rfc3161_witness_signing_time_claims.py' -v
