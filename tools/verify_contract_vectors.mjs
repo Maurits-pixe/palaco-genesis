@@ -1586,6 +1586,49 @@ assert.match(serializationInvalidError?.message ?? '', /unsupported canonical JS
 assert.match(serializationNfcError?.message ?? '', /non-NFC/,
              'non-NFC data stays rejected after helper mutation');
 
+// A late reassignment of global String/BigInt must not alter canonical
+// array-index formatting, integer text, or the eight-byte big-endian frame.
+// This review-only test restores both global descriptors before assertions.
+const scalarConverterNames = ['String', 'BigInt'];
+const originalScalarConverterDescriptors = scalarConverterNames.map(
+  (name) => intrinsicGetOwnPropertyDescriptor(globalThis, name)
+);
+const hostileScalarConverterCalls = [0, 0];
+const scalarConverterInput = { z: [0, 7, -9], a: 9007199254740991 };
+const scalarConverterExpectedBytes = canonicalBytes(scalarConverterInput);
+const scalarConverterExpectedDigest = digest(scalarConverterInput);
+let scalarConverterActualBytes;
+let scalarConverterActualDigest;
+let scalarConverterInvalidError;
+try {
+  for (let i = 0; i < scalarConverterNames.length; i += 1) {
+    intrinsicDefineProperty(globalThis, scalarConverterNames[i], {
+      configurable: true, writable: true,
+      value() {
+        hostileScalarConverterCalls[i] += 1;
+        throw new Error('mutated global scalar converter executed');
+      },
+    });
+  }
+  scalarConverterActualBytes = canonicalBytes(scalarConverterInput);
+  scalarConverterActualDigest = digest(scalarConverterInput);
+  try { canonicalBytes({ invalid: Number.MAX_SAFE_INTEGER + 1 }); }
+  catch (error) { scalarConverterInvalidError = error; }
+} finally {
+  for (let i = 0; i < scalarConverterNames.length; i += 1) {
+    intrinsicDefineProperty(globalThis, scalarConverterNames[i],
+                            originalScalarConverterDescriptors[i]);
+  }
+}
+assert.deepEqual(hostileScalarConverterCalls, [0, 0],
+                 'the verifier did not consult mutable global scalar converters');
+assert.deepEqual(scalarConverterActualBytes, scalarConverterExpectedBytes,
+                 'canonical integer and indexed-array bytes remain stable');
+assert.equal(scalarConverterActualDigest, scalarConverterExpectedDigest,
+             'eight-byte SHA-256 length framing survives scalar-converter replacement');
+assert.match(scalarConverterInvalidError?.message ?? '', /safe range/,
+             'unsafe integers remain rejected under scalar-converter mutation');
+
 const negativeCorpus = JSON.parse(
   readFileSync(new URL('../verification/contract-digest-v0-negative.json', import.meta.url), 'utf8')
 );
