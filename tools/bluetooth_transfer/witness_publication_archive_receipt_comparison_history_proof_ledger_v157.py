@@ -88,9 +88,10 @@ def _body(source: dict, verified: dict, sequence: int,
     check_hex(previous_digest)
     check_hex(nonce)
     _archivists(archivists)
-    if (type(sequence) is not int or not 1 <= sequence <= MAX_ENTRIES
-            or source["nonce"] != nonce):
-        raise EvidenceRejected("invalid comparison registry sequence or source nonce")
+    if type(sequence) is not int or not 1 <= sequence <= MAX_ENTRIES:
+        raise EvidenceRejected("invalid comparison registry sequence")
+    # The original signed comparison nonce belongs to its own domain and is
+    # verified by _original(). It MUST NOT equal the new ledger event nonce.
     return {"version": VERSION, "sequence": sequence,
             "previous_digest": previous_digest, "nonce": nonce,
             "proof_digest": verified["proof_digest"],
