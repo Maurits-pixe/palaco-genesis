@@ -252,6 +252,8 @@ The v225 regression replaces the global `Proxy` constructor after constructing a
 
 The v226 regression silently overrides `WeakSet.prototype.has`, `add`, and `delete` after the verifier has captured their original methods. It verifies zero invocations of the forgeries, exact canonical bytes and domain-framed SHA-256 digests for repeated shared (acyclic) data, and fail-closed rejection of both direct and indirect cyclic references. The original property descriptors are restored in `finally` before assertions. The test addresses post-initialization spoofing in the review-only Node verifier; it does not isolate a compromised runtime or establish trust in intrinsics changed before initialization.
 
+The v227 regression silently replaces the Node `Hash` prototype's `update` and `digest` methods after the verifier has captured their original references. It simulates an `update` that drops the input bytes and a `digest` that returns a plausible all-zero 64-character hexadecimal string. The verifier must never invoke either forged method; canonical UTF-8 bytes and the domain-framed SHA-256 digest must remain identical to pre-mutation values, and unsafe integers must still fail closed. Both original descriptors are restored in `finally` before assertions. The test only addresses post-initialization method spoofing in this review-only verifier, not full Node process isolation or cryptographic assurance against compromised initialization.
+
 ## Shared negative interoperability corpus
 
 `verification/contract-digest-v0-negative.json` defines ten invalid
