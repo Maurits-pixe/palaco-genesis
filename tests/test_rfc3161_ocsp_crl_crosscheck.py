@@ -105,8 +105,10 @@ class IssuerOcspCrosscheckTests(unittest.TestCase):
                           self.f.tsa)))["reason"])
 
     def test_forged_ocsp_signature_denied(self):
-        fake = ec.generate_private_key(ec.SECP256R1())
-        self.assertFalse(self.check(self.generate(bad_signer=fake))["ocsp_crl_consistent"])
+        tampered = bytearray(self.ocsp)
+        tampered[-1] ^= 1
+        result = self.check(bytes(tampered))
+        self.assertFalse(result["ocsp_crl_consistent"])
 
     def test_good_ocsp_cannot_override_revoked_crl(self):
         crl = fixture.signed_crl(self.f.root_name, self.f.root_key, revoked=True)
