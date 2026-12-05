@@ -2142,6 +2142,65 @@ assert.match(forgedInspectionSymbolError?.message ?? '', /symbol object key/,
 assert.match(forgedInspectionSparseError?.message ?? '', /sparse array/,
              'sparse arrays remain rejected');
 
+// A silent override of public shape and numeric validators must not cause
+// an ordinary array to be misclassified, a custom prototype to be admitted,
+ // or an unsafe integer to enter the canonical digest.
+const forgedShapeTargets = [
+  [Array, 'isArray'],
+  [Object, 'getPrototypeOf'],
+  [Number, 'isSafeInteger'],
+];
+const forgedShapeDescriptors = forgedShapeTargets.map(
+  ([target, key]) => intrinsicGetOwnPropertyDescriptor(target, key)
+);
+const forgedShapeCalls = [0, 0, 0];
+const forgedShapeInput = { z: [{ gate: 'HOLD' }, 1], a: -9007199254740991 };
+const forgedShapeExpectedBytes = canonicalBytes(forgedShapeInput);
+const forgedShapeExpectedDigest = digest(forgedShapeInput);
+let forgedShapeActualBytes;
+let forgedShapeActualDigest;
+let forgedShapeUnsafeError;
+let forgedShapeCustomPrototypeError;
+try {
+  intrinsicDefineProperty(Array, 'isArray', {
+    configurable: true, writable: true,
+    value() { forgedShapeCalls[0] += 1; return false; },
+  });
+  intrinsicDefineProperty(Object, 'getPrototypeOf', {
+    configurable: true, writable: true,
+    value() { forgedShapeCalls[1] += 1; return Object.prototype; },
+  });
+  intrinsicDefineProperty(Number, 'isSafeInteger', {
+    configurable: true, writable: true,
+    value() { forgedShapeCalls[2] += 1; return true; },
+  });
+  forgedShapeActualBytes = canonicalBytes(forgedShapeInput);
+  forgedShapeActualDigest = digest(forgedShapeInput);
+  try { canonicalBytes({ invalid: Number.MAX_SAFE_INTEGER + 1 }); }
+  catch (error) { forgedShapeUnsafeError = error; }
+  const customArray = [1];
+  intrinsicDefineProperty(customArray, '__proto__', {
+    configurable: true, writable: true, enumerable: false, value: 'extra',
+  });
+  try { canonicalBytes(customArray); }
+  catch (error) { forgedShapeCustomPrototypeError = error; }
+} finally {
+  for (let i = 0; i < forgedShapeTargets.length; i += 1) {
+    const [target, key] = forgedShapeTargets[i];
+    intrinsicDefineProperty(target, key, forgedShapeDescriptors[i]);
+  }
+}
+assert.deepEqual(forgedShapeCalls, [0, 0, 0],
+                 'silently forged type and numeric validators are never invoked');
+assert.deepEqual(forgedShapeActualBytes, forgedShapeExpectedBytes,
+                 'canonical array and integer bytes survive type validator spoofing');
+assert.equal(forgedShapeActualDigest, forgedShapeExpectedDigest,
+             'SHA-256 framed digest survives type validator spoofing');
+assert.match(forgedShapeUnsafeError?.message ?? '', /safe range/,
+             'unsafe integers remain rejected under forged numeric validator');
+assert.match(forgedShapeCustomPrototypeError?.message ?? '', /unsupported array property/,
+             'non-index array members remain rejected under forged shape inspection');
+
 const negativeCorpus = JSON.parse(
   readFileSync(new URL('../verification/contract-digest-v0-negative.json', import.meta.url), 'utf8')
 );
