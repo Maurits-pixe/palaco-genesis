@@ -232,6 +232,8 @@ The v215 regression installs throwing inherited `Symbol.toStringTag` getters on 
 
 The v216 verifier change captures `Buffer.prototype.toString` at initialization and uses the pinned method via captured `Reflect.apply` when comparing canonical vector bytes and domain bytes in hexadecimal. The regression replaces the mutable prototype method after initialization; it requires unchanged canonical hex, SHA-256 digest and fail-closed rejection of invalid input, with zero calls to the replacement. Its original descriptor is restored in `finally`. This hardens read-only vector comparison against post-initialization tampering only; it is not complete Node-process isolation.
 
+The v217 regression closes five remaining direct `Buffer.prototype.toString('utf8')` calls in canonical-vector assertions by invoking the initialization-pinned `Buffer.prototype.toString` reference via the captured `Reflect.apply`. It installs a silent forged-text replacement after initialization and checks that no forged method runs, UTF-8 bytes decode to the same exact text, and domain-framed SHA-256 remains unchanged. The original property descriptor is restored in `finally`. This test covers post-initialization tampering with review-only vector comparison; it does not certify the initialization environment or isolate untrusted JavaScript.
+
 ## Shared negative interoperability corpus
 
 `verification/contract-digest-v0-negative.json` defines ten invalid
