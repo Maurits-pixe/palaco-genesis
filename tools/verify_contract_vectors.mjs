@@ -1282,6 +1282,52 @@ assert.match(shapeGuardInvalidError?.message ?? '', /unsupported canonical JSON/
 assert.match(shapeGuardArrayError?.message ?? '', /sparse array/,
              'sparse arrays stay rejected with mutated shape guards');
 
+// A late replacement of Unicode string methods must not bypass canonical
+// NFC checks, surrogate validation, or Unicode scalar key ordering.
+// Capture and restore original descriptors before invoking test assertions.
+const unicodeGuardMethods = ['normalize', 'charCodeAt', 'codePointAt'];
+const unicodeGuardDescriptors = unicodeGuardMethods.map(
+  (name) => intrinsicGetOwnPropertyDescriptor(String.prototype, name)
+);
+const unicodeGuardCalls = [0, 0, 0];
+const unicodeGuardInput = { z: 'é', '\uE000': 1, '🚀': 2 };
+let unicodeGuardBytes;
+let unicodeGuardDigest;
+let unicodeGuardNfcError;
+let unicodeGuardSurrogateError;
+try {
+  for (let i = 0; i < unicodeGuardMethods.length; i += 1) {
+    intrinsicDefineProperty(String.prototype, unicodeGuardMethods[i], {
+      configurable: true, writable: true,
+      value() {
+        unicodeGuardCalls[i] += 1;
+        throw new Error('mutated Unicode string intrinsic executed');
+      },
+    });
+  }
+  unicodeGuardBytes = canonicalBytes(unicodeGuardInput);
+  unicodeGuardDigest = digest(unicodeGuardInput);
+  try { canonicalBytes({ invalid: 'e\\u0301' }); }
+  catch (error) { unicodeGuardNfcError = error; }
+  try { canonicalBytes({ invalid: '\\ud800' }); }
+  catch (error) { unicodeGuardSurrogateError = error; }
+} finally {
+  for (let i = 0; i < unicodeGuardMethods.length; i += 1) {
+    intrinsicDefineProperty(String.prototype, unicodeGuardMethods[i], unicodeGuardDescriptors[i]);
+  }
+}
+const unicodeGuardExpected = Buffer.from('{"z":"é","\\uE000":1,"🚀":2}', 'utf8');
+assert.deepEqual(unicodeGuardCalls, [0, 0, 0],
+                 'the verifier never called mutable Unicode methods');
+assert.deepEqual(unicodeGuardBytes, unicodeGuardExpected,
+                 'Unicode codepoint ordering and canonical bytes remain stable');
+assert.equal(unicodeGuardDigest, digest(unicodeGuardInput),
+             'SHA-256 digest remains stable under Unicode method mutation');
+assert.match(unicodeGuardNfcError?.message ?? '', /non-NFC/,
+             'non-NFC text remains rejected after Unicode method mutation');
+assert.match(unicodeGuardSurrogateError?.message ?? '', /surrogate/,
+             'unpaired surrogates remain rejected after Unicode method mutation');
+
 const negativeCorpus = JSON.parse(
   readFileSync(new URL('../verification/contract-digest-v0-negative.json', import.meta.url), 'utf8')
 );
