@@ -258,6 +258,8 @@ The v228 regression replaces the global `Buffer` constructor after the Node veri
 
 The v229 regression silently replaces the public `Buffer.from`, `Buffer.byteLength`, `Buffer.alloc`, and `Buffer.prototype.writeBigUInt64BE` functions after initialization with implementations returning plausible but incorrect byte data, lengths, or offsets. It verifies zero invocations of the forgeries, exact canonical UTF-8 bytes and eight-byte big-endian domain-framed SHA-256 digests, and fail-closed rejection of unsafe integers and non-NFC Unicode. All original property descriptors are restored in `finally` before assertions. The test only addresses post-initialization spoofing in this review-only Node verifier; it does not isolate a compromised runtime or establish pre-initialization trust.
 
+The v230 regression silently replaces the global `String` and `BigInt` conversion functions after initialization with implementations returning plausible but incorrect index text or length integers. It verifies zero invocations of the forgeries, exact canonical JSON bytes for indexed and nested arrays, identical eight-byte big-endian domain-framed SHA-256 digests, and fail-closed rejection of sparse arrays and unsafe integers. Both global property descriptors are restored in `finally` before assertions. The test only addresses post-initialization spoofing in the review-only Node verifier; it does not isolate a compromised runtime or establish pre-initialization trust.
+
 ## Shared negative interoperability corpus
 
 `verification/contract-digest-v0-negative.json` defines ten invalid
