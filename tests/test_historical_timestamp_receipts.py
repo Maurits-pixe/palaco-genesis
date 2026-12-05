@@ -111,7 +111,7 @@ class HistoricalTimestampReceiptTests(unittest.TestCase):
         modified = dict(self.inputs)
         modified["expected_observation_sha256"] = "f" * 64
         self.assertEqual(self.check(observation_inputs=modified)["reason"],
-                         "invalid-timestamp-receipt-fields")
+                         "historical-observation-independent-observation-pin-mismatch")
 
     def test_noncanonical_and_oversized_receipts_denied(self):
         self.assertEqual(self.check(raw_receipts=[self.receipts[0] + b" ", self.receipts[1]])["reason"],
