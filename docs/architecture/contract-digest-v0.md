@@ -242,6 +242,8 @@ The v220 regression silently overrides the public `Reflect.ownKeys`, `Object.get
 
 The v221 regression silently overrides `Array.isArray`, `Object.getPrototypeOf`, and `Number.isSafeInteger` after the verifier captured the original references. It verifies zero invocations of the forgeries, exact canonical bytes and domain-framed SHA-256 digests for mixed array/object and safe-boundary integer data, and fail-closed rejection of unsafe integers and non-index array members. All original property descriptors are restored in `finally` before assertions. The test only addresses post-initialization spoofing in a review-only verifier, not full Node process isolation or trust in pre-initialization globals.
 
+The v222 regression silently replaces `String.prototype.normalize`, `charCodeAt`, and `codePointAt` with plausible but incorrect responses after verifier initialization. It checks that none of the replacements run, that Unicode canonical bytes and domain-framed SHA-256 digests retain the exact pre-mutation values, and that decomposed NFC text and unpaired high/low surrogates continue to fail closed. Original descriptors are restored in `finally` before assertions. The test only covers post-initialization spoofing in the review-only Node verifier; it does not isolate a compromised runtime.
+
 ## Shared negative interoperability corpus
 
 `verification/contract-digest-v0-negative.json` defines ten invalid
