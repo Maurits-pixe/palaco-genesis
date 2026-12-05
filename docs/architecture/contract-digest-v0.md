@@ -212,6 +212,8 @@ The v204 regression replaces the public `node:util.types.isProxy` export after t
 
 The v206 regression replaces the public `Buffer.from`, `Buffer.byteLength`, `Buffer.alloc`, and `Buffer.prototype.writeBigUInt64BE` methods after intrinsic capture. It compares exact canonical UTF-8 bytes and domain-framed SHA-256 digests with pre-mutation references, requires rejection of unsafe integers, verifies none of the hostile methods were invoked, and restores original property descriptors in `finally`. This establishes only post-initialization method-reference resilience for the review-only verifier; it does not isolate a compromised Node process or establish trust in intrinsics modified before initialization.
 
+The v207 negative regression replaces `update` and `digest` on the Node `Hash` instance prototype after the verifier has captured both original method references. It verifies that neither hostile replacement is executed and that canonical UTF-8 bytes, domain-framed SHA-256 digest and fail-closed rejection of non-integer data remain unchanged. The original method descriptors are restored in `finally`. This tests post-initialization method substitution only; it does not authenticate the SHA-256 implementation or isolate a compromised Node process.
+
 ## Shared negative interoperability corpus
 
 `verification/contract-digest-v0-negative.json` defines ten invalid
