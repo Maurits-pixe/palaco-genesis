@@ -1439,6 +1439,50 @@ assert.equal(bufferGuardActualDigest, bufferGuardExpectedDigest,
 assert.match(bufferGuardInvalidError?.message ?? '', /safe range/,
              'unsafe integers remain rejected under Buffer method mutation');
 
+// A late change to Node's Hash prototype must not intercept digest framing.
+// The verifier captured update/digest functions during initialization and
+// must invoke those pinned functions with the actual new Hash instance.
+const pinnedHashPrototype = intrinsicGetPrototypeOf(hashMethodProbe);
+const hashMethodNames = ['update', 'digest'];
+const originalHashMethodDescriptors = hashMethodNames.map(
+  (name) => intrinsicGetOwnPropertyDescriptor(pinnedHashPrototype, name)
+);
+const hostileHashMethodCalls = [0, 0];
+const hashMutationInput = { z: ['🚀', 7], a: 'é' };
+const hashMutationExpectedBytes = canonicalBytes(hashMutationInput);
+const hashMutationExpectedDigest = digest(hashMutationInput);
+let hashMutationBytes;
+let hashMutationDigest;
+let hashMutationInvalidError;
+try {
+  for (let i = 0; i < hashMethodNames.length; i += 1) {
+    intrinsicDefineProperty(pinnedHashPrototype, hashMethodNames[i], {
+      configurable: true, writable: true,
+      value() {
+        hostileHashMethodCalls[i] += 1;
+        throw new Error('mutated Node Hash method invoked');
+      },
+    });
+  }
+  hashMutationBytes = canonicalBytes(hashMutationInput);
+  hashMutationDigest = digest(hashMutationInput);
+  try { canonicalBytes({ invalid: 1.5 }); }
+  catch (error) { hashMutationInvalidError = error; }
+} finally {
+  for (let i = 0; i < hashMethodNames.length; i += 1) {
+    intrinsicDefineProperty(pinnedHashPrototype, hashMethodNames[i],
+                            originalHashMethodDescriptors[i]);
+  }
+}
+assert.deepEqual(hostileHashMethodCalls, [0, 0],
+                 'the verifier never called mutable Node Hash prototype methods');
+assert.deepEqual(hashMutationBytes, hashMutationExpectedBytes,
+                 'canonical bytes remain stable under Hash method mutation');
+assert.equal(hashMutationDigest, hashMutationExpectedDigest,
+             'SHA-256 framed digest remains stable under Hash method mutation');
+assert.match(hashMutationInvalidError?.message ?? '', /non-integer/,
+             'non-integer canonical input still fails closed under Hash mutation');
+
 const negativeCorpus = JSON.parse(
   readFileSync(new URL('../verification/contract-digest-v0-negative.json', import.meta.url), 'utf8')
 );
