@@ -272,6 +272,8 @@ The v235 regression checks the exact 1 MiB (`1048576`-byte) canonical UTF-8 outp
 
 The v236 regression verifies the exact **100,000-node** PALACO-CJSON-v0 traversal budget independently of the 1 MiB emitted-byte budget. A dense array containing 99,999 zero-valued elements plus its root array counts as exactly 100,000 nodes, is accepted, and has exactly 199,999 canonical UTF-8 bytes. Adding one element yields 100,001 nodes and must fail closed with the node-budget error during array preflight. The accepted bytes are checked for matching opening and closing brackets. These are bounded interoperability checks of the review-only verifier, not an authorization or deployment decision.
 
+The v237 regression exercises the shared 100,000-node budget across nested JSON containers, extending v236's flat-array boundary. An object with an `items` key and an array of 99,997 zeros contains exactly 100,000 nodes (object root + member name + child array + elements) and must serialize successfully below the independent 1 MiB byte cap. An additional zero must trigger the node-budget failure during preflight. The emitted UTF-8 byte count includes the object key framing, array punctuation and the final object brace, and the accepted payload's outer braces are checked. These are review-only interoperability tests, not runtime authority decisions.
+
 ## Shared negative interoperability corpus
 
 `verification/contract-digest-v0-negative.json` defines ten invalid
