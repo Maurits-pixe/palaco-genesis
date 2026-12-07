@@ -2947,7 +2947,7 @@ const nestedNodeBoundaryValues = MAX_CANONICAL_NODES - 3;
 const nestedNodeBoundaryExact = { items: Array(nestedNodeBoundaryValues).fill(0) };
 const nestedNodeBoundaryBytes = canonicalBytes(nestedNodeBoundaryExact);
 const nestedNodeBoundaryExpectedByteCount =
-  '{"items":'.length + (2 * nestedNodeBoundaryValues + 1);
+  '{"items":'.length + (2 * nestedNodeBoundaryValues + 1) + 1;
 assert.equal(nestedNodeBoundaryBytes.length, nestedNodeBoundaryExpectedByteCount,
              'nested object and array use the complete canonical byte framing');
 assert.equal(nestedNodeBoundaryBytes[0], 0x7b,
