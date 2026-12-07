@@ -31,6 +31,7 @@ on:
       - "tools/rfc3161_historical_time_roster_checkpoint_chain.py"
       - "tools/rfc3161_checkpoint_chain_publication_attestation.py"
       - "tools/rfc3161_archive_publication_history.py"
+      - "tools/rfc3161_archive_receipt_custody_challenge.py"
       - "tools/sampling_handoff_receipt_ledger.py"
       - "tests/test_review_session_ledger_succession.py"
       - "tests/test_review_session_succession_evidence.py"
@@ -58,6 +59,7 @@ on:
       - "tests/test_rfc3161_historical_time_roster_checkpoint_chain.py"
       - "tests/test_rfc3161_checkpoint_chain_publication_attestation.py"
       - "tests/test_rfc3161_archive_publication_history.py"
+      - "tests/test_rfc3161_archive_receipt_custody_challenge.py"
       - ".github/workflows/session-ledger-security.yml"
   workflow_dispatch:
 
@@ -77,7 +79,7 @@ jobs:
           python-version: "3.12"
       - name: Install verifier cryptography dependency
         run: python -m pip install "cryptography>=43,<47"
-      - name: Run v1.7–v4.2 security regressions
+      - name: Run v1.7–v4.3 security regressions
         run: |
           python -m unittest discover -s tests -p 'test_review_session_ledger_succession.py' -v
           python -m unittest discover -s tests -p 'test_review_session_succession_evidence.py' -v
@@ -105,3 +107,4 @@ jobs:
           python -m unittest discover -s tests -p 'test_rfc3161_historical_time_roster_checkpoint_chain.py' -v
           python -m unittest discover -s tests -p 'test_rfc3161_checkpoint_chain_publication_attestation.py' -v
           python -m unittest discover -s tests -p 'test_rfc3161_archive_publication_history.py' -v
+          python -m unittest discover -s tests -p 'test_rfc3161_archive_receipt_custody_challenge.py' -v
