@@ -2981,6 +2981,31 @@ assert.throws(() => canonicalBytes({
 }), /node budget/,
 'one additional sibling-array element breaches the shared node budget');
 
+// Distribute the shared 100,000-node budget across two *nonempty* sibling
+// arrays. Neither array approaches the cap alone: the first traversal must
+// consume its nodes before the second array performs its own preflight.
+const distributedNodeFirstCount = 49_998;
+const distributedNodeSecondCount = MAX_CANONICAL_NODES - 5 - distributedNodeFirstCount;
+const distributedNodeExact = {
+  a: Array(distributedNodeFirstCount).fill(0),
+  z: Array(distributedNodeSecondCount).fill(0),
+};
+const distributedNodeExactBytes = canonicalBytes(distributedNodeExact);
+const distributedNodeExpectedLength =
+  '{"a":['.length + (2 * distributedNodeFirstCount - 1) +
+  '],"z":['.length + (2 * distributedNodeSecondCount - 1) + ']}'.length;
+assert.equal(distributedNodeSecondCount, 49_997,
+             'both sibling branches contain many values under the common node budget');
+assert.equal(distributedNodeExactBytes.length, distributedNodeExpectedLength,
+             'cross-branch output includes each array and full object punctuation');
+assert.deepEqual(distributedNodeExactBytes.subarray(0, 6), Buffer.from('{"a":[', 'utf8'),
+                 'canonical branch order remains a before z');
+assert.throws(() => canonicalBytes({
+  a: Array(distributedNodeFirstCount).fill(0),
+  z: Array(distributedNodeSecondCount + 1).fill(0),
+}), /node budget/,
+'second sibling array must fail when combined traversal exceeds 100,000 nodes');
+
 const negativeCorpus = JSON.parse(
   readFileSync(new URL('../verification/contract-digest-v0-negative.json', import.meta.url), 'utf8')
 );
