@@ -2939,6 +2939,25 @@ assert.equal(nodeBoundaryExactBytes[0], 0x5b,
 assert.equal(nodeBoundaryExactBytes[nodeBoundaryExactBytes.length - 1], 0x5d,
              'accepted node-boundary payload ends with array close bracket');
 
+// A nested object-to-array traversal must account for *every* JSON node:
+// the root object, its member name, its child array, and each array value.
+// This complements the flat-array boundary test with cross-container
+// accounting, avoiding a byte-budget failure that could mask node overflow.
+const nestedNodeBoundaryValues = MAX_CANONICAL_NODES - 3;
+const nestedNodeBoundaryExact = { items: Array(nestedNodeBoundaryValues).fill(0) };
+const nestedNodeBoundaryBytes = canonicalBytes(nestedNodeBoundaryExact);
+const nestedNodeBoundaryExpectedByteCount =
+  '{"items":'.length + (2 * nestedNodeBoundaryValues + 1);
+assert.equal(nestedNodeBoundaryBytes.length, nestedNodeBoundaryExpectedByteCount,
+             'nested object and array use the complete canonical byte framing');
+assert.equal(nestedNodeBoundaryBytes[0], 0x7b,
+             'accepted cross-container node-boundary payload starts with object brace');
+assert.equal(nestedNodeBoundaryBytes[nestedNodeBoundaryBytes.length - 1], 0x7d,
+             'accepted cross-container node-boundary payload ends with object brace');
+const nestedNodeBoundaryOver = { items: Array(nestedNodeBoundaryValues + 1).fill(0) };
+assert.throws(() => canonicalBytes(nestedNodeBoundaryOver), /node budget/,
+              'one additional nested array item breaches the shared 100000-node budget');
+
 const negativeCorpus = JSON.parse(
   readFileSync(new URL('../verification/contract-digest-v0-negative.json', import.meta.url), 'utf8')
 );
