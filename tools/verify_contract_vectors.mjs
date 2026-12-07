@@ -3006,6 +3006,35 @@ assert.throws(() => canonicalBytes({
 }), /node budget/,
 'second sibling array must fail when combined traversal exceeds 100,000 nodes');
 
+// A mixed object/array nesting chain must enforce the same depth limit
+// regardless of its outermost container. Exactly 64 nested containers are
+// valid; a 65th must fail before any node or byte budget is exhausted.
+function buildMixedDepthBoundary(containerCount, outermostArray) {
+  let value = 0;
+  for (let i = 0; i < containerCount; i += 1) {
+    const makeArray = outermostArray ? (i % 2 === (containerCount - 1) % 2)
+                                     : (i % 2 !== (containerCount - 1) % 2);
+    value = makeArray ? [value] : { child: value };
+  }
+  return value;
+}
+const mixedDepthArrayRoot = buildMixedDepthBoundary(MAX_DEPTH, true);
+const mixedDepthObjectRoot = buildMixedDepthBoundary(MAX_DEPTH, false);
+const mixedDepthArrayBytes = canonicalBytes(mixedDepthArrayRoot);
+const mixedDepthObjectBytes = canonicalBytes(mixedDepthObjectRoot);
+assert.equal(mixedDepthArrayBytes[0], 0x5b,
+             '64-container mixed nesting remains valid with an outer array');
+assert.equal(mixedDepthObjectBytes[0], 0x7b,
+             '64-container mixed nesting remains valid with an outer object');
+assert.notEqual(digest(mixedDepthArrayRoot), digest(mixedDepthObjectRoot),
+                'outer array versus object changes the domain-framed digest');
+assert.throws(() => canonicalBytes(buildMixedDepthBoundary(MAX_DEPTH + 1, true)),
+              /nesting depth/,
+              '65 mixed containers with array root exceed the depth limit');
+assert.throws(() => canonicalBytes(buildMixedDepthBoundary(MAX_DEPTH + 1, false)),
+              /nesting depth/,
+              '65 mixed containers with object root exceed the depth limit');
+
 const negativeCorpus = JSON.parse(
   readFileSync(new URL('../verification/contract-digest-v0-negative.json', import.meta.url), 'utf8')
 );
