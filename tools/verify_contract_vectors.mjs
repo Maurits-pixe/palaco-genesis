@@ -2924,6 +2924,21 @@ assert.throws(() => canonicalBytes({ [keyBoundaryEscaped + '\n']: 0 }),
               /byte budget/,
               'one additional escaped key newline exceeds the object budget');
 
+// A canonical JSON node budget counts the root container as well as each
+// direct child. Exact 100,000-node dense arrays are valid when the emitted
+// bytes fit; one additional element must be denied before traversal.
+const nodeBoundaryExact = Array(MAX_CANONICAL_NODES - 1).fill(0);
+const nodeBoundaryExactBytes = canonicalBytes(nodeBoundaryExact);
+assert.equal(nodeBoundaryExactBytes.length, 2 * MAX_CANONICAL_NODES - 1,
+             'root plus 99,999 zero elements consumes exactly 100,000 nodes');
+const nodeBoundaryOver = Array(MAX_CANONICAL_NODES).fill(0);
+assert.throws(() => canonicalBytes(nodeBoundaryOver), /node budget/,
+              'root plus 100,000 zero elements exceeds the node budget');
+assert.equal(nodeBoundaryExactBytes[0], 0x5b,
+             'accepted node-boundary payload starts with array open bracket');
+assert.equal(nodeBoundaryExactBytes[nodeBoundaryExactBytes.length - 1], 0x5d,
+             'accepted node-boundary payload ends with array close bracket');
+
 const negativeCorpus = JSON.parse(
   readFileSync(new URL('../verification/contract-digest-v0-negative.json', import.meta.url), 'utf8')
 );
