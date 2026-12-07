@@ -260,6 +260,8 @@ The v229 regression silently replaces the public `Buffer.from`, `Buffer.byteLeng
 
 The v230 regression silently replaces the global `String` and `BigInt` conversion functions after initialization with implementations returning plausible but incorrect index text or length integers. It verifies zero invocations of the forgeries, exact canonical JSON bytes for indexed and nested arrays, identical eight-byte big-endian domain-framed SHA-256 digests, and fail-closed rejection of sparse arrays and unsafe integers. Both global property descriptors are restored in `finally` before assertions. The test only addresses post-initialization spoofing in the review-only Node verifier; it does not isolate a compromised runtime or establish pre-initialization trust.
 
+The v231 regression silently replaces public `JSON.stringify` with an incorrect quoted JSON value and `Math.max` with a zero-returning budget helper after the verifier has captured their original methods. It verifies zero invocations of the forgeries, exact canonical bytes for quoted and nested Unicode data, identical domain-framed SHA-256 digests, and fail-closed rejection of unsupported and hidden JSON members. Both original property descriptors are restored in `finally` before assertions. The test only covers post-initialization method substitution in the review-only verifier, not isolation against compromised JavaScript runtime initialization or an authorization decision.
+
 ## Shared negative interoperability corpus
 
 `verification/contract-digest-v0-negative.json` defines ten invalid
