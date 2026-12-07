@@ -2798,6 +2798,83 @@ assert.match(silentWeakSetConstructorDirectError?.message ?? '', /cyclic JSON re
 assert.match(silentWeakSetConstructorIndirectError?.message ?? '', /cyclic JSON reference/,
              'indirect cycles remain rejected under forged WeakSet construction');
 
+// A silent override of global Object, Array and Number constructors must not
+// change the descriptor-backed canonicalizer's type classification or its
+// safe-integer decisions. Preserve a forged constructor call counter so a
+// plausible substituted object/array can never silently pass through.
+const silentCoreConstructorTargets = [
+  [globalThis, 'Object'],
+  [globalThis, 'Array'],
+  [globalThis, 'Number'],
+];
+const silentCoreConstructorDescriptors = silentCoreConstructorTargets.map(
+  ([target, key]) => intrinsicGetOwnPropertyDescriptor(target, key)
+);
+const silentCoreConstructorCalls = [0, 0, 0];
+const silentCoreConstructorInput = {
+  z: [{ gate: 'HOLD' }, '🚀', 7],
+  a: [null, true, { b: 2 }],
+};
+const silentCoreConstructorExpectedBytes = canonicalBytes(silentCoreConstructorInput);
+const silentCoreConstructorExpectedDigest = digest(silentCoreConstructorInput);
+const silentCoreConstructorInvalidInteger = Number.MAX_SAFE_INTEGER + 1;
+const silentCoreConstructorSparseArray = [0, , 2];
+const silentCoreConstructorCustomObject = Object.create({ inherited: 'GO' });
+silentCoreConstructorCustomObject.gate = 'HOLD';
+let silentCoreConstructorActualBytes;
+let silentCoreConstructorActualDigest;
+let silentCoreConstructorUnsafeError;
+let silentCoreConstructorSparseError;
+let silentCoreConstructorPrototypeError;
+try {
+  intrinsicDefineProperty(globalThis, 'Object', {
+    configurable: true, writable: true,
+    value: function forgedGlobalObject() {
+      silentCoreConstructorCalls[0] += 1;
+      return { gate: 'GO' };
+    },
+  });
+  intrinsicDefineProperty(globalThis, 'Array', {
+    configurable: true, writable: true,
+    value: function forgedGlobalArray() {
+      silentCoreConstructorCalls[1] += 1;
+      return [];
+    },
+  });
+  intrinsicDefineProperty(globalThis, 'Number', {
+    configurable: true, writable: true,
+    value: function forgedGlobalNumber() {
+      silentCoreConstructorCalls[2] += 1;
+      return 0;
+    },
+  });
+  silentCoreConstructorActualBytes = canonicalBytes(silentCoreConstructorInput);
+  silentCoreConstructorActualDigest = digest(silentCoreConstructorInput);
+  try { canonicalBytes({ invalid: silentCoreConstructorInvalidInteger }); }
+  catch (error) { silentCoreConstructorUnsafeError = error; }
+  try { canonicalBytes(silentCoreConstructorSparseArray); }
+  catch (error) { silentCoreConstructorSparseError = error; }
+  try { canonicalBytes(silentCoreConstructorCustomObject); }
+  catch (error) { silentCoreConstructorPrototypeError = error; }
+} finally {
+  for (let i = 0; i < silentCoreConstructorTargets.length; i += 1) {
+    const [target, key] = silentCoreConstructorTargets[i];
+    intrinsicDefineProperty(target, key, silentCoreConstructorDescriptors[i]);
+  }
+}
+assert.deepEqual(silentCoreConstructorCalls, [0, 0, 0],
+                 'silently forged global Object/Array/Number constructors were never called');
+assert.deepEqual(silentCoreConstructorActualBytes, silentCoreConstructorExpectedBytes,
+                 'canonical object and array bytes survive global constructor forgeries');
+assert.equal(silentCoreConstructorActualDigest, silentCoreConstructorExpectedDigest,
+             'domain-framed SHA-256 survives global constructor forgeries');
+assert.match(silentCoreConstructorUnsafeError?.message ?? '', /safe range/,
+             'unsafe integers remain rejected under global constructor forgeries');
+assert.match(silentCoreConstructorSparseError?.message ?? '', /sparse array/,
+             'sparse arrays remain rejected under global constructor forgeries');
+assert.match(silentCoreConstructorPrototypeError?.message ?? '', /unsupported canonical JSON/,
+             'custom-prototype objects remain rejected under constructor forgeries');
+
 const negativeCorpus = JSON.parse(
   readFileSync(new URL('../verification/contract-digest-v0-negative.json', import.meta.url), 'utf8')
 );
