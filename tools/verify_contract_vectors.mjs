@@ -3009,8 +3009,8 @@ assert.throws(() => canonicalBytes({
 // A mixed object/array nesting chain must enforce the same depth limit
 // regardless of its outermost container. Exactly 64 nested containers are
 // valid; a 65th must fail before any node or byte budget is exhausted.
-function buildMixedDepthBoundary(containerCount, outermostArray) {
-  let value = 0;
+function buildMixedDepthBoundary(containerCount, outermostArray, leaf = 0) {
+  let value = leaf;
   for (let i = 0; i < containerCount; i += 1) {
     const makeArray = outermostArray ? (i % 2 === (containerCount - 1) % 2)
                                      : (i % 2 !== (containerCount - 1) % 2);
@@ -3034,6 +3034,35 @@ assert.throws(() => canonicalBytes(buildMixedDepthBoundary(MAX_DEPTH + 1, true))
 assert.throws(() => canonicalBytes(buildMixedDepthBoundary(MAX_DEPTH + 1, false)),
               /nesting depth/,
               '65 mixed containers with object root exceed the depth limit');
+
+// Content validation must remain fail-closed at the maximum permitted
+// nesting depth: a leaf scalar is still validated after 64 containers.
+// Both root orientations must report the content defect, not depth overflow.
+const depthBoundaryInvalidLeaves = [
+  ['unsafe integer', Number.MAX_SAFE_INTEGER + 1, /safe range/],
+  ['non-NFC Unicode', 'e\u0301', /non-NFC/],
+  ['high surrogate', '\ud800', /surrogate/],
+  ['low surrogate', '\udc00', /surrogate/],
+  ['non-integral number', 1.5, /non-integer/],
+];
+for (let i = 0; i < depthBoundaryInvalidLeaves.length; i += 1) {
+  const [label, invalidLeaf, failurePattern] = depthBoundaryInvalidLeaves[i];
+  assert.throws(
+    () => canonicalBytes(buildMixedDepthBoundary(MAX_DEPTH, true, invalidLeaf)),
+    failurePattern,
+    label + ' must be denied at 64 mixed containers with array root'
+  );
+  assert.throws(
+    () => canonicalBytes(buildMixedDepthBoundary(MAX_DEPTH, false, invalidLeaf)),
+    failurePattern,
+    label + ' must be denied at 64 mixed containers with object root'
+  );
+}
+const depthBoundaryValidLeaf = '🚀';
+assert.ok(canonicalBytes(buildMixedDepthBoundary(MAX_DEPTH, true, depthBoundaryValidLeaf)).length > 0,
+          'valid astral Unicode at the array-root depth boundary remains accepted');
+assert.ok(canonicalBytes(buildMixedDepthBoundary(MAX_DEPTH, false, depthBoundaryValidLeaf)).length > 0,
+          'valid astral Unicode at the object-root depth boundary remains accepted');
 
 const negativeCorpus = JSON.parse(
   readFileSync(new URL('../verification/contract-digest-v0-negative.json', import.meta.url), 'utf8')
