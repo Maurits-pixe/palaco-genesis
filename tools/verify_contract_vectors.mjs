@@ -2958,6 +2958,29 @@ const nestedNodeBoundaryOver = { items: Array(nestedNodeBoundaryValues + 1).fill
 assert.throws(() => canonicalBytes(nestedNodeBoundaryOver), /node budget/,
               'one additional nested array item breaches the shared 100000-node budget');
 
+// A shared node budget must span sibling branches, not reset when a
+// second member array is visited. The root object, two member names and
+// two child arrays consume five nodes before their combined elements.
+const siblingNodeBoundaryCount = MAX_CANONICAL_NODES - 5;
+const siblingNodeBoundaryExact = {
+  a: Array(siblingNodeBoundaryCount).fill(0),
+  z: [],
+};
+const siblingNodeBoundaryBytes = canonicalBytes(siblingNodeBoundaryExact);
+const siblingNodeBoundaryExpectedLength =
+  '{"a":['.length + (2 * siblingNodeBoundaryCount - 1) + '],"z":[]}'.length;
+assert.equal(siblingNodeBoundaryBytes.length, siblingNodeBoundaryExpectedLength,
+             'two sibling arrays preserve complete object and array framing');
+assert.equal(siblingNodeBoundaryBytes[0], 0x7b,
+             'sibling boundary payload opens as a JSON object');
+assert.equal(siblingNodeBoundaryBytes[siblingNodeBoundaryBytes.length - 1], 0x7d,
+             'sibling boundary payload closes as a JSON object');
+assert.throws(() => canonicalBytes({
+  a: Array(siblingNodeBoundaryCount + 1).fill(0),
+  z: [],
+}), /node budget/,
+'one additional sibling-array element breaches the shared node budget');
+
 const negativeCorpus = JSON.parse(
   readFileSync(new URL('../verification/contract-digest-v0-negative.json', import.meta.url), 'utf8')
 );
