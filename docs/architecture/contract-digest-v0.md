@@ -266,6 +266,8 @@ The v232 regression silently replaces the global `WeakSet` constructor after the
 
 The v233 regression silently replaces the global `Object`, `Array`, and `Number` constructors after initialization with implementations returning plausible but incorrect values. The Node review verifier must not invoke any forged constructor; its descriptor-based canonical UTF-8 bytes and length-framed SHA-256 digest for nested array/object data must match pre-mutation references. Unsafe integers, sparse arrays, and objects with custom prototypes must remain denied. Original global property descriptors are restored in `finally` before assertions. The test addresses post-initialization global substitution only; it does not isolate a compromised Node process or establish trust in pre-initialization intrinsics.
 
+The v234 regression tests the exact 1 MiB (`1048576`-byte) canonical UTF-8 output boundary using ASCII text, four-byte astral Unicode scalars, and JSON newline escaping. For each category, the test verifies the accepted near-limit or exact-limit representation and fail-closed rejection on adding one more scalar or escape. Byte counts include JSON quotation marks and escaping rather than JavaScript UTF-16 code units; the astral test uses an integral scalar count. These are bounded review-verifier interoperability checks, not authorization or runtime isolation controls.
+
 ## Shared negative interoperability corpus
 
 `verification/contract-digest-v0-negative.json` defines ten invalid
