@@ -264,6 +264,8 @@ The v231 regression silently replaces public `JSON.stringify` with an incorrect 
 
 The v232 regression silently replaces the global `WeakSet` constructor after the verifier has captured the native constructor. The replacement returns an apparently usable tracker whose `has`, `add`, and `delete` methods silently disable reference tracking. The verifier must never invoke that constructor, must preserve the exact canonical UTF-8 bytes and domain-framed SHA-256 digest of shared but acyclic JSON data, and must reject both direct and indirect cyclic references. The original global descriptor is restored in `finally` before assertions. The test only covers post-initialization spoofing in this review-only Node verifier; it does not isolate a compromised runtime or establish pre-initialization trust.
 
+The v233 regression silently replaces the global `Object`, `Array`, and `Number` constructors after initialization with implementations returning plausible but incorrect values. The Node review verifier must not invoke any forged constructor; its descriptor-based canonical UTF-8 bytes and length-framed SHA-256 digest for nested array/object data must match pre-mutation references. Unsafe integers, sparse arrays, and objects with custom prototypes must remain denied. Original global property descriptors are restored in `finally` before assertions. The test addresses post-initialization global substitution only; it does not isolate a compromised Node process or establish trust in pre-initialization intrinsics.
+
 ## Shared negative interoperability corpus
 
 `verification/contract-digest-v0-negative.json` defines ten invalid
