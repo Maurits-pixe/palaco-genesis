@@ -274,6 +274,8 @@ The v236 regression verifies the exact **100,000-node** PALACO-CJSON-v0 traversa
 
 The v237 regression exercises the shared 100,000-node budget across nested JSON containers, extending v236's flat-array boundary. An object with an `items` key and an array of 99,997 zeros contains exactly 100,000 nodes (object root + member name + child array + elements) and must serialize successfully below the independent 1 MiB byte cap. An additional zero must trigger the node-budget failure during preflight. The emitted UTF-8 byte count includes the object key framing, array punctuation and the final object brace, and the accepted payload's outer braces are checked. These are review-only interoperability tests, not runtime authority decisions.
 
+The v238 regression checks **sibling-branch node accounting** in PALACO-CJSON-v0. A root object, two property names (`a`, `z`), and two nested arrays consume five nodes before their combined elements. An `a` array with 99,995 zero-valued elements and an empty `z` array therefore totals exactly 100,000 nodes, and must be accepted. Adding one element to `a` exceeds the shared node budget and must fail closed even though the second array is empty. The accepted canonical byte count includes both array brackets and the full object framing. This is a review-only interoperability boundary test, not an authorization decision.
+
 ## Shared negative interoperability corpus
 
 `verification/contract-digest-v0-negative.json` defines ten invalid
