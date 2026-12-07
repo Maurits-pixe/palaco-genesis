@@ -2750,6 +2750,54 @@ assert.match(silentSerializationUnsupportedError?.message ?? '', /unsupported ca
 assert.match(silentSerializationHiddenError?.message ?? '', /hidden property/,
              'hidden object members remain rejected under serialization forgery');
 
+// A silent replacement of the global WeakSet constructor could appear to
+// construct a tracker while its methods silently fail to record references.
+// A pinned native constructor must still detect direct and indirect cycles.
+const silentWeakSetConstructorDescriptor = intrinsicGetOwnPropertyDescriptor(globalThis, 'WeakSet');
+let silentWeakSetConstructorCalls = 0;
+const silentWeakSetConstructorChild = { gate: 'HOLD' };
+const silentWeakSetConstructorInput = {
+  z: [silentWeakSetConstructorChild, silentWeakSetConstructorChild], a: 2,
+};
+const silentWeakSetConstructorExpectedBytes = canonicalBytes(silentWeakSetConstructorInput);
+const silentWeakSetConstructorExpectedDigest = digest(silentWeakSetConstructorInput);
+const silentWeakSetConstructorDirectCycle = { gate: 'HOLD' };
+silentWeakSetConstructorDirectCycle.self = silentWeakSetConstructorDirectCycle;
+const silentWeakSetConstructorIndirectA = { gate: 'HOLD' };
+const silentWeakSetConstructorIndirectB = { parent: silentWeakSetConstructorIndirectA };
+silentWeakSetConstructorIndirectA.child = silentWeakSetConstructorIndirectB;
+let silentWeakSetConstructorBytes;
+let silentWeakSetConstructorDigest;
+let silentWeakSetConstructorDirectError;
+let silentWeakSetConstructorIndirectError;
+try {
+  intrinsicDefineProperty(globalThis, 'WeakSet', {
+    configurable: true, writable: true,
+    value: function forgedWeakSet() {
+      silentWeakSetConstructorCalls += 1;
+      return { has() { return false; }, add() { return this; }, delete() { return true; } };
+    },
+  });
+  silentWeakSetConstructorBytes = canonicalBytes(silentWeakSetConstructorInput);
+  silentWeakSetConstructorDigest = digest(silentWeakSetConstructorInput);
+  try { canonicalBytes(silentWeakSetConstructorDirectCycle); }
+  catch (error) { silentWeakSetConstructorDirectError = error; }
+  try { canonicalBytes(silentWeakSetConstructorIndirectA); }
+  catch (error) { silentWeakSetConstructorIndirectError = error; }
+} finally {
+  intrinsicDefineProperty(globalThis, 'WeakSet', silentWeakSetConstructorDescriptor);
+}
+assert.equal(silentWeakSetConstructorCalls, 0,
+             'the verifier never called the silently forged WeakSet constructor');
+assert.deepEqual(silentWeakSetConstructorBytes, silentWeakSetConstructorExpectedBytes,
+                 'shared acyclic JSON bytes survive WeakSet constructor spoofing');
+assert.equal(silentWeakSetConstructorDigest, silentWeakSetConstructorExpectedDigest,
+             'framed SHA-256 survives WeakSet constructor spoofing');
+assert.match(silentWeakSetConstructorDirectError?.message ?? '', /cyclic JSON reference/,
+             'direct cycles remain rejected under forged WeakSet construction');
+assert.match(silentWeakSetConstructorIndirectError?.message ?? '', /cyclic JSON reference/,
+             'indirect cycles remain rejected under forged WeakSet construction');
+
 const negativeCorpus = JSON.parse(
   readFileSync(new URL('../verification/contract-digest-v0-negative.json', import.meta.url), 'utf8')
 );
