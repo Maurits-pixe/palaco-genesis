@@ -2898,6 +2898,32 @@ assert.equal(byteBoundaryEscapedBytes.length, MAX_CANONICAL_BYTES,
 assert.throws(() => canonicalBytes(byteBoundaryEscaped + '\n'), /byte budget/,
               'an additional JSON escape must exceed the emitted-byte cap');
 
+// A canonical JSON object must count its *key* bytes and structural
+// punctuation against the same 1 MiB emitted UTF-8 cap as its values.
+// One single-member object with integer value 0 has six framing bytes:
+// {, two quotes, colon, 0, and }. Test exact limits and just-over cases.
+const keyBoundaryAscii = 'k'.repeat(MAX_CANONICAL_BYTES - 6);
+const keyBoundaryAsciiBytes = canonicalBytes({ [keyBoundaryAscii]: 0 });
+assert.equal(keyBoundaryAsciiBytes.length, MAX_CANONICAL_BYTES,
+             'ASCII object key plus JSON framing reaches exactly 1 MiB');
+assert.throws(() => canonicalBytes({ [keyBoundaryAscii + 'k']: 0 }),
+              /byte budget/,
+              'an extra ASCII key byte exceeds the full-object byte budget');
+const keyBoundaryRocket = '🚀'.repeat(Math.floor((MAX_CANONICAL_BYTES - 6) / 4));
+const keyBoundaryRocketBytes = canonicalBytes({ [keyBoundaryRocket]: 0 });
+assert.equal(keyBoundaryRocketBytes.length, MAX_CANONICAL_BYTES - 2,
+             'astral Unicode object keys consume four UTF-8 bytes per scalar');
+assert.throws(() => canonicalBytes({ [keyBoundaryRocket + '🚀']: 0 }),
+              /byte budget/,
+              'one additional astral key scalar exceeds the object budget');
+const keyBoundaryEscaped = '\n'.repeat((MAX_CANONICAL_BYTES - 6) / 2);
+const keyBoundaryEscapedBytes = canonicalBytes({ [keyBoundaryEscaped]: 0 });
+assert.equal(keyBoundaryEscapedBytes.length, MAX_CANONICAL_BYTES,
+             'escaped newline keys include doubled backslash bytes and framing');
+assert.throws(() => canonicalBytes({ [keyBoundaryEscaped + '\n']: 0 }),
+              /byte budget/,
+              'one additional escaped key newline exceeds the object budget');
+
 const negativeCorpus = JSON.parse(
   readFileSync(new URL('../verification/contract-digest-v0-negative.json', import.meta.url), 'utf8')
 );
