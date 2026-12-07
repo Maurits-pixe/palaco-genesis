@@ -2875,6 +2875,29 @@ assert.match(silentCoreConstructorSparseError?.message ?? '', /sparse array/,
 assert.match(silentCoreConstructorPrototypeError?.message ?? '', /unsupported canonical JSON/,
              'custom-prototype objects remain rejected under constructor forgeries');
 
+// A canonical JSON byte cap must count the complete emitted UTF-8
+// representation, including string quotation marks, multibyte Unicode
+// scalars, and JSON backslash escapes. Exercise both sides of the 1 MiB
+// threshold without changing the verifier's bounded acceptance contract.
+const byteBoundaryAscii = 'x'.repeat(MAX_CANONICAL_BYTES - 2);
+const byteBoundaryAsciiBytes = canonicalBytes(byteBoundaryAscii);
+assert.equal(byteBoundaryAsciiBytes.length, MAX_CANONICAL_BYTES,
+             'ASCII string including two quotes is accepted at exactly 1 MiB');
+assert.throws(() => canonicalBytes(byteBoundaryAscii + 'x'), /byte budget/,
+              'a single ASCII byte beyond the canonical limit is rejected');
+const byteBoundaryRocket = '🚀'.repeat((MAX_CANONICAL_BYTES - 2) / 4);
+const byteBoundaryRocketBytes = canonicalBytes(byteBoundaryRocket);
+assert.equal(byteBoundaryRocketBytes.length, MAX_CANONICAL_BYTES - 2,
+             'astral Unicode uses four UTF-8 bytes per scalar at the limit');
+assert.throws(() => canonicalBytes(byteBoundaryRocket + '🚀'), /byte budget/,
+              'one additional astral scalar exceeds the canonical byte cap');
+const byteBoundaryEscaped = '\n'.repeat((MAX_CANONICAL_BYTES - 2) / 2);
+const byteBoundaryEscapedBytes = canonicalBytes(byteBoundaryEscaped);
+assert.equal(byteBoundaryEscapedBytes.length, MAX_CANONICAL_BYTES,
+             'JSON newline escapes consume two emitted bytes each');
+assert.throws(() => canonicalBytes(byteBoundaryEscaped + '\n'), /byte budget/,
+              'an additional JSON escape must exceed the emitted-byte cap');
+
 const negativeCorpus = JSON.parse(
   readFileSync(new URL('../verification/contract-digest-v0-negative.json', import.meta.url), 'utf8')
 );
