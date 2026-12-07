@@ -270,6 +270,8 @@ The v234 regression tests the exact 1 MiB (`1048576`-byte) canonical UTF-8 outpu
 
 The v235 regression checks the exact 1 MiB (`1048576`-byte) canonical UTF-8 output boundary for **object keys**, extending v234's string-value checks. A one-member object with value `0` has six emitted framing bytes (braces, key quotation marks, colon, and the digit). ASCII keys and escaped-newline keys are accepted at the exact limit and rejected after one additional character; astral Unicode keys use integral four-byte UTF-8 scalar counts, with an additional scalar exceeding the limit. The budget is applied to the complete emitted object, not raw source key length or UTF-16 code units. This is a bounded interoperability test for the review-only verifier, not a runtime authority decision.
 
+The v236 regression verifies the exact **100,000-node** PALACO-CJSON-v0 traversal budget independently of the 1 MiB emitted-byte budget. A dense array containing 99,999 zero-valued elements plus its root array counts as exactly 100,000 nodes, is accepted, and has exactly 199,999 canonical UTF-8 bytes. Adding one element yields 100,001 nodes and must fail closed with the node-budget error during array preflight. The accepted bytes are checked for matching opening and closing brackets. These are bounded interoperability checks of the review-only verifier, not an authorization or deployment decision.
+
 ## Shared negative interoperability corpus
 
 `verification/contract-digest-v0-negative.json` defines ten invalid
