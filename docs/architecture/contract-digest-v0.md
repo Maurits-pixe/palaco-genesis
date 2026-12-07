@@ -268,6 +268,8 @@ The v233 regression silently replaces the global `Object`, `Array`, and `Number`
 
 The v234 regression tests the exact 1 MiB (`1048576`-byte) canonical UTF-8 output boundary using ASCII text, four-byte astral Unicode scalars, and JSON newline escaping. For each category, the test verifies the accepted near-limit or exact-limit representation and fail-closed rejection on adding one more scalar or escape. Byte counts include JSON quotation marks and escaping rather than JavaScript UTF-16 code units; the astral test uses an integral scalar count. These are bounded review-verifier interoperability checks, not authorization or runtime isolation controls.
 
+The v235 regression checks the exact 1 MiB (`1048576`-byte) canonical UTF-8 output boundary for **object keys**, extending v234's string-value checks. A one-member object with value `0` has six emitted framing bytes (braces, key quotation marks, colon, and the digit). ASCII keys and escaped-newline keys are accepted at the exact limit and rejected after one additional character; astral Unicode keys use integral four-byte UTF-8 scalar counts, with an additional scalar exceeding the limit. The budget is applied to the complete emitted object, not raw source key length or UTF-16 code units. This is a bounded interoperability test for the review-only verifier, not a runtime authority decision.
+
 ## Shared negative interoperability corpus
 
 `verification/contract-digest-v0-negative.json` defines ten invalid
