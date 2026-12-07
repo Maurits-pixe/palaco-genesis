@@ -2885,7 +2885,7 @@ assert.equal(byteBoundaryAsciiBytes.length, MAX_CANONICAL_BYTES,
              'ASCII string including two quotes is accepted at exactly 1 MiB');
 assert.throws(() => canonicalBytes(byteBoundaryAscii + 'x'), /byte budget/,
               'a single ASCII byte beyond the canonical limit is rejected');
-const byteBoundaryRocket = '🚀'.repeat((MAX_CANONICAL_BYTES - 2) / 4);
+const byteBoundaryRocket = '🚀'.repeat(Math.floor((MAX_CANONICAL_BYTES - 2) / 4));
 const byteBoundaryRocketBytes = canonicalBytes(byteBoundaryRocket);
 assert.equal(byteBoundaryRocketBytes.length, MAX_CANONICAL_BYTES - 2,
              'astral Unicode uses four UTF-8 bytes per scalar at the limit');
