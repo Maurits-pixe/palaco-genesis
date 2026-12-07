@@ -280,6 +280,8 @@ The v239 regression strengthens v238's sibling-array node-budget coverage by dis
 
 The v240 regression enforces the exact 64-container nesting-depth boundary for **alternating objects and arrays**, tested once with an outer array and once with an outer object. A 64-container chain around an integer scalar must serialize successfully in both orientations, while 65 containers must be rejected specifically for excessive nesting depth rather than exhausting the independent byte or node budgets. Distinct outer container types must yield distinct domain-framed SHA-256 digests. These remain review-only interoperability checks under GO-13 HOLD/DENY; they are neither an authorization gate nor runtime isolation.
 
+The v241 regression extends v240's exact 64-container mixed object/array depth boundary to the validity of the **leaf scalar**. With both outer-array and outer-object orientations, a malformed leaf (unsafe integer, non-integral number, non-NFC Unicode, or an unpaired high/low surrogate) must fail closed for its specific content defect rather than being accepted or misclassified as a nesting failure. A valid astral Unicode leaf remains accepted at the same depth in both orientations. This tests that scalar validation survives maximum-depth traversal and preserves GO-13 DRAFT/HOLD/DENY; it is not an authorization or deployment gate.
+
 ## Shared negative interoperability corpus
 
 `verification/contract-digest-v0-negative.json` defines ten invalid
