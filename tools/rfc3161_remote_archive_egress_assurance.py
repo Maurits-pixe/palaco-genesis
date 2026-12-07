@@ -53,7 +53,9 @@ def _public_address(value):
     if type(value) is not str:
         raise ValueError("invalid-network-address-type")
     parsed = ipaddress.ip_address(value)
-    if str(parsed) != value or not parsed.is_global:
+    if (str(parsed) != value or not parsed.is_global
+            or parsed.is_multicast or parsed.is_reserved
+            or parsed.is_unspecified):
         raise ValueError("nonpublic-or-noncanonical-archive-address")
     return str(parsed)
 
