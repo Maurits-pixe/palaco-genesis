@@ -276,6 +276,8 @@ The v237 regression exercises the shared 100,000-node budget across nested JSON 
 
 The v238 regression checks **sibling-branch node accounting** in PALACO-CJSON-v0. A root object, two property names (`a`, `z`), and two nested arrays consume five nodes before their combined elements. An `a` array with 99,995 zero-valued elements and an empty `z` array therefore totals exactly 100,000 nodes, and must be accepted. Adding one element to `a` exceeds the shared node budget and must fail closed even though the second array is empty. The accepted canonical byte count includes both array brackets and the full object framing. This is a review-only interoperability boundary test, not an authorization decision.
 
+The v239 regression strengthens v238's sibling-array node-budget coverage by distributing the accepted 99,995 elements across **two nonempty branches** (`a`: 49,998 zeros; `z`: 49,997 zeros). The root object, two property names, and two arrays contribute five additional nodes, totaling the 100,000-node maximum. Adding one element only to the second branch must fail during its preflight because the first branch has already consumed its share of the traversal budget; neither array independently reaches the limit. The test checks the complete canonical UTF-8 byte count and canonical `a`-before-`z` order. This remains a review-only interoperability regression under GO-13 HOLD/DENY.
+
 ## Shared negative interoperability corpus
 
 `verification/contract-digest-v0-negative.json` defines ten invalid
