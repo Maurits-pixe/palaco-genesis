@@ -278,6 +278,8 @@ The v238 regression checks **sibling-branch node accounting** in PALACO-CJSON-v0
 
 The v239 regression strengthens v238's sibling-array node-budget coverage by distributing the accepted 99,995 elements across **two nonempty branches** (`a`: 49,998 zeros; `z`: 49,997 zeros). The root object, two property names, and two arrays contribute five additional nodes, totaling the 100,000-node maximum. Adding one element only to the second branch must fail during its preflight because the first branch has already consumed its share of the traversal budget; neither array independently reaches the limit. The test checks the complete canonical UTF-8 byte count and canonical `a`-before-`z` order. This remains a review-only interoperability regression under GO-13 HOLD/DENY.
 
+The v240 regression enforces the exact 64-container nesting-depth boundary for **alternating objects and arrays**, tested once with an outer array and once with an outer object. A 64-container chain around an integer scalar must serialize successfully in both orientations, while 65 containers must be rejected specifically for excessive nesting depth rather than exhausting the independent byte or node budgets. Distinct outer container types must yield distinct domain-framed SHA-256 digests. These remain review-only interoperability checks under GO-13 HOLD/DENY; they are neither an authorization gate nor runtime isolation.
+
 ## Shared negative interoperability corpus
 
 `verification/contract-digest-v0-negative.json` defines ten invalid
