@@ -262,6 +262,8 @@ The v230 regression silently replaces the global `String` and `BigInt` conversio
 
 The v231 regression silently replaces public `JSON.stringify` with an incorrect quoted JSON value and `Math.max` with a zero-returning budget helper after the verifier has captured their original methods. It verifies zero invocations of the forgeries, exact canonical bytes for quoted and nested Unicode data, identical domain-framed SHA-256 digests, and fail-closed rejection of unsupported and hidden JSON members. Both original property descriptors are restored in `finally` before assertions. The test only covers post-initialization method substitution in the review-only verifier, not isolation against compromised JavaScript runtime initialization or an authorization decision.
 
+The v232 regression silently replaces the global `WeakSet` constructor after the verifier has captured the native constructor. The replacement returns an apparently usable tracker whose `has`, `add`, and `delete` methods silently disable reference tracking. The verifier must never invoke that constructor, must preserve the exact canonical UTF-8 bytes and domain-framed SHA-256 digest of shared but acyclic JSON data, and must reject both direct and indirect cyclic references. The original global descriptor is restored in `finally` before assertions. The test only covers post-initialization spoofing in this review-only Node verifier; it does not isolate a compromised runtime or establish pre-initialization trust.
+
 ## Shared negative interoperability corpus
 
 `verification/contract-digest-v0-negative.json` defines ten invalid
