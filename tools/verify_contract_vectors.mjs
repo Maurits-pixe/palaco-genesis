@@ -2693,6 +2693,63 @@ assert.match(silentConverterSparseError?.message ?? '', /sparse array/,
 assert.match(silentConverterUnsafeError?.message ?? '', /safe range/,
              'unsafe integers remain rejected under converter spoofing');
 
+// A silent JSON.stringify or Math.max forgery can corrupt JSON quoting or
+// weaken budget accounting without throwing. Use the initialization-pinned
+// implementations even when the public entry points return plausible values.
+const silentSerializationTargets = [
+  [JSON, 'stringify'],
+  [Math, 'max'],
+];
+const silentSerializationDescriptors = silentSerializationTargets.map(
+  ([target, key]) => intrinsicGetOwnPropertyDescriptor(target, key)
+);
+const silentSerializationCalls = [0, 0];
+const silentSerializationInput = {
+  z: [{ gate: 'HOLD', quote: 'a"b', line: '\n' }, 7],
+  a: 'é',
+};
+const silentSerializationExpectedBytes = canonicalBytes(silentSerializationInput);
+const silentSerializationExpectedDigest = digest(silentSerializationInput);
+let silentSerializationBytes;
+let silentSerializationDigest;
+let silentSerializationUnsupportedError;
+let silentSerializationHiddenError;
+try {
+  intrinsicDefineProperty(JSON, 'stringify', {
+    configurable: true, writable: true,
+    value() { silentSerializationCalls[0] += 1; return '"GO"'; },
+  });
+  intrinsicDefineProperty(Math, 'max', {
+    configurable: true, writable: true,
+    value() { silentSerializationCalls[1] += 1; return 0; },
+  });
+  silentSerializationBytes = canonicalBytes(silentSerializationInput);
+  silentSerializationDigest = digest(silentSerializationInput);
+  try { canonicalBytes({ invalid: undefined }); }
+  catch (error) { silentSerializationUnsupportedError = error; }
+  const hiddenSerialization = { gate: 'HOLD' };
+  intrinsicDefineProperty(hiddenSerialization, 'hidden', {
+    configurable: true, enumerable: false, value: 'DENY',
+  });
+  try { canonicalBytes(hiddenSerialization); }
+  catch (error) { silentSerializationHiddenError = error; }
+} finally {
+  for (let i = 0; i < silentSerializationTargets.length; i += 1) {
+    const [target, key] = silentSerializationTargets[i];
+    intrinsicDefineProperty(target, key, silentSerializationDescriptors[i]);
+  }
+}
+assert.deepEqual(silentSerializationCalls, [0, 0],
+                 'silently forged JSON.stringify and Math.max were never invoked');
+assert.deepEqual(silentSerializationBytes, silentSerializationExpectedBytes,
+                 'canonical quoting and nested structure resist silent serialization forgery');
+assert.equal(silentSerializationDigest, silentSerializationExpectedDigest,
+             'domain-framed SHA-256 resists silent serialization forgery');
+assert.match(silentSerializationUnsupportedError?.message ?? '', /unsupported canonical JSON/,
+             'undefined values remain rejected under serialization forgery');
+assert.match(silentSerializationHiddenError?.message ?? '', /hidden property/,
+             'hidden object members remain rejected under serialization forgery');
+
 const negativeCorpus = JSON.parse(
   readFileSync(new URL('../verification/contract-digest-v0-negative.json', import.meta.url), 'utf8')
 );
