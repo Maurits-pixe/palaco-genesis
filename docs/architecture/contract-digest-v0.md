@@ -308,6 +308,8 @@ The v253 regression pins the exact canonical UTF-8 bytes for object keys and str
 
 The v254 regression extends reserved JavaScript property-name handling to the deepest supported object depth. Two independently parsed JSON objects with reversed member insertion histories contain own data fields `__proto__`, `constructor`, `prototype`, and `z`, and must yield the exact expected canonical UTF-8 bytes in Unicode key order. Embedding the objects beneath 63 alternating containers with either outer orientation must preserve byte and domain-framed SHA-256 digest equality. The parsed `__proto__` member must remain an own field, while the actual prototype stays `Object.prototype` and a `polluted` property never appears on ordinary objects. The regression does not change the encoder or grant authority; GO-13 remains DRAFT/HOLD/DENY.
 
+The v255 regression reinforces the **all-keys-before-descriptors** preflight at the deepest supported object depth. Each test object places an executable accessor on an earlier key (`a`) and an invalid later own key: decomposed non-NFC Unicode, an unpaired high surrogate, or a symbol. Canonicalization and domain-framed SHA-256 digest computation must reject the invalid key for its specific reason before any accessor getter executes; a getter-call counter must remain zero. Both outer array and outer object orientations are exercised beneath 63 alternating containers. The checks concern the independent review-only verifier and do not authorize runtime execution. GO-13 remains DRAFT/HOLD/DENY.
+
 ## Shared negative interoperability corpus
 
 `verification/contract-digest-v0-negative.json` defines ten invalid
