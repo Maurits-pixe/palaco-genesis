@@ -5986,6 +5986,77 @@ for (const reverse of [false, true]) {
     assert.deepEqual(serializedReplay, originalReplaySnapshot);
     console.log('RESOURCE-REPLAY-ALIAS v321 rejected=42 accepted=81 offsets=3');
 
+    // v322: test-only defensive snapshot boundary; shared backing is quarantined.
+    const backingGetter = Object.getOwnPropertyDescriptor(
+      Object.getPrototypeOf(Uint8Array.prototype), 'buffer').get;
+    const sharedByteLengthGetter = Object.getOwnPropertyDescriptor(
+      SharedArrayBuffer.prototype, 'byteLength').get;
+    const isSharedBacking = (backing) => {
+      try {
+        Reflect.apply(sharedByteLengthGetter, backing, []);
+        return true;
+      } catch (error) {
+        if (!(error instanceof TypeError)) throw error;
+        return false;
+      }
+    };
+    const captureReplaySnapshot = (source) => {
+      if (!Buffer.isBuffer(source)) throw new Error('replay snapshot type');
+      const backing = Reflect.apply(backingGetter, source, []);
+      if (isSharedBacking(backing)) throw new Error('replay snapshot shared backing');
+      if (source.length !== 569) throw new Error('replay snapshot size');
+      const snapshot = Buffer.alloc(569);
+      for (let i = 0; i < snapshot.length; i += 1) snapshot[i] = source[i];
+      validateReplayFrame(snapshot);
+      // Do not expose mutable proof bytes to consumers.
+      return Object.freeze({ digest: expectedBoundWitness, bytes: 569 });
+    };
+    const source = Buffer.from(serializedReplay);
+    const snapshotReceipt = captureReplaySnapshot(source);
+    assert.deepEqual(snapshotReceipt, { digest: expectedBoundWitness, bytes: 569 });
+    assert.equal(Object.isFrozen(snapshotReceipt), true);
+    for (const offset of aliasOffsets) {
+      source[offset] ^= 1;
+      try {
+        assert.throws(() => captureReplaySnapshot(source), /replay frame (domain|length|digest)/);
+        assert.deepEqual(snapshotReceipt, { digest: expectedBoundWitness, bytes: 569 });
+        assert.equal(validateReplayFrame(serializedReplay), expectedBoundWitness);
+      } finally {
+        source[offset] ^= 1;
+      }
+      assert.deepEqual(captureReplaySnapshot(source), snapshotReceipt);
+    }
+    for (const prefix of [0, 7, 64]) {
+      const shared = new SharedArrayBuffer(prefix + 569 + 13);
+      const sharedView = Buffer.from(shared, prefix, 569);
+      serializedReplay.copy(sharedView);
+      assert.deepEqual(sharedView, serializedReplay);
+      assert.throws(() => captureReplaySnapshot(sharedView), /shared backing/);
+      const sharedAlias = sharedView.subarray(0);
+      assert.throws(() => captureReplaySnapshot(sharedAlias), /shared backing/);
+      // Shadowing the ordinary buffer property must not evade the brand check.
+      Object.defineProperty(sharedAlias, 'buffer', { value: new ArrayBuffer(569) });
+      assert.throws(() => captureReplaySnapshot(sharedAlias), /shared backing/);
+      Atomics.xor(sharedView, replayHeaderSize, 1);
+      try {
+        assert.throws(() => captureReplaySnapshot(sharedView), /shared backing/);
+        assert.deepEqual(snapshotReceipt, { digest: expectedBoundWitness, bytes: 569 });
+      } finally {
+        Atomics.xor(sharedView, replayHeaderSize, 1);
+      }
+      assert.throws(() => captureReplaySnapshot(sharedView), /shared backing/);
+      assert.deepEqual(captureReplaySnapshot(Buffer.from(serializedReplay)), snapshotReceipt);
+    }
+    for (const invalid of [source.subarray(1), Buffer.alloc(570)]) {
+      assert.throws(() => captureReplaySnapshot(invalid), /snapshot size/);
+    }
+    for (const invalid of [null, new Uint8Array(569)]) {
+      assert.throws(() => captureReplaySnapshot(invalid), /snapshot type/);
+    }
+    assert.deepEqual(source, serializedReplay);
+    console.log('RESOURCE-REPLAY-SNAPSHOT v322 shared=15 rejected=25 accepted=10');
+
+
     for (const invalid of [
       Buffer.concat([serializedReplay, Buffer.from([0])]),
       Buffer.concat([serializedReplay, serializedReplay]),
