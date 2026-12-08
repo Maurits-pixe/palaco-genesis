@@ -4525,6 +4525,47 @@ for (const entries of [numericKeyEntries, [...numericKeyEntries].reverse(),
   assert.notEqual(frameDigest(DOMAIN, numericKeyLength, enumerated), numericKeyDigest);
 }
 
+// v284: recursively order numeric keys and expand each shared object occurrence.
+// Replace the eight-member map (17 nodes) with a two-member outer map
+// containing two eight-member maps (37 nodes): twenty more nodes.
+const recursiveNumericTail = prefixTail.slice(20);
+assert.equal(recursiveNumericTail.length, prefixTail.length - 20);
+const recursiveNumericWire = '{"10":' + numericKeyWire + ',"2":' + numericKeyWire + '}';
+const recursiveNumericPadding = MAX_CANONICAL_BYTES -
+  numericKeyReference(recursiveNumericWire, ['', ...recursiveNumericTail]).length;
+assert.ok(recursiveNumericPadding > 0);
+const recursiveNumericZ = ['x'.repeat(recursiveNumericPadding), ...recursiveNumericTail];
+const recursiveNumericExpected = numericKeyReference(recursiveNumericWire, recursiveNumericZ);
+assert.deepEqual(auditResourceFixture(recursiveNumericExpected), {
+  nodes: MAX_CANONICAL_NODES, maxDepth: MAX_DEPTH, bytes: MAX_CANONICAL_BYTES,
+});
+const recursiveNumericDigest = frameDigest(DOMAIN, numericKeyLength, recursiveNumericExpected);
+for (const lock of [x => x, Object.freeze]) {
+  const sharedKeys = lock(Object.fromEntries([...numericKeyEntries].reverse()));
+  for (const keys of [
+    { '2': sharedKeys, '10': sharedKeys },
+    { '10': sharedKeys, '2': sharedKeys },
+    { '10': Object.fromEntries(numericKeyEntries), '2': Object.fromEntries(numericKeyEntries) },
+  ]) {
+    const candidate = { z: recursiveNumericZ, keys, deep: exactMutationDeep,
+      a: [mixedScalarShared, mixedScalarShared] };
+    assert.deepEqual(canonicalBytes(candidate), recursiveNumericExpected);
+    assert.equal(digest(candidate), recursiveNumericDigest);
+  }
+  // Isolate outer and inner enumeration failures independently.
+  const nativeInner = JSON.stringify(sharedKeys);
+  for (const wrongWire of [
+    '{"2":' + numericKeyWire + ',"10":' + numericKeyWire + '}',
+    '{"10":' + nativeInner + ',"2":' + numericKeyWire + '}',
+    '{"10":' + numericKeyWire + ',"2":' + nativeInner + '}',
+  ]) {
+    const wrong = numericKeyReference(wrongWire, recursiveNumericZ);
+    assert.deepEqual(auditResourceFixture(wrong), auditResourceFixture(recursiveNumericExpected));
+    assert.notDeepEqual(wrong, recursiveNumericExpected);
+    assert.notEqual(frameDigest(DOMAIN, numericKeyLength, wrong), recursiveNumericDigest);
+  }
+}
+
 const negativeCorpus = JSON.parse(
   readFileSync(new URL('../verification/contract-digest-v0-negative.json', import.meta.url), 'utf8')
 );
