@@ -5905,6 +5905,87 @@ for (const reverse of [false, true]) {
     assert.deepEqual(regionCounts, [272, 64, 4216]);
     assert.deepEqual(serializedReplay, originalReplaySnapshot);
     console.log('RESOURCE-REPLAY-MUTATION v320 rejected=4552 recovered=4552 domain=272 length=64 payload=4216');
+
+    // v321: distinguish aliases of the same memory from independent byte copies.
+    const aliasOffsets = [0, replayDomain.length - 1, replayDomain.length,
+      replayHeaderSize - 1, replayHeaderSize, serializedReplay.length - 1];
+    let aliasRejected = 0;
+    let aliasAccepted = 0;
+    const acceptAlias = (frame) => {
+      assert.equal(validateReplayFrame(frame), expectedBoundWitness);
+      aliasAccepted += 1;
+    };
+    for (const prefix of [1, 7, 64]) {
+      const storage = Buffer.alloc(prefix + serializedReplay.length + 13, 0xa5);
+      serializedReplay.copy(storage, prefix);
+      const view = storage.subarray(prefix, prefix + serializedReplay.length);
+      const alias = Buffer.from(storage.buffer, storage.byteOffset + prefix, view.length);
+      const overlapping = storage.subarray(prefix + 1, prefix + view.length);
+      const independent = Buffer.from(view);
+      const storageSnapshot = Buffer.from(storage);
+      assert.notEqual(view, alias);
+      assert.equal(view.buffer, alias.buffer);
+      assert.equal(view.byteOffset, alias.byteOffset);
+      assert.deepEqual(view, independent);
+      acceptAlias(view);
+      acceptAlias(alias);
+      acceptAlias(independent);
+      for (const offset of aliasOffsets) {
+        const reason = offset < replayDomain.length ? /replay frame domain/ :
+          offset < replayHeaderSize ? /replay frame length/ : /replay frame digest/;
+        // Alternate the mutation source, using the overlapping view where possible.
+        const writer = offset === 0 ? alias : overlapping;
+        const index = offset === 0 ? 0 : offset - 1;
+        writer[index] ^= 0x80;
+        try {
+          assert.deepEqual(view, changedFrame(offset, 0x80));
+          assert.deepEqual(alias, view);
+          assert.deepEqual(independent, originalReplaySnapshot);
+          for (const candidate of [view, alias]) {
+            assert.throws(() => validateReplayFrame(candidate), reason);
+            aliasRejected += 1;
+          }
+          acceptAlias(independent);
+        } finally {
+          writer[index] ^= 0x80;
+        }
+        assert.deepEqual(storage, storageSnapshot);
+        acceptAlias(view);
+        acceptAlias(alias);
+      }
+      // Bytes outside the logical frame must not participate in verification.
+      storage[0] ^= 1;
+      storage[storage.length - 1] ^= 1;
+      try {
+        assert.deepEqual(view, originalReplaySnapshot);
+        acceptAlias(view);
+        acceptAlias(alias);
+        acceptAlias(independent);
+        assert.throws(() => validateReplayFrame(storage), /replay frame size/);
+        aliasRejected += 1;
+      } finally {
+        storage[0] ^= 1;
+        storage[storage.length - 1] ^= 1;
+      }
+      assert.deepEqual(storage, storageSnapshot);
+      // Mutating an independent copy cannot contaminate the aliased storage.
+      independent[replayHeaderSize] ^= 1;
+      try {
+        assert.throws(() => validateReplayFrame(independent), /replay frame digest/);
+        aliasRejected += 1;
+        acceptAlias(view);
+        acceptAlias(alias);
+      } finally {
+        independent[replayHeaderSize] ^= 1;
+      }
+      acceptAlias(independent);
+      assert.deepEqual(storage, storageSnapshot);
+    }
+    assert.equal(aliasRejected, 42);
+    assert.equal(aliasAccepted, 81);
+    assert.deepEqual(serializedReplay, originalReplaySnapshot);
+    console.log('RESOURCE-REPLAY-ALIAS v321 rejected=42 accepted=81 offsets=3');
+
     for (const invalid of [
       Buffer.concat([serializedReplay, Buffer.from([0])]),
       Buffer.concat([serializedReplay, serializedReplay]),
