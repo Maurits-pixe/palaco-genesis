@@ -4237,6 +4237,34 @@ for (const [raw, nodes, maxDepth] of [
   assert.deepEqual(auditResourceFixture(bytes), { nodes, maxDepth, bytes: bytes.length });
 }
 
+// v277: isolate each resource coordinate with controlled fixture mutations.
+const fixtureMutationCases = [
+  ['baseline', '{"a":[0],"z":"x"}', 6, 2, 17],
+  ['byte only', '{"a":[0],"z":"xy"}', 6, 2, 18],
+  ['astral byte only', '{"a":[0],"z":"🚀"}', 6, 2, 20],
+  ['escaped byte only', '{"a":[0],"z":"\\n"}', 6, 2, 18],
+  ['fixed-byte node increment', '{"a":[0,0],"z":""}', 7, 2, 18],
+  ['fixed-node depth increment', '{"a":[[0]],"z":0}', 7, 3, 17],
+  ['fixed-node and fixed-byte depth increment', '{"a":[[0]],"z":""}', 7, 3, 18],
+];
+for (const [label, raw, nodes, maxDepth, bytes] of fixtureMutationCases) {
+  const reference = Buffer.from(raw, 'utf8');
+  assert.deepEqual(auditResourceFixture(reference), { nodes, maxDepth, bytes }, label);
+}
+// A same-length substitution must still change the independently framed digest.
+const mutationOriginal = Buffer.from('{"a":[0],"z":"x"}', 'utf8');
+const mutationChanged = Buffer.from('{"a":[0],"z":"y"}', 'utf8');
+assert.deepEqual(auditResourceFixture(mutationOriginal), auditResourceFixture(mutationChanged));
+const mutationLength = Buffer.alloc(8);
+mutationLength.writeBigUInt64BE(BigInt(mutationOriginal.length));
+assert.notEqual(frameDigest(DOMAIN, mutationLength, mutationOriginal),
+                frameDigest(DOMAIN, mutationLength, mutationChanged));
+for (const reference of [mutationOriginal, mutationChanged]) {
+  const value = JSON.parse(reference.toString('utf8'));
+  assert.deepEqual(canonicalBytes(value), reference);
+  assert.equal(digest(value), frameDigest(DOMAIN, mutationLength, reference));
+}
+
 // v275: cross all three resource boundaries using independently counted fixtures.
 for (const depthDelta of [-1, 0, 1]) {
   const wrappers = MAX_DEPTH + depthDelta - 1; // root object contributes one
