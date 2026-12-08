@@ -4877,6 +4877,40 @@ for (const [target, key, reason] of [
   }
 }
 
+// v293: revalidate prototypes on previously accepted mutable identities.
+const prototypeBoundary = recoveryFixture('legal');
+const prototypeRoot = prototypeBoundary.candidate;
+const prototypeTail = prototypeRoot.z;
+const prototypeDigest = frameDigest(DOMAIN, numericKeyLength, prototypeBoundary.expected);
+let prototypeHookCalls = 0;
+const checkPrototypeRestored = () => {
+  assert.equal(prototypeRoot.z, prototypeTail);
+  assert.deepEqual(canonicalBytes(prototypeRoot), prototypeBoundary.expected);
+  assert.equal(digest(prototypeRoot), prototypeDigest);
+  assert.equal(prototypeHookCalls, 0);
+};
+checkPrototypeRestored();
+for (const [target, reason] of [
+  [prototypeRoot, /unsupported canonical JSON value type/],
+  [prototypeTail, /unsupported array prototype/],
+]) {
+  const saved = Object.getPrototypeOf(target);
+  const hostile = Object.create(saved, {
+    toJSON: { get() { prototypeHookCalls += 1; throw new Error('inherited hook invoked'); } },
+  });
+  for (const invalid of [null, hostile]) {
+    try {
+      Object.setPrototypeOf(target, invalid);
+      assert.throws(() => canonicalBytes(prototypeRoot), reason);
+      assert.throws(() => digest(prototypeRoot), reason);
+      assert.equal(prototypeHookCalls, 0);
+    } finally {
+      Object.setPrototypeOf(target, saved);
+    }
+    checkPrototypeRestored();
+  }
+}
+
 const negativeCorpus = JSON.parse(
   readFileSync(new URL('../verification/contract-digest-v0-negative.json', import.meta.url), 'utf8')
 );
