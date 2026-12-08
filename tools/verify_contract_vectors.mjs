@@ -4715,6 +4715,52 @@ for (const outermostArray of [true, false]) {
   }
 }
 
+// v289: rejected resource budgets must not contaminate subsequent invocations.
+const recoveryLeaf = Object.freeze(Object.fromEntries(numericKeyEntries));
+const recoveryDeep = buildMixedDepthBoundary(MAX_DEPTH - 2, true, recoveryLeaf);
+let recoveryDeepWire = numericKeyWire;
+for (let i = 0; i < MAX_DEPTH - 2; i += 1) {
+  recoveryDeepWire = i % 2 === 1 ? '[' + recoveryDeepWire + ']'
+                                : '{"child":' + recoveryDeepWire + '}';
+}
+const recoveryReference = (wire, z) => Buffer.from(
+  '{"a":' + JSON.stringify([Array.from(mixedScalarShared), Array.from(mixedScalarShared)]) +
+  ',"deep":' + wire + ',"keys":0,"z":' + JSON.stringify(z) + '}', 'utf8');
+const recoveryFixture = (kind) => {
+  const depthOverflow = kind === 'depth';
+  const nodeOverflow = kind === 'node';
+  const byteOverflow = kind === 'byte';
+  const tail = [...prefixTail, ...Array(depthOverflow ? 0 : nodeOverflow ? 2 : 1).fill(0)];
+  const wire = depthOverflow ? '[' + recoveryDeepWire + ']' : recoveryDeepWire;
+  const padding = MAX_CANONICAL_BYTES - recoveryReference(wire, ['', ...tail]).length;
+  assert.ok(padding > 0);
+  const z = ['x'.repeat(padding + Number(byteOverflow)), ...tail];
+  const expected = recoveryReference(wire, z);
+  assert.deepEqual(auditResourceFixture(expected), {
+    nodes: MAX_CANONICAL_NODES + Number(nodeOverflow),
+    maxDepth: MAX_DEPTH + Number(depthOverflow),
+    bytes: MAX_CANONICAL_BYTES + Number(byteOverflow),
+  });
+  return { candidate: { z, keys: 0, deep: depthOverflow ? [recoveryDeep] : recoveryDeep,
+    a: [mixedScalarShared, mixedScalarShared] }, expected };
+};
+const recoveryLegal = recoveryFixture('legal');
+const recoveryExpectedDigest = frameDigest(DOMAIN, numericKeyLength, recoveryLegal.expected);
+const assertRecovered = () => {
+  assert.deepEqual(canonicalBytes(recoveryLegal.candidate), recoveryLegal.expected);
+  assert.equal(digest(recoveryLegal.candidate), recoveryExpectedDigest);
+};
+assertRecovered();
+for (const [kind, reason] of [
+  ['depth', /nesting depth/], ['node', /node budget/], ['byte', /byte budget/],
+]) {
+  const invalid = recoveryFixture(kind).candidate;
+  assert.throws(() => canonicalBytes(invalid), reason);
+  assertRecovered();
+  assert.throws(() => digest(invalid), reason);
+  assertRecovered();
+}
+
 const negativeCorpus = JSON.parse(
   readFileSync(new URL('../verification/contract-digest-v0-negative.json', import.meta.url), 'utf8')
 );
