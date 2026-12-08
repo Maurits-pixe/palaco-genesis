@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { types as nodeTypes } from 'node:util';
+import { createContext as createReplayContext, runInContext as runReplayInContext } from 'node:vm';
 
 const fixturePath = new URL('../verification/contract-digest-v0-vectors.json', import.meta.url);
 const fixture = JSON.parse(readFileSync(fixturePath, 'utf8'));
@@ -6147,6 +6148,73 @@ for (const reverse of [false, true]) {
     assert.equal(shadowGetterCalls, 0);
     console.log('RESOURCE-REPLAY-MEMORY v324 detachedRejected=6 resizableRejected=' +
       resizableRejected + ' resizableSupported=' + Boolean(snapshotResizableGetter));
+
+    // v325: cross-realm backing brands must not depend on instanceof.
+    const foreignRealm = createReplayContext(Object.create(null));
+    const foreignFixed = runReplayInContext(
+      'new ArrayBuffer(646)', foreignRealm);
+    const foreignShared = runReplayInContext(
+      'new SharedArrayBuffer(646)', foreignRealm);
+    assert.equal(foreignFixed instanceof ArrayBuffer, false);
+    assert.equal(foreignShared instanceof SharedArrayBuffer, false);
+    assert.equal(isSharedBacking(foreignFixed), false);
+    assert.equal(isSharedBacking(foreignShared), true);
+    let crossRealmAccepted = 0;
+    let crossRealmRejected = 0;
+    const acceptForeign = (candidate) => {
+      assert.deepEqual(captureReplaySnapshot(candidate), snapshotReceipt);
+      crossRealmAccepted += 1;
+    };
+    const rejectForeign = (candidate, reason) => {
+      assert.throws(() => captureReplaySnapshot(candidate), reason);
+      crossRealmRejected += 1;
+    };
+    for (const prefix of [0, 7, 64]) {
+      const fixed = Buffer.from(foreignFixed, prefix, 569);
+      const shared = Buffer.from(foreignShared, prefix, 569);
+      serializedReplay.copy(fixed);
+      serializedReplay.copy(shared);
+      acceptForeign(fixed);
+      acceptForeign(shadowProperties(fixed.subarray(0)));
+      rejectForeign(shared, /shared backing/);
+      rejectForeign(shadowProperties(shared.subarray(0)), /shared backing/);
+      const rawForeign = runReplayInContext('new Uint8Array(569)', foreignRealm);
+      rejectForeign(rawForeign, /snapshot type/);
+      fixed[replayHeaderSize] ^= 1;
+      try {
+        rejectForeign(fixed, /replay frame digest/);
+        acceptForeign(Buffer.from(serializedReplay));
+      } finally {
+        fixed[replayHeaderSize] ^= 1;
+      }
+      acceptForeign(fixed);
+    }
+    const foreignDetached = Buffer.from(foreignFixed, 0, 569);
+    serializedReplay.copy(foreignDetached);
+    acceptForeign(foreignDetached);
+    const movedForeign = structuredClone(foreignFixed, { transfer: [foreignFixed] });
+    rejectForeign(foreignDetached, /snapshot size/);
+    acceptForeign(Buffer.from(movedForeign, 0, 569));
+    let foreignResizableRejected = 0;
+    if (snapshotResizableGetter) {
+      const foreignResizable = runReplayInContext(
+        'new ArrayBuffer(646, { maxByteLength: 700 })', foreignRealm);
+      assert.equal(Reflect.apply(snapshotResizableGetter, foreignResizable, []), true);
+      for (const prefix of [0, 7, 64]) {
+        const view = Buffer.from(foreignResizable, prefix, 569);
+        serializedReplay.copy(view);
+        rejectForeign(view, /resizable backing/);
+        rejectForeign(shadowProperties(view.subarray(0)), /resizable backing/);
+        foreignResizableRejected += 2;
+      }
+      assert.equal(foreignResizableRejected, 6);
+    }
+    assert.equal(crossRealmAccepted, 14);
+    assert.equal(crossRealmRejected, 13 + foreignResizableRejected);
+    assert.equal(shadowGetterCalls, 0);
+    console.log('RESOURCE-REPLAY-REALM v325 accepted=' + crossRealmAccepted +
+      ' rejected=' + crossRealmRejected + ' resizable=' + foreignResizableRejected);
+
 
 
 
