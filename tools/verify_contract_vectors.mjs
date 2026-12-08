@@ -4205,6 +4205,38 @@ for (const nodeDelta of [-1, 0, 1]) {
   }
 }
 
+// v276: independently audit expanded JSON fixtures, without verifier metering.
+function auditResourceFixture(bytes) {
+  const root = JSON.parse(bytes.toString('utf8'));
+  const pending = [[root, 0]];
+  let nodes = 0;
+  let maxDepth = 0;
+  while (pending.length) {
+    const [value, parentDepth] = pending.pop();
+    nodes += 1;
+    if (value === null || typeof value !== 'object') continue;
+    const depth = parentDepth + 1;
+    maxDepth = Math.max(maxDepth, depth);
+    if (Array.isArray(value)) {
+      for (const child of value) pending.push([child, depth]);
+    } else {
+      for (const [key, child] of Object.entries(value)) {
+        nodes += 1; // member name is a node, but not a container
+        pending.push([child, depth]);
+      }
+    }
+  }
+  return { nodes, maxDepth, bytes: bytes.length };
+}
+for (const [raw, nodes, maxDepth] of [
+  ['0', 1, 0], ['[]', 1, 1], ['{}', 1, 1],
+  ['{"a":[0,{"b":null}]}', 7, 3],
+  ['[[0],[0]]', 5, 2],
+]) {
+  const bytes = Buffer.from(raw, 'utf8');
+  assert.deepEqual(auditResourceFixture(bytes), { nodes, maxDepth, bytes: bytes.length });
+}
+
 // v275: cross all three resource boundaries using independently counted fixtures.
 for (const depthDelta of [-1, 0, 1]) {
   const wrappers = MAX_DEPTH + depthDelta - 1; // root object contributes one
@@ -4234,6 +4266,11 @@ for (const depthDelta of [-1, 0, 1]) {
         a: [Array.from(shared), Array.from(shared)], deep, z,
       }), 'utf8');
       assert.equal(expected.length, MAX_CANONICAL_BYTES + byteDelta);
+      assert.deepEqual(auditResourceFixture(expected), {
+        nodes: MAX_CANONICAL_NODES + nodeDelta,
+        maxDepth: MAX_DEPTH + depthDelta,
+        bytes: MAX_CANONICAL_BYTES + byteDelta,
+      }, 'v276 independent audit of expanded triple-boundary fixture');
       const reasons = [];
       if (depthDelta > 0) reasons.push('nesting depth');
       if (nodeDelta > 0) reasons.push('node budget');
