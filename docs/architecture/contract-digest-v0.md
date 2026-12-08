@@ -298,6 +298,8 @@ The v248 regression checks that object identity does not alter canonical data se
 
 The v249 regression validates Unicode object-key ordering at the deepest supported container layer (63 surrounding alternating object/array containers) for both outer-container orientations. Two objects holding identical members in reversed insertion order, including accented BMP and supplementary-plane keys, must produce byte-for-byte identical canonical UTF-8 payloads and domain-framed SHA-256 digests. A non-NFC key and lone high- or low-surrogate keys must be rejected by both canonicalization and digest generation rather than normalized or omitted. These tests are confined to the independent review verifier; they do not grant runtime authorization. GO-13 remains DRAFT/HOLD/DENY.
 
+The v250 regression pins canonical Unicode-scalar ordering for **numeric-looking object keys** despite JavaScript's special enumeration order for array-index-like property names. It compares exact UTF-8 bytes against the expected order `-1`, `0`, `01`, `10`, `2`, `🚀`, using JSON objects constructed with reversed insertion histories. The same objects are embedded beneath 63 alternating containers with both outer orientations, where canonical bytes and domain-framed SHA-256 digests must match. This prevents JS property enumeration quirks from changing cross-language canonicalization and preserves GO-13 DRAFT/HOLD/DENY; it does not authorize runtime execution.
+
 ## Shared negative interoperability corpus
 
 `verification/contract-digest-v0-negative.json` defines ten invalid
