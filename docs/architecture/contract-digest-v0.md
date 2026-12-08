@@ -302,6 +302,8 @@ The v250 regression pins canonical Unicode-scalar ordering for **numeric-looking
 
 The v251 regression explicitly distinguishes **Unicode scalar order** from JavaScript UTF-16 lexical order at the BMP/supplementary-plane boundary. A U+E000 private-use BMP key must sort before the U+10000 key, followed by U+1F680, despite UTF-16 code-unit comparisons potentially ordering the supplementary key first. Two JSON objects with reversed member insertion histories must produce the exact reference canonical UTF-8 bytes and the same domain-framed SHA-256 digest. The same property is tested beneath 63 alternating containers with either outer orientation. This is a review-only interoperability regression under GO-13 DRAFT/HOLD/DENY, not a release authorization.
 
+The v252 regression pins canonical **Unicode scalar order before JSON escaping** for object keys containing U+0000 NUL, U+0009 tab, U+000A newline, ASCII `A`, and astral U+1F680. The expected UTF-8 bytes contain JSON escapes for the control keys, but the canonical member order follows the original code points: NUL, tab, newline, `A`, rocket. Reversed insertion histories must yield byte-identical canonical JSON and equal domain-framed SHA-256 digests, including beneath 63 alternating containers with either outer orientation. It tests review-only canonicalization; GO-13 remains DRAFT/HOLD/DENY.
+
 ## Shared negative interoperability corpus
 
 `verification/contract-digest-v0-negative.json` defines ten invalid
