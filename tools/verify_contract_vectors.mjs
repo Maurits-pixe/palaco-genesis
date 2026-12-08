@@ -6002,10 +6002,15 @@ for (const reverse of [false, true]) {
     };
     const snapshotLengthGetter = Object.getOwnPropertyDescriptor(
       Object.getPrototypeOf(Uint8Array.prototype), 'length').get;
+    const snapshotResizableGetter = Object.getOwnPropertyDescriptor(
+      ArrayBuffer.prototype, 'resizable')?.get;
     const captureReplaySnapshot = (source) => {
       if (!Buffer.isBuffer(source)) throw new Error('replay snapshot type');
       const backing = Reflect.apply(backingGetter, source, []);
       if (isSharedBacking(backing)) throw new Error('replay snapshot shared backing');
+      if (snapshotResizableGetter && Reflect.apply(snapshotResizableGetter, backing, [])) {
+        throw new Error('replay snapshot resizable backing');
+      }
       // v323: inspect the actual typed-array extent, not an overridable property.
       if (Reflect.apply(snapshotLengthGetter, source, []) !== 569) {
         throw new Error('replay snapshot size');
@@ -6103,6 +6108,46 @@ for (const reverse of [false, true]) {
     }
     assert.equal(shadowGetterCalls, 0);
     console.log('RESOURCE-REPLAY-SHADOW v323 accepted=6 rejected=18 getterCalls=0');
+
+    // v324: detached backing must never reuse a previously valid receipt.
+    for (const prefix of [0, 7, 64]) {
+      const backing = new ArrayBuffer(prefix + 569 + 13);
+      const view = Buffer.from(backing, prefix, 569);
+      serializedReplay.copy(view);
+      assert.deepEqual(captureReplaySnapshot(view), snapshotReceipt);
+      const transferred = structuredClone(backing, { transfer: [backing] });
+      assert.equal(Reflect.apply(snapshotLengthGetter, view, []), 0);
+      assert.throws(() => captureReplaySnapshot(view), /snapshot size/);
+      assert.throws(() => captureReplaySnapshot(shadowProperties(view)), /snapshot size/);
+      assert.deepEqual(captureReplaySnapshot(Buffer.from(transferred, prefix, 569)), snapshotReceipt);
+    }
+    let resizableRejected = 0;
+    if (snapshotResizableGetter) {
+      for (const prefix of [0, 7, 64]) {
+        const backing = new ArrayBuffer(prefix + 569, { maxByteLength: prefix + 600 });
+        assert.equal(Reflect.apply(snapshotResizableGetter, backing, []), true);
+        const view = Buffer.from(backing, prefix, 569);
+        serializedReplay.copy(view);
+        assert.throws(() => captureReplaySnapshot(view), /resizable backing/);
+        resizableRejected += 1;
+        Object.defineProperty(backing, 'resizable', { value: false });
+        assert.throws(() => captureReplaySnapshot(shadowProperties(view)), /resizable backing/);
+        resizableRejected += 1;
+        ArrayBuffer.prototype.resize.call(backing, prefix + 568);
+        assert.throws(() => captureReplaySnapshot(view), /resizable backing/);
+        resizableRejected += 1;
+        ArrayBuffer.prototype.resize.call(backing, prefix + 569);
+        serializedReplay.copy(Buffer.from(backing, prefix, 569));
+        assert.throws(() => captureReplaySnapshot(view), /resizable backing/);
+        resizableRejected += 1;
+        assert.deepEqual(captureReplaySnapshot(Buffer.from(serializedReplay)), snapshotReceipt);
+      }
+      assert.equal(resizableRejected, 12);
+    }
+    assert.equal(shadowGetterCalls, 0);
+    console.log('RESOURCE-REPLAY-MEMORY v324 detachedRejected=6 resizableRejected=' +
+      resizableRejected + ' resizableSupported=' + Boolean(snapshotResizableGetter));
+
 
 
 
