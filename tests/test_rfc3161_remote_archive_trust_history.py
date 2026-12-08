@@ -50,7 +50,6 @@ class HistoricalArchiveEgressTrustChainTests(unittest.TestCase):
         rotation_proofs = []
         for aid, old_key in old["archive_signing_keys"].items():
             if old_key != proposed["archive_signing_keys"][aid]:
-                self.assertEqual(aid, "remote-a")
                 message = mod.succession.ROTATION_DOMAIN + statement + aid.encode("ascii")
                 rotation_proofs.append({
                     "archive_id": aid,
@@ -159,12 +158,16 @@ class HistoricalArchiveEgressTrustChainTests(unittest.TestCase):
         proposed = copy.deepcopy(self.second_policy)
         proposed["archive_signing_keys"]["remote-b"] = proposed[
             "archive_signing_keys"]["remote-a"]
-        second = self.second_transition(proposed)
+        second = self.second_transition(
+            proposed, old_private=self.f.f.f.private[1],
+            new_private=self.f.new_archive_private)
         self.assertTrue(mod.succession.verify_archive_egress_trust_succession(
-            **second)["archive_egress_succession_valid"] is False)
-        # v4.6 already fails closed without old/new proof.
-        self.assertIn("invalid-governed-egress-transition-", mod.verify_historical_archive_egress_roster_chain(
-            **{**self.args, "transitions": [self.f.args, second]})["reason"])
+            **second)["archive_egress_succession_valid"])
+        history = {**self.args, "transitions": [self.f.args, second],
+                   "expected_terminal_transition_sha256": second["expected_transition_sha256"],
+                   "expected_terminal_policy_sha256": second["expected_latest_policy_sha256"]}
+        self.assertEqual(mod.verify_historical_archive_egress_roster_chain(
+            **history)["reason"], "archive-key-reassigned-between-identities-1")
 
     def test_two_valid_governed_histories_fork_quarantined(self):
         competing = copy.deepcopy(self.second_policy)
