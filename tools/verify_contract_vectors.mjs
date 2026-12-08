@@ -4604,6 +4604,44 @@ for (const outermostArray of [true, false]) {
   }
 }
 
+// v286: isolate depth overflow with identical node and wire budgets.
+for (const outermostArray of [true, false]) {
+  const leaf = Object.freeze(Object.fromEntries(numericKeyEntries));
+  const legalDeep = buildMixedDepthBoundary(MAX_DEPTH - 2, outermostArray, leaf);
+  // One extra array adds one node and two wire bytes; compensate in the tail.
+  for (const overflow of [false, true]) {
+    const deep = overflow ? [legalDeep] : legalDeep;
+    const tail = overflow ? prefixTail : [...prefixTail, 0];
+    let deepWire = numericKeyWire;
+    const wrappers = MAX_DEPTH - 2;
+    for (let i = 0; i < wrappers; i += 1) {
+      const array = outermostArray ? i % 2 === (wrappers - 1) % 2
+                                   : i % 2 !== (wrappers - 1) % 2;
+      deepWire = array ? '[' + deepWire + ']' : '{"child":' + deepWire + '}';
+    }
+    if (overflow) deepWire = '[' + deepWire + ']';
+    const reference = z => Buffer.from(
+      '{"a":' + JSON.stringify([Array.from(mixedScalarShared), Array.from(mixedScalarShared)]) +
+      ',"deep":' + deepWire + ',"keys":0,"z":' + JSON.stringify(z) + '}', 'utf8');
+    const padding = MAX_CANONICAL_BYTES - reference(['', ...tail]).length;
+    assert.ok(padding > 0);
+    const z = ['x'.repeat(padding), ...tail];
+    const expected = reference(z);
+    assert.deepEqual(auditResourceFixture(expected), {
+      nodes: MAX_CANONICAL_NODES, maxDepth: MAX_DEPTH + Number(overflow),
+      bytes: MAX_CANONICAL_BYTES,
+    });
+    const candidate = { z, keys: 0, deep, a: [mixedScalarShared, mixedScalarShared] };
+    if (overflow) {
+      assert.throws(() => canonicalBytes(candidate), /nesting depth/);
+      assert.throws(() => digest(candidate), /nesting depth/);
+    } else {
+      assert.deepEqual(canonicalBytes(candidate), expected);
+      assert.equal(digest(candidate), frameDigest(DOMAIN, numericKeyLength, expected));
+    }
+  }
+}
+
 const negativeCorpus = JSON.parse(
   readFileSync(new URL('../verification/contract-digest-v0-negative.json', import.meta.url), 'utf8')
 );
