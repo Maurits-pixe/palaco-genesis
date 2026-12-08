@@ -3345,6 +3345,37 @@ for (const outermostArray of [true, false]) {
                'the framed digest must ignore JS key-enumeration side effects');
 }
 
+// JS UTF-16 lexical ordering disagrees with Unicode scalar ordering
+// across the BMP/private-use to supplementary-plane boundary. Keep
+// canonical key ordering scalar-based, independent of insertion history.
+const scalarBoundaryForward = JSON.parse(
+  '{"𐀀":3,"\uE000":2,"🚀":4,"z":1}'
+);
+const scalarBoundaryReverse = JSON.parse(
+  '{"z":1,"🚀":4,"\uE000":2,"𐀀":3}'
+);
+const scalarBoundaryExpectedBytes = Buffer.from(
+  '{"z":1,"\uE000":2,"𐀀":3,"🚀":4}', 'utf8'
+);
+assert.deepEqual(canonicalBytes(scalarBoundaryForward), scalarBoundaryExpectedBytes,
+                 'Unicode code point order must put BMP E000 before astral U+10000');
+assert.deepEqual(canonicalBytes(scalarBoundaryReverse), scalarBoundaryExpectedBytes,
+                 'BMP and astral ordering must not depend on insertion history');
+assert.equal(digest(scalarBoundaryForward), digest(scalarBoundaryReverse),
+             'framed digest must be stable across BMP/astral insertion histories');
+for (const outermostArray of [true, false]) {
+  const forward = buildMixedDepthBoundary(
+    MAX_DEPTH - 1, outermostArray, scalarBoundaryForward
+  );
+  const reverse = buildMixedDepthBoundary(
+    MAX_DEPTH - 1, outermostArray, scalarBoundaryReverse
+  );
+  assert.deepEqual(canonicalBytes(forward), canonicalBytes(reverse),
+                   'deep BMP/astral canonical key order must remain deterministic');
+  assert.equal(digest(forward), digest(reverse),
+               'deep BMP/astral canonical ordering must preserve the digest');
+}
+
 const negativeCorpus = JSON.parse(
   readFileSync(new URL('../verification/contract-digest-v0-negative.json', import.meta.url), 'utf8')
 );
