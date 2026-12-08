@@ -89,6 +89,7 @@ def _subject(inputs,sid,nonce,witnesses,pin,probe):
                 or set(witnesses["keys"].values()).intersection(state["keys"])
                 or set(witnesses["organizations"].values()).intersection(state["orgs"])):
             raise ValueError("runtime witness role or challenge collision")
+        state["runtime_prior_nonces"]=used|source_used|state["upstream"]|state["checkpoint_nonces"]|state["propagation_nonces"]
         if probe:
             _probe(conn,sid)
         claim={"schema_version":"8.8.0","sender_head_sha256":review["sender_head_sha256"],
