@@ -342,6 +342,8 @@ The v269 review-only regression verifies that a shared acyclic object reachable 
 
 The v270 review-only regression expands three levels of repeated acyclic references (eight serialized leaf occurrences) in mutable and frozen object graphs. An independently expanded JSON tree supplies canonical-order reference bytes. ASCII tail padding pins the inclusive 1 MiB boundary and adjacent byte lengths; accepted cases must match independently length-framed SHA-256, while one-byte overflow must reject encoding and digest for both representations. The regression changes no production code, limits or authority. GO-13 remains DRAFT/HOLD/DENY.
 
+The v271 review-only regression counts eight serialized leaf occurrences in an asymmetric acyclic graph with shared references at unequal depths. Mutable and frozen variants are compared with an independently expanded canonical-order JSON tree at 1 MiB minus one, exactly 1 MiB, and 1 MiB plus one. Accepted cases must match independently length-framed SHA-256; overflow must reject encoding and digest for both representations. No production code, limits or authority change. GO-13 remains DRAFT/HOLD/DENY.
+
 ## Shared negative interoperability corpus
 
 `verification/contract-digest-v0-negative.json` defines ten invalid
