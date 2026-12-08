@@ -5542,6 +5542,75 @@ for (const reverse of [false, true]) {
   for (const index of reverse ? [0, 1] : [1, 0]) verifyCrossRootBytes(...valid[index]);
 }
 
+// v310: isolate each resource overflow when a shared root is at all three limits.
+{
+  const leaf = ['x'];
+  const small = [leaf];
+  const wrappers = MAX_DEPTH - 2;
+  let deep = leaf;
+  for (let i = 0; i < wrappers; i += 1) deep = [deep];
+  const tailCount = MAX_CANONICAL_NODES - wrappers - 4;
+  const large = [deep, '', ...Array(tailCount).fill(0)];
+  const reference = (leafWire, padding, count) => Buffer.from(
+    '[' + '['.repeat(wrappers) + leafWire + ']'.repeat(wrappers) +
+    ',"' + padding + '"' + ',0'.repeat(count) + ']', 'utf8');
+  const padding = 'p'.repeat(MAX_CANONICAL_BYTES - reference('["x"]', '', tailCount).length);
+  large[1] = padding;
+  const baseline = reference('["x"]', padding, tailCount);
+  const verify = (candidate, expected, nodes, depth) => {
+    assert.deepEqual(auditResourceFixture(expected), {
+      nodes, maxDepth: depth, bytes: expected.length,
+    });
+    const length = Buffer.alloc(8);
+    length.writeBigUInt64BE(BigInt(expected.length));
+    assert.deepEqual(canonicalBytes(candidate), expected);
+    assert.equal(digest(candidate), frameDigest(DOMAIN, length, expected));
+  };
+  const verifyLarge = () => {
+    assert.equal(baseline.length, MAX_CANONICAL_BYTES);
+    verify(large, baseline, MAX_CANONICAL_NODES, MAX_DEPTH);
+  };
+  const verifySmall = (wire, nodes, depth) =>
+    verify(small, Buffer.from('[' + wire + ']', 'utf8'), nodes, depth);
+  verifySmall('["x"]', 3, 2);
+  verifyLarge();
+  for (const kind of ['depth', 'node', 'byte']) {
+    let wire, nodes, depth, reason;
+    try {
+      if (kind === 'depth') {
+        leaf[0] = ['x'];
+        large.pop();
+        wire = '[["x"]]'; nodes = 4; depth = 3; reason = /nesting depth/;
+      } else if (kind === 'node') {
+        leaf.push(0);
+        large[1] = padding.slice(0, -2);
+        wire = '["x",0]'; nodes = 4; depth = 2; reason = /node budget/;
+      } else {
+        leaf[0] = 'xx';
+        wire = '["xx"]'; nodes = 3; depth = 2; reason = /byte budget/;
+      }
+      const invalid = reference(wire, large[1], large.length - 2);
+      assert.deepEqual(auditResourceFixture(invalid), {
+        nodes: MAX_CANONICAL_NODES + Number(kind === 'node'),
+        maxDepth: MAX_DEPTH + Number(kind === 'depth'),
+        bytes: MAX_CANONICAL_BYTES + Number(kind === 'byte'),
+      });
+      verifySmall(wire, nodes, depth);
+      assert.throws(() => canonicalBytes(large), reason);
+      verifySmall(wire, nodes, depth);
+      assert.throws(() => digest(large), reason);
+      verifySmall(wire, nodes, depth);
+    } finally {
+      if (kind === 'depth') large.push(0);
+      if (kind === 'node') leaf.pop();
+      leaf[0] = 'x';
+      large[1] = padding;
+    }
+    verifyLarge();
+    verifySmall('["x"]', 3, 2);
+  }
+}
+
 const negativeCorpus = JSON.parse(
   readFileSync(new URL('../verification/contract-digest-v0-negative.json', import.meta.url), 'utf8')
 );
