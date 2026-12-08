@@ -394,6 +394,8 @@ The v295 review-only regression replaces an existing root member name and mutate
 
 The v296 review-only regression mutates a previously accepted root member and tail array element into seven invalid numeric values: integers beyond both safe bounds, positive and negative fractions, NaN and both infinities. Encoding and digest must reject each invalid number for the specific numeric-domain violation. Restoration in a finally block must reproduce the original triple-limit canonical bytes and independently framed SHA-256. Negative zero must retain the canonical spelling and digest of zero. Nineteen valid verification pairs and twenty-eight expected rejection calls exercise numeric revalidation without changing root or tail identity. No production code, limits or authority change. GO-13 remains DRAFT/HOLD/DENY.
 
+The v297 review-only regression replaces an existing scalar in a previously accepted root member and tail array element with ten non-JSON values, including undefined, BigInt, symbols, functions, boxed numbers, dates, maps, object and array proxies, and a revoked proxy. Both encoding and digest must reject each state for its specific type or proxy violation without executing instrumented functions or traps. Finally-block restoration must reproduce the original triple-limit canonical bytes and independently framed SHA-256. Twenty-one valid verification pairs and forty expected rejection calls exercise type revalidation without changing root or tail identity. No production code, limits or authority change. GO-13 remains DRAFT/HOLD/DENY.
+
 ## Shared negative interoperability corpus
 
 `verification/contract-digest-v0-negative.json` defines ten invalid
