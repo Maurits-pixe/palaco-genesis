@@ -3064,6 +3064,43 @@ assert.ok(canonicalBytes(buildMixedDepthBoundary(MAX_DEPTH, true, depthBoundaryV
 assert.ok(canonicalBytes(buildMixedDepthBoundary(MAX_DEPTH, false, depthBoundaryValidLeaf)).length > 0,
           'valid astral Unicode at the object-root depth boundary remains accepted');
 
+// Disallowed *types* must remain disallowed at the last valid container
+// depth, independent of the outer object/array orientation. In particular,
+// a Proxy leaf must be rejected before invoking any of its inspection traps.
+let maxDepthProxyTrapCalls = 0;
+const maxDepthProxyLeaf = new Proxy({ gate: 'GO' }, {
+  get() { maxDepthProxyTrapCalls += 1; throw new Error('max-depth proxy get trap executed'); },
+  getPrototypeOf() { maxDepthProxyTrapCalls += 1; throw new Error('max-depth proxy prototype trap executed'); },
+  ownKeys() { maxDepthProxyTrapCalls += 1; throw new Error('max-depth proxy ownKeys trap executed'); },
+  getOwnPropertyDescriptor() { maxDepthProxyTrapCalls += 1; throw new Error('max-depth proxy descriptor trap executed'); },
+});
+const maxDepthRevocable = Proxy.revocable({ gate: 'GO' }, {});
+maxDepthRevocable.revoke();
+const maxDepthInvalidTypes = [
+  ['undefined', undefined, /unsupported canonical JSON/],
+  ['bigint', 1n, /unsupported canonical JSON/],
+  ['symbol', Symbol('GO'), /unsupported canonical JSON/],
+  ['function', function forbiddenLeaf() {}, /unsupported canonical JSON/],
+  ['Date', new Date('2026-01-01T00:00:00Z'), /unsupported canonical JSON/],
+  ['live Proxy', maxDepthProxyLeaf, /Proxy is not canonical JSON/],
+  ['revoked Proxy', maxDepthRevocable.proxy, /Proxy is not canonical JSON/],
+];
+for (let i = 0; i < maxDepthInvalidTypes.length; i += 1) {
+  const [label, invalidLeaf, failurePattern] = maxDepthInvalidTypes[i];
+  assert.throws(
+    () => canonicalBytes(buildMixedDepthBoundary(MAX_DEPTH, true, invalidLeaf)),
+    failurePattern,
+    label + ' at max depth must fail with an outer array'
+  );
+  assert.throws(
+    () => canonicalBytes(buildMixedDepthBoundary(MAX_DEPTH, false, invalidLeaf)),
+    failurePattern,
+    label + ' at max depth must fail with an outer object'
+  );
+}
+assert.equal(maxDepthProxyTrapCalls, 0,
+             'Proxy inspection traps must not execute even at max nesting depth');
+
 const negativeCorpus = JSON.parse(
   readFileSync(new URL('../verification/contract-digest-v0-negative.json', import.meta.url), 'utf8')
 );
