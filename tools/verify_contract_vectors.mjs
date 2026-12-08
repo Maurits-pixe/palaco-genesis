@@ -5845,6 +5845,55 @@ for (const reverse of [false, true]) {
     }
     console.log('RESOURCE-REPLAY-WITNESS v318 domain=v1 bytes=527 sha256=' + boundWitnessDigest);
 
+    // v319: strict bounded validation of the serialized replay evidence frame.
+    const replayHeaderSize = replayDomain.length + 8;
+    const serializedReplay = Buffer.concat([replayDomain, replayLength, witnessBytes]);
+    const validateReplayFrame = (frame) => {
+      if (!Buffer.isBuffer(frame)) throw new Error('replay frame type');
+      if (frame.length < replayHeaderSize) throw new Error('replay frame header');
+      if (frame.length > replayHeaderSize + 527) throw new Error('replay frame size');
+      if (!frame.subarray(0, replayDomain.length).equals(replayDomain)) {
+        throw new Error('replay frame domain');
+      }
+      const declared = frame.readBigUInt64BE(replayDomain.length);
+      if (declared !== 527n || declared !== BigInt(frame.length - replayHeaderSize)) {
+        throw new Error('replay frame length');
+      }
+      const actual = createHash('sha256').update(frame).digest('hex');
+      if (actual !== expectedBoundWitness) throw new Error('replay frame digest');
+      return actual;
+    };
+    assert.equal(serializedReplay.length, 569);
+    assert.equal(validateReplayFrame(serializedReplay), expectedBoundWitness);
+    assert.equal(validateReplayFrame(Buffer.from(serializedReplay)), expectedBoundWitness);
+    for (let cut = 0; cut < serializedReplay.length; cut += 1) {
+      assert.throws(() => validateReplayFrame(serializedReplay.subarray(0, cut)),
+        /replay frame (header|length)/);
+    }
+    const changedFrame = (offset, mask) => {
+      const altered = Buffer.from(serializedReplay);
+      altered[offset] ^= mask;
+      return altered;
+    };
+    for (let offset = 0; offset < serializedReplay.length; offset += 1) {
+      const reason = offset < replayDomain.length ? /replay frame domain/ :
+        offset < replayHeaderSize ? /replay frame length/ : /replay frame digest/;
+      assert.throws(() => validateReplayFrame(changedFrame(offset, 1)), reason);
+    }
+    for (const invalid of [
+      Buffer.concat([serializedReplay, Buffer.from([0])]),
+      Buffer.concat([serializedReplay, serializedReplay]),
+      Buffer.concat([Buffer.from([0]), serializedReplay]),
+    ]) assert.throws(() => validateReplayFrame(invalid), /replay frame size/);
+    for (const invalid of [null, undefined, 'frame', [], new Uint8Array(serializedReplay)]) {
+      assert.throws(() => validateReplayFrame(invalid), /replay frame type/);
+    }
+    const maximalLength = Buffer.from(serializedReplay);
+    maximalLength.writeBigUInt64BE(0xffffffffffffffffn, replayDomain.length);
+    assert.throws(() => validateReplayFrame(maximalLength), /replay frame length/);
+    assert.equal(validateReplayFrame(serializedReplay), expectedBoundWitness);
+
+
 
 
   } finally {
