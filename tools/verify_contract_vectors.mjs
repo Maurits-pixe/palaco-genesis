@@ -3688,6 +3688,58 @@ for (const [mode, lock] of lockedIndexAliasModes) {
   }
 }
 
+// A forged balance between missing array slots and unexpected own keys
+// can pass the preliminary own-key *count*. Every canonical index still
+// needs its own enumerable data descriptor, regardless of lock status.
+let disguisedArrayGetterCalls = 0;
+const disguisedArrayCases = [
+  ['missing slot masked by 01', /sparse array entry/, () => {
+    const value = [0, 1];
+    delete value[1];
+    intrinsicDefineProperty(value, '01', {
+      value: 'DENY', configurable: true, enumerable: true, writable: true,
+    });
+    return value;
+  }],
+  ['accessor slot masked by -0', /array accessor or hidden property/, () => {
+    const value = [0, 1];
+    intrinsicDefineProperty(value, '1', {
+      configurable: true, enumerable: true,
+      get() {
+        disguisedArrayGetterCalls += 1;
+        throw new Error('array accessor unexpectedly executed');
+      },
+    });
+    intrinsicDefineProperty(value, '-0', {
+      value: 'DENY', configurable: true, enumerable: true, writable: true,
+    });
+    delete value[0];
+    return value;
+  }],
+];
+for (const [label, failurePattern, makeValue] of disguisedArrayCases) {
+  for (const [mode, lock] of lockedIndexAliasModes) {
+    const invalid = lock(makeValue());
+    assert.equal(intrinsicOwnKeys(invalid).length, invalid.length + 1,
+                 label + ' has deliberately balanced own-key count');
+    assert.throws(() => canonicalBytes(invalid), failurePattern,
+                  mode + ' array with balanced invalid keys must fail canonicalization');
+    assert.throws(() => digest(invalid), failurePattern,
+                  mode + ' array with balanced invalid keys must fail digest');
+    for (const outermostArray of [true, false]) {
+      const deepInvalid = buildMixedDepthBoundary(
+        MAX_DEPTH - 1, outermostArray, invalid
+      );
+      assert.throws(() => canonicalBytes(deepInvalid), failurePattern,
+                    mode + ' balanced invalid array must be denied at maximum depth');
+      assert.throws(() => digest(deepInvalid), failurePattern,
+                    mode + ' balanced invalid array must be undigestible at maximum depth');
+    }
+  }
+}
+assert.equal(disguisedArrayGetterCalls, 0,
+             'even a balanced array with an accessor must never execute its getter');
+
 const negativeCorpus = JSON.parse(
   readFileSync(new URL('../verification/contract-digest-v0-negative.json', import.meta.url), 'utf8')
 );
