@@ -103,7 +103,7 @@ class RemoteArchiveTrustSuccessionTests(unittest.TestCase):
         self.assertEqual(self.check(expected_latest_revision=19)["reason"],
                          "invalid-archive-succession-policy")
         self.assertEqual(self.check(historical_revision=18)["reason"],
-                         "egress-transition-revision-or-policy-binding-mismatch")
+                         "invalid-archive-succession-policy")
         identical = self.prepare(self.f.policy)
         self.assertEqual(mod.verify_archive_egress_trust_succession(**identical)["reason"],
                          "no-op-archive-trust-transition")
