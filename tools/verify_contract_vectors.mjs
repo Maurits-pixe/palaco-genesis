@@ -4205,6 +4205,53 @@ for (const nodeDelta of [-1, 0, 1]) {
   }
 }
 
+// v275: cross all three resource boundaries using independently counted fixtures.
+for (const depthDelta of [-1, 0, 1]) {
+  const wrappers = MAX_DEPTH + depthDelta - 1; // root object contributes one
+  const deep = buildMixedDepthBoundary(wrappers, true, 0);
+  // Root, three keys, two arrays, one padding string, deep scalar,
+  // plus each wrapper and the key of each object wrapper.
+  const fixedNodes = 8 + wrappers + Math.floor(wrappers / 2);
+  const shared = Object.freeze(Array(49_900).fill(0));
+  for (const nodeDelta of [-1, 0, 1]) {
+    const tailCount = MAX_CANONICAL_NODES + nodeDelta - fixedNodes - 2 * shared.length;
+    assert.ok(tailCount >= 0);
+    const tail = Array(tailCount).fill(0);
+    // Two shared occurrences live in a single array; tail is the other array.
+    const empty = { a: [shared, shared], deep, z: ['', ...tail] };
+    // Two shared arrays add two container nodes beyond fixedNodes.
+    // Compensate for these in the tail before fixing the independent byte budget.
+    tail.splice(0, 2);
+    empty.z = ['', ...tail];
+    assert.equal(fixedNodes + 2 + 2 * shared.length + tail.length,
+                 MAX_CANONICAL_NODES + nodeDelta);
+    const padding = MAX_CANONICAL_BYTES - Buffer.byteLength(JSON.stringify(empty), 'utf8');
+    assert.ok(padding > 0);
+    for (const byteDelta of [-1, 0, 1]) {
+      const z = ['x'.repeat(padding + byteDelta), ...tail];
+      const candidate = { z, deep, a: [shared, shared] };
+      const expected = Buffer.from(JSON.stringify({
+        a: [Array.from(shared), Array.from(shared)], deep, z,
+      }), 'utf8');
+      assert.equal(expected.length, MAX_CANONICAL_BYTES + byteDelta);
+      const reasons = [];
+      if (depthDelta > 0) reasons.push('nesting depth');
+      if (nodeDelta > 0) reasons.push('node budget');
+      if (byteDelta > 0) reasons.push('byte budget');
+      if (reasons.length) {
+        const pattern = new RegExp(reasons.join('|'));
+        assert.throws(() => canonicalBytes(candidate), pattern);
+        assert.throws(() => digest(candidate), pattern);
+      } else {
+        const length = Buffer.alloc(8);
+        length.writeBigUInt64BE(BigInt(expected.length));
+        assert.deepEqual(canonicalBytes(candidate), expected);
+        assert.equal(digest(candidate), frameDigest(DOMAIN, length, expected));
+      }
+    }
+  }
+}
+
 const negativeCorpus = JSON.parse(
   readFileSync(new URL('../verification/contract-digest-v0-negative.json', import.meta.url), 'utf8')
 );
