@@ -4962,6 +4962,46 @@ try {
 }
 checkOwnKeyRestored();
 
+// v295: revalidate Unicode mutations on previously accepted identities.
+const unicodeBoundary = recoveryFixture('legal');
+const unicodeRoot = unicodeBoundary.candidate;
+const unicodeTail = unicodeRoot.z;
+const unicodePadding = unicodeTail[0];
+const unicodeDigest = frameDigest(DOMAIN, numericKeyLength, unicodeBoundary.expected);
+const checkUnicodeRestored = () => {
+  assert.equal(unicodeRoot.z, unicodeTail);
+  assert.deepEqual(canonicalBytes(unicodeRoot), unicodeBoundary.expected);
+  assert.equal(digest(unicodeRoot), unicodeDigest);
+};
+checkUnicodeRestored();
+for (const [invalid, reason] of [
+  ['e\u0301', /non-NFC Unicode text/],
+  ['\uD800', /unpaired Unicode surrogate/],
+  ['\uDC00', /unpaired Unicode surrogate/],
+]) {
+  // Replace rather than append a member, preserving the root key count.
+  const saved = Object.getOwnPropertyDescriptor(unicodeRoot, 'keys');
+  try {
+    assert.equal(Reflect.deleteProperty(unicodeRoot, 'keys'), true);
+    Object.defineProperty(unicodeRoot, invalid, saved);
+    assert.throws(() => canonicalBytes(unicodeRoot), reason);
+    assert.throws(() => digest(unicodeRoot), reason);
+  } finally {
+    Reflect.deleteProperty(unicodeRoot, invalid);
+    Object.defineProperty(unicodeRoot, 'keys', saved);
+  }
+  checkUnicodeRestored();
+  // Keep the invalid suffix short enough to avoid a competing byte error.
+  try {
+    unicodeTail[0] = unicodePadding.slice(0, -16) + invalid;
+    assert.throws(() => canonicalBytes(unicodeRoot), reason);
+    assert.throws(() => digest(unicodeRoot), reason);
+  } finally {
+    unicodeTail[0] = unicodePadding;
+  }
+  checkUnicodeRestored();
+}
+
 const negativeCorpus = JSON.parse(
   readFileSync(new URL('../verification/contract-digest-v0-negative.json', import.meta.url), 'utf8')
 );
