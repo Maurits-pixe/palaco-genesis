@@ -3485,6 +3485,41 @@ for (const outermostArray of [true, false]) {
 assert.equal(({}).polluted, undefined,
              'deep reserved member canonicalization must not pollute the prototype');
 
+// An invalid later key at the last supported object depth must be
+// rejected during the all-keys preflight, before inspecting any earlier
+// own data descriptor or invoking a user-supplied accessor. This remains
+// true for non-NFC, lone surrogate, and symbol keys.
+let deepKeyPreflightGetterCalls = 0;
+const deepKeyPreflightCases = [
+  ['non-NFC key', 'e\u0301', /non-NFC/],
+  ['unpaired surrogate key', '\ud800', /surrogate/],
+  ['symbol key', Symbol('authority'), /symbol object key/],
+];
+for (const [label, invalidKey, failurePattern] of deepKeyPreflightCases) {
+  const candidateObject = {};
+  intrinsicDefineProperty(candidateObject, 'a', {
+    configurable: true, enumerable: true,
+    get() {
+      deepKeyPreflightGetterCalls += 1;
+      throw new Error('earlier accessor unexpectedly executed');
+    },
+  });
+  intrinsicDefineProperty(candidateObject, invalidKey, {
+    configurable: true, enumerable: true, writable: true, value: 'GO',
+  });
+  for (const outermostArray of [true, false]) {
+    const candidate = buildMixedDepthBoundary(
+      MAX_DEPTH - 1, outermostArray, candidateObject
+    );
+    assert.throws(() => canonicalBytes(candidate), failurePattern,
+                  label + ' must take precedence over earlier accessor inspection');
+    assert.throws(() => digest(candidate), failurePattern,
+                  label + ' must prevent digest generation before accessor inspection');
+  }
+}
+assert.equal(deepKeyPreflightGetterCalls, 0,
+             'deep key preflight never invokes the accessor of an earlier member');
+
 const negativeCorpus = JSON.parse(
   readFileSync(new URL('../verification/contract-digest-v0-negative.json', import.meta.url), 'utf8')
 );
