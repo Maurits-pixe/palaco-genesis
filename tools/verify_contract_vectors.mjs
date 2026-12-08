@@ -3961,6 +3961,41 @@ for (const [label, firstValue] of multibyteArrayBoundaryCases) {
   }
 }
 
+// The cumulative wire-byte budget includes *every* wrapper byte, not
+// merely the nested leaf. Pin the inclusive 1 MiB boundary at the deepest
+// legal leaf for both alternating outer-container orientations.
+const deepWireBoundaryFrameLength = Buffer.from('0000000000100000', 'hex');
+for (const outermostArray of [true, false]) {
+  const emptyDeep = buildMixedDepthBoundary(MAX_DEPTH - 1, outermostArray, '');
+  const emptyDeepBytes = canonicalBytes(emptyDeep);
+  const remainingLeafWireBytes = MAX_CANONICAL_BYTES - emptyDeepBytes.length;
+  assert.ok(remainingLeafWireBytes > 0,
+            'deep wrappers must leave a positive payload budget');
+  for (const [label, makeValue] of [
+    ['plain ASCII', (n) => 'a'.repeat(n)],
+    ['escaped newlines', (n) => '\n'.repeat(Math.floor(n / 2)) +
+      'a'.repeat(n % 2)],
+  ]) {
+    const leaf = makeValue(remainingLeafWireBytes);
+    const atLimit = buildMixedDepthBoundary(
+      MAX_DEPTH - 1, outermostArray, leaf
+    );
+    const oneByteOver = buildMixedDepthBoundary(
+      MAX_DEPTH - 1, outermostArray, leaf + 'b'
+    );
+    const expectedBytes = canonicalBytes(atLimit);
+    assert.equal(expectedBytes.length, MAX_CANONICAL_BYTES,
+                 label + ' must exactly fill 1 MiB including deep wrapper bytes');
+    assert.equal(digest(atLimit),
+                 frameDigest(DOMAIN, deepWireBoundaryFrameLength, expectedBytes),
+                 label + ' deep frame must bind the full 1 MiB byte length');
+    assert.throws(() => canonicalBytes(oneByteOver), /byte budget/,
+                  label + ' must reject one extra byte beyond deep wrapper overhead');
+    assert.throws(() => digest(oneByteOver), /byte budget/,
+                  label + ' must never digest a one-byte deep overflow');
+  }
+}
+
 const negativeCorpus = JSON.parse(
   readFileSync(new URL('../verification/contract-digest-v0-negative.json', import.meta.url), 'utf8')
 );
