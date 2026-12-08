@@ -328,6 +328,8 @@ The v262 regression verifies **array-length node-budget preflight before indexed
 
 The v263 regression enforces **object-key byte-budget preflight before descriptor access**, even on frozen, sealed or non-extensible objects. It compares two invalid key classes: a raw key of 1,048,577 ASCII bytes and a 524,288-character newline key whose JSON-escaped representation exceeds the 1 MiB canonical UTF-8 budget. Each object also contains an earlier enumerable accessor, which must not run while all keys are validated. The six cases (two invalid key types by three lock modes) are checked at the root and beneath 63 alternating containers with either outer orientation, for both canonical bytes and domain-framed SHA-256 digest generation. The getter count must remain zero; this is review-only and GO-13 remains DRAFT/HOLD/DENY.
 
+The v264 regression exercises **cumulative JSON-escaped object-key byte budgeting before descriptor inspection**. Two distinct keys containing 300,000 newline characters each are individually below the 1 MiB canonical UTF-8 byte budget after escaping, but their combined quoted/escaped bytes exceed the shared budget. An earlier enumerable accessor must not execute while the verifier validates the complete key set. Frozen, sealed and non-extensible object variants are tested at the root and beneath 63 alternating containers with either outer orientation, and both canonical UTF-8 encoding and domain-framed SHA-256 digest computation must reject the combined budget overrun. The strict 1 MiB limit remains unchanged; this is a review-only regression under GO-13 DRAFT/HOLD/DENY.
+
 ## Shared negative interoperability corpus
 
 `verification/contract-digest-v0-negative.json` defines ten invalid
