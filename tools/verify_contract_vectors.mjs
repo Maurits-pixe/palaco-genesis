@@ -3521,6 +3521,44 @@ for (const [label, invalidKey, failurePattern] of deepKeyPreflightCases) {
 assert.equal(deepKeyPreflightGetterCalls, 0,
              'deep key preflight never invokes the accessor of an earlier member');
 
+// Read-only / sealed / non-extensible JSON input must remain canonical.
+// The verifier takes descriptor snapshots without mutating input objects
+// or arrays; lock state alone must never affect canonical bytes or digest.
+const lockedJsonControl = { z: [{ gate: 'HOLD', revision: 7 }, 0], a: true };
+const lockedJsonReferenceBytes = canonicalBytes(lockedJsonControl);
+const lockedJsonReferenceDigest = digest(lockedJsonControl);
+const lockedJsonFixtures = [
+  ['frozen', Object.freeze({
+    z: Object.freeze([Object.freeze({ gate: 'HOLD', revision: 7 }), 0]), a: true,
+  })],
+  ['sealed', Object.seal({
+    z: Object.seal([Object.seal({ gate: 'HOLD', revision: 7 }), 0]), a: true,
+  })],
+  ['non-extensible', Object.preventExtensions({
+    z: Object.preventExtensions([
+      Object.preventExtensions({ gate: 'HOLD', revision: 7 }), 0,
+    ]), a: true,
+  })],
+];
+for (const [label, lockedFixture] of lockedJsonFixtures) {
+  assert.deepEqual(canonicalBytes(lockedFixture), lockedJsonReferenceBytes,
+                   label + ' JSON graph must preserve canonical bytes');
+  assert.equal(digest(lockedFixture), lockedJsonReferenceDigest,
+               label + ' JSON graph must preserve domain-framed SHA-256');
+  for (const outermostArray of [true, false]) {
+    const lockedDeep = buildMixedDepthBoundary(
+      MAX_DEPTH - 2, outermostArray, lockedFixture
+    );
+    const controlDeep = buildMixedDepthBoundary(
+      MAX_DEPTH - 2, outermostArray, lockedJsonControl
+    );
+    assert.deepEqual(canonicalBytes(lockedDeep), canonicalBytes(controlDeep),
+                     label + ' deep graph canonicalization must ignore extensibility');
+    assert.equal(digest(lockedDeep), digest(controlDeep),
+                 label + ' deep graph digest must ignore extensibility');
+  }
+}
+
 const negativeCorpus = JSON.parse(
   readFileSync(new URL('../verification/contract-digest-v0-negative.json', import.meta.url), 'utf8')
 );
