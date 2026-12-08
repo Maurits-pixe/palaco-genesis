@@ -4317,6 +4317,41 @@ for (const depthDelta of [-1, 0, 1]) {
   }
 }
 
+// v278: equal resource coordinates do not imply equal content digests.
+const exactMutationShared = Object.freeze(Array(49_900).fill(0));
+const exactMutationDeep = buildMixedDepthBoundary(63, true, 0);
+// Root + three keys + four arrays + padding scalar + deep scalar,
+// plus 63 wrappers and 31 wrapper keys = 104 fixed nodes.
+const exactMutationTail = Array(MAX_CANONICAL_NODES - 104 -
+  2 * exactMutationShared.length).fill(0);
+const exactMutationEmpty = {
+  a: [exactMutationShared, exactMutationShared], deep: exactMutationDeep,
+  z: ['', ...exactMutationTail],
+};
+const exactMutationPadding = MAX_CANONICAL_BYTES -
+  Buffer.byteLength(JSON.stringify(exactMutationEmpty), 'utf8');
+assert.ok(exactMutationPadding >= 4);
+const exactMutationDigests = new Set();
+for (const suffix of ['aaaa', 'aaab', '🚀', '𝄞']) {
+  const z = ['x'.repeat(exactMutationPadding - 4) + suffix, ...exactMutationTail];
+  const candidate = { z, deep: exactMutationDeep,
+    a: [exactMutationShared, exactMutationShared] };
+  const expected = Buffer.from(JSON.stringify({
+    a: [Array.from(exactMutationShared), Array.from(exactMutationShared)],
+    deep: exactMutationDeep, z,
+  }), 'utf8');
+  assert.deepEqual(auditResourceFixture(expected), {
+    nodes: MAX_CANONICAL_NODES, maxDepth: MAX_DEPTH, bytes: MAX_CANONICAL_BYTES,
+  });
+  const length = Buffer.from('0000000000100000', 'hex');
+  assert.deepEqual(canonicalBytes(candidate), expected);
+  const referenceDigest = frameDigest(DOMAIN, length, expected);
+  assert.equal(digest(candidate), referenceDigest);
+  assert.ok(!exactMutationDigests.has(referenceDigest));
+  exactMutationDigests.add(referenceDigest);
+}
+assert.equal(exactMutationDigests.size, 4);
+
 const negativeCorpus = JSON.parse(
   readFileSync(new URL('../verification/contract-digest-v0-negative.json', import.meta.url), 'utf8')
 );
