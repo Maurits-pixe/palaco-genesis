@@ -358,6 +358,8 @@ The v277 review-only regression calibrates the independent fixture audit against
 
 The v278 review-only regression constructs four distinct canonical payloads at the simultaneous limits of 100,000 nodes, 64 containers and 1,048,576 UTF-8 bytes. Four-byte suffix substitutions (two ASCII sequences and two supplementary-plane scalars) preserve all independently audited resource coordinates while changing content. Each payload must match independently serialized canonical-order bytes and SHA-256 framed with the pinned eight-byte length; all four digests must differ. No production code, limits or authority change. GO-13 remains DRAFT/HOLD/DENY.
 
+The v279 review-only regression replaces a root member name with four distinct four-byte UTF-8 keys: two ASCII sequences and two supplementary-plane scalars. Padding compensates for the three additional key bytes relative to v278. Each fixture retains independently audited totals of 100,000 nodes, 64 containers and 1,048,576 bytes. Explicitly ordered independent copies and shared-reference candidates must match canonical bytes and independently length-framed SHA-256, with four distinct digests. No production code, limits or authority change. GO-13 remains DRAFT/HOLD/DENY.
+
 ## Shared negative interoperability corpus
 
 `verification/contract-digest-v0-negative.json` defines ten invalid
