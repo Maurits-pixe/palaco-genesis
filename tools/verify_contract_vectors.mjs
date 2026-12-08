@@ -3996,6 +3996,32 @@ for (const outermostArray of [true, false]) {
   }
 }
 
+// v268: sibling branches share one wire budget, including Unicode keys.
+const distributedEmpty = { a: ['', ''], '🚀': { b: '' } };
+const distributedOverhead = Buffer.byteLength(JSON.stringify(distributedEmpty), 'utf8');
+const distributedFirst = '🚀'.repeat(65_536);
+const distributedSecond = '\n'.repeat(131_072);
+const distributedTailSize = MAX_CANONICAL_BYTES - distributedOverhead -
+  Buffer.byteLength(distributedFirst, 'utf8') - 2 * distributedSecond.length;
+assert.ok(distributedTailSize > 0);
+for (const delta of [-1, 0, 1]) {
+  const tail = 'x'.repeat(distributedTailSize + delta);
+  const candidate = { '🚀': { b: tail }, a: [distributedFirst, distributedSecond] };
+  const expected = Buffer.from(JSON.stringify({
+    a: [distributedFirst, distributedSecond], '🚀': { b: tail },
+  }), 'utf8');
+  assert.equal(expected.length, MAX_CANONICAL_BYTES + delta);
+  if (delta > 0) {
+    assert.throws(() => canonicalBytes(candidate), /byte budget/);
+    assert.throws(() => digest(candidate), /byte budget/);
+  } else {
+    const length = Buffer.alloc(8);
+    length.writeBigUInt64BE(BigInt(expected.length));
+    assert.deepEqual(canonicalBytes(candidate), expected);
+    assert.equal(digest(candidate), frameDigest(DOMAIN, length, expected));
+  }
+}
+
 const negativeCorpus = JSON.parse(
   readFileSync(new URL('../verification/contract-digest-v0-negative.json', import.meta.url), 'utf8')
 );
