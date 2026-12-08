@@ -4022,6 +4022,38 @@ for (const delta of [-1, 0, 1]) {
   }
 }
 
+// v269: repeated acyclic references consume bytes per occurrence, not identity.
+for (const lock of [x => x, Object.freeze]) {
+  const empty = { a: { text: '' }, z: [{ text: '' }], tail: '' };
+  const orderedEmpty = { a: empty.a, tail: empty.tail, z: empty.z };
+  const overhead = Buffer.byteLength(JSON.stringify(orderedEmpty), 'utf8');
+  const sharedText = '🚀'.repeat(65_536) + '\n'.repeat(65_536);
+  const sharedWire = Buffer.byteLength(JSON.stringify(sharedText), 'utf8') - 2;
+  const tailSize = MAX_CANONICAL_BYTES - overhead - 2 * sharedWire;
+  assert.ok(tailSize > 0);
+  for (const delta of [-1, 0, 1]) {
+    const shared = lock({ text: sharedText });
+    const tail = 'x'.repeat(tailSize + delta);
+    const candidate = { z: [shared], tail, a: shared };
+    const independent = { a: { text: sharedText }, tail, z: [{ text: sharedText }] };
+    const expected = Buffer.from(JSON.stringify(independent), 'utf8');
+    assert.equal(expected.length, MAX_CANONICAL_BYTES + delta);
+    if (delta > 0) {
+      for (const value of [candidate, independent]) {
+        assert.throws(() => canonicalBytes(value), /byte budget/);
+        assert.throws(() => digest(value), /byte budget/);
+      }
+    } else {
+      const length = Buffer.alloc(8);
+      length.writeBigUInt64BE(BigInt(expected.length));
+      for (const value of [candidate, independent]) {
+        assert.deepEqual(canonicalBytes(value), expected);
+        assert.equal(digest(value), frameDigest(DOMAIN, length, expected));
+      }
+    }
+  }
+}
+
 const negativeCorpus = JSON.parse(
   readFileSync(new URL('../verification/contract-digest-v0-negative.json', import.meta.url), 'utf8')
 );
