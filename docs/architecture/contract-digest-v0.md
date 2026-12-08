@@ -336,6 +336,8 @@ The v266 regression pins the **inclusive 1 MiB UTF-8 array budget when JavaScrip
 
 The v267 regression verifies that the **1,048,576-byte inclusive canonical JSON budget counts the entire deeply nested wire representation**, including all delimiters and object member names from 63 alternating array/object containers. For both outer array and outer object orientations, the test measures the wrapper overhead using the same structure with an empty string leaf, then fills the remaining UTF-8 byte budget exactly. Two independent leaf encodings are tested: raw ASCII and JSON-escaped newline strings. The exact-limit payload must encode successfully and match an independently framed SHA-256 reference with the pinned eight-byte big-endian length `0000000000100000`; appending one ASCII byte must reject both canonical bytes and digest. The review-only regression does not change budgets, signatures, or runtime authorization. GO-13 remains DRAFT/HOLD/DENY.
 
+The v268 review-only regression distributes the canonical wire budget across an array containing astral UTF-8 scalars and escaped newlines, and a sibling object under an astral Unicode key. Independently serialized canonical-order fixtures pin 1 MiB minus one, exactly 1 MiB, and 1 MiB plus one. The first two must match canonical bytes and independently length-framed SHA-256; the overflow must reject both encoding and digest. Reverse insertion order exercises canonical sorting. GO-13 remains DRAFT/HOLD/DENY; no runtime or authorization changes.
+
 ## Shared negative interoperability corpus
 
 `verification/contract-digest-v0-negative.json` defines ten invalid
