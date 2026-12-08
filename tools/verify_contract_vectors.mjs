@@ -6000,11 +6000,16 @@ for (const reverse of [false, true]) {
         return false;
       }
     };
+    const snapshotLengthGetter = Object.getOwnPropertyDescriptor(
+      Object.getPrototypeOf(Uint8Array.prototype), 'length').get;
     const captureReplaySnapshot = (source) => {
       if (!Buffer.isBuffer(source)) throw new Error('replay snapshot type');
       const backing = Reflect.apply(backingGetter, source, []);
       if (isSharedBacking(backing)) throw new Error('replay snapshot shared backing');
-      if (source.length !== 569) throw new Error('replay snapshot size');
+      // v323: inspect the actual typed-array extent, not an overridable property.
+      if (Reflect.apply(snapshotLengthGetter, source, []) !== 569) {
+        throw new Error('replay snapshot size');
+      }
       const snapshot = Buffer.alloc(569);
       for (let i = 0; i < snapshot.length; i += 1) snapshot[i] = source[i];
       validateReplayFrame(snapshot);
@@ -6055,6 +6060,50 @@ for (const reverse of [false, true]) {
     }
     assert.deepEqual(source, serializedReplay);
     console.log('RESOURCE-REPLAY-SNAPSHOT v322 shared=15 rejected=25 accepted=10');
+
+    // v323: ordinary property shadowing cannot alter the intrinsic snapshot boundary.
+    let shadowGetterCalls = 0;
+    const shadowProperties = (candidate) => {
+      for (const key of ['length', 'byteLength', 'byteOffset', 'buffer', 'constructor',
+        'slice', 'subarray', 'copy', 'valueOf']) {
+        Object.defineProperty(candidate, key, {
+          configurable: true,
+          get() {
+            shadowGetterCalls += 1;
+            throw new Error('unexpected snapshot property access: ' + key);
+          },
+        });
+      }
+      return candidate;
+    };
+    for (const prefix of [0, 7, 64]) {
+      const storage = Buffer.alloc(prefix + 569 + 13, 0xa5);
+      serializedReplay.copy(storage, prefix);
+      const exact = shadowProperties(storage.subarray(prefix, prefix + 569));
+      assert.deepEqual(captureReplaySnapshot(exact), snapshotReceipt);
+      const oversized = storage.subarray(prefix, prefix + 570);
+      Object.defineProperty(oversized, 'length', { value: 569 });
+      assert.throws(() => captureReplaySnapshot(oversized), /snapshot size/);
+      const short = storage.subarray(prefix, prefix + 568);
+      Object.defineProperty(short, 'length', { value: 569 });
+      assert.throws(() => captureReplaySnapshot(short), /snapshot size/);
+      const poisonedLong = shadowProperties(storage.subarray(prefix, prefix + 570));
+      assert.throws(() => captureReplaySnapshot(poisonedLong), /snapshot size/);
+      const poisonedShort = shadowProperties(storage.subarray(prefix, prefix + 568));
+      assert.throws(() => captureReplaySnapshot(poisonedShort), /snapshot size/);
+      storage[prefix + replayHeaderSize] ^= 1;
+      try {
+        assert.throws(() => captureReplaySnapshot(exact), /replay frame digest/);
+      } finally {
+        storage[prefix + replayHeaderSize] ^= 1;
+      }
+      assert.deepEqual(captureReplaySnapshot(exact), snapshotReceipt);
+      const shared = shadowProperties(Buffer.from(new SharedArrayBuffer(569)));
+      assert.throws(() => captureReplaySnapshot(shared), /shared backing/);
+    }
+    assert.equal(shadowGetterCalls, 0);
+    console.log('RESOURCE-REPLAY-SHADOW v323 accepted=6 rejected=18 getterCalls=0');
+
 
 
     for (const invalid of [
