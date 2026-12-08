@@ -4146,6 +4146,32 @@ for (const lock of [x => x, Object.freeze]) {
   }
 }
 
+// v273: shared array occurrences must each consume the full node budget.
+for (const lock of [x => x, Object.freeze]) {
+  const shared = lock(Array(49_996).fill(0));
+  // Root, three member names, three arrays, and two shared expansions:
+  // 7 + 2 * 49,996 = 99,999 nodes before the tail elements.
+  for (const delta of [-1, 0, 1]) {
+    const tail = Array(1 + delta).fill(0);
+    const candidate = { z: shared, tail, a: shared };
+    const independent = { a: Array.from(shared), tail, z: Array.from(shared) };
+    const expected = Buffer.from(JSON.stringify(independent), 'utf8');
+    assert.equal(7 + 2 * shared.length + tail.length, MAX_CANONICAL_NODES + delta);
+    assert.ok(expected.length < MAX_CANONICAL_BYTES);
+    for (const value of [candidate, independent]) {
+      if (delta > 0) {
+        assert.throws(() => canonicalBytes(value), /node budget/);
+        assert.throws(() => digest(value), /node budget/);
+      } else {
+        const length = Buffer.alloc(8);
+        length.writeBigUInt64BE(BigInt(expected.length));
+        assert.deepEqual(canonicalBytes(value), expected);
+        assert.equal(digest(value), frameDigest(DOMAIN, length, expected));
+      }
+    }
+  }
+}
+
 const negativeCorpus = JSON.parse(
   readFileSync(new URL('../verification/contract-digest-v0-negative.json', import.meta.url), 'utf8')
 );
