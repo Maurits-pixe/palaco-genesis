@@ -3208,6 +3208,41 @@ for (let i = 0; i < maxDepthHiddenAndSymbolCases.length; i += 1) {
   }
 }
 
+// A cycle near the deepest supported container layer must fail because
+// of the repeated active reference, not because of the depth budget.
+// Rejection must also leave later independent digest calculations intact.
+const deepCycleSelfArray = [];
+deepCycleSelfArray[0] = deepCycleSelfArray;
+const deepCycleIndirectObject = {};
+const deepCycleIndirectArray = [deepCycleIndirectObject];
+deepCycleIndirectObject.child = deepCycleIndirectArray;
+const deepCycleSharedChild = [0];
+const deepCycleSharedAcyclic = [deepCycleSharedChild, deepCycleSharedChild];
+for (const outermostArray of [true, false]) {
+  const directCycleCandidate =
+    buildMixedDepthBoundary(MAX_DEPTH - 2, outermostArray, deepCycleSelfArray);
+  assert.throws(() => canonicalBytes(directCycleCandidate), /cyclic JSON reference/,
+                'direct array cycle near max depth must be rejected before depth overflow');
+  assert.throws(() => digest(directCycleCandidate), /cyclic JSON reference/,
+                'direct array cycle near max depth must not enter SHA-256');
+  const indirectCycleCandidate =
+    buildMixedDepthBoundary(MAX_DEPTH - 3, outermostArray, deepCycleIndirectObject);
+  assert.throws(() => canonicalBytes(indirectCycleCandidate), /cyclic JSON reference/,
+                'indirect object-array cycle near max depth must be rejected');
+  assert.throws(() => digest(indirectCycleCandidate), /cyclic JSON reference/,
+                'indirect object-array cycle near max depth must not enter SHA-256');
+  const sharedAcyclicCandidate =
+    buildMixedDepthBoundary(MAX_DEPTH - 3, outermostArray, deepCycleSharedAcyclic);
+  const bytesBefore = canonicalBytes(sharedAcyclicCandidate);
+  const digestBefore = digest(sharedAcyclicCandidate);
+  assert.ok(bytesBefore.length > 0,
+            'shared references without a cycle must remain canonical at high depth');
+  assert.deepEqual(canonicalBytes(sharedAcyclicCandidate), bytesBefore,
+                   'a rejected cycle cannot poison later canonicalization state');
+  assert.equal(digest(sharedAcyclicCandidate), digestBefore,
+               'a rejected cycle cannot poison later framed digest state');
+}
+
 const negativeCorpus = JSON.parse(
   readFileSync(new URL('../verification/contract-digest-v0-negative.json', import.meta.url), 'utf8')
 );
