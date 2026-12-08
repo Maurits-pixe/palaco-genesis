@@ -3279,6 +3279,41 @@ for (const outermostArray of [true, false]) {
                'removing the cycle must restore the original framed SHA-256 digest');
 }
 
+// Unicode object-key ordering must be independent of insertion history,
+// including supplementary-plane code points, even at the last allowed
+// container depth. Invalid key scalars must fail rather than be normalized
+// or silently dropped from the canonical digest.
+const deepUnicodeKeyForward = {
+  '🚀': 1, 'z': 2, 'é': 3, '𝄞': 4, 'a': 5,
+};
+const deepUnicodeKeyReverse = {
+  'a': 5, '𝄞': 4, 'é': 3, 'z': 2, '🚀': 1,
+};
+const deepUnicodeKeyNonNfc = { ['e\u0301']: 'HOLD' };
+const deepUnicodeKeyHighSurrogate = { ['\ud800']: 'HOLD' };
+const deepUnicodeKeyLowSurrogate = { ['\udc00']: 'HOLD' };
+for (const outermostArray of [true, false]) {
+  const forward = buildMixedDepthBoundary(MAX_DEPTH - 1, outermostArray, deepUnicodeKeyForward);
+  const reverse = buildMixedDepthBoundary(MAX_DEPTH - 1, outermostArray, deepUnicodeKeyReverse);
+  const referenceBytes = canonicalBytes(forward);
+  const referenceDigest = digest(forward);
+  assert.deepEqual(canonicalBytes(reverse), referenceBytes,
+                   'Unicode scalar object keys must sort independently of insertion order');
+  assert.equal(digest(reverse), referenceDigest,
+               'canonical framed digest must be independent of Unicode key insertion order');
+  for (const [label, invalidKeyObject, pattern] of [
+    ['non-NFC key', deepUnicodeKeyNonNfc, /non-NFC/],
+    ['unpaired high-surrogate key', deepUnicodeKeyHighSurrogate, /surrogate/],
+    ['unpaired low-surrogate key', deepUnicodeKeyLowSurrogate, /surrogate/],
+  ]) {
+    const candidate = buildMixedDepthBoundary(MAX_DEPTH - 1, outermostArray, invalidKeyObject);
+    assert.throws(() => canonicalBytes(candidate), pattern,
+                  label + ' must not be encoded at the maximum container depth');
+    assert.throws(() => digest(candidate), pattern,
+                  label + ' must not reach the framed SHA-256 digest');
+  }
+}
+
 const negativeCorpus = JSON.parse(
   readFileSync(new URL('../verification/contract-digest-v0-negative.json', import.meta.url), 'utf8')
 );
