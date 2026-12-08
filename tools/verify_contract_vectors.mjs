@@ -3407,6 +3407,47 @@ for (const outermostArray of [true, false]) {
                'deep control keys must retain domain-framed SHA-256 integrity');
 }
 
+// Quotation, backslash, solidus, and U+2028/U+2029 must have an exact,
+// cross-language canonical byte representation in both keys and values.
+// JSON escaping is a representation step; key sorting uses raw scalars.
+const punctuationForward = {
+  ['"']: 'quote"inside',
+  ['\\']: 'backslash\\inside',
+  ['/']: 'solidus/inside',
+  ['\u2028']: 'line\u2028separator',
+  ['\u2029']: 'paragraph\u2029separator',
+};
+const punctuationReverse = {
+  ['\u2029']: 'paragraph\u2029separator',
+  ['\u2028']: 'line\u2028separator',
+  ['/']: 'solidus/inside',
+  ['\\']: 'backslash\\inside',
+  ['"']: 'quote"inside',
+};
+const punctuationExpectedJson =
+  '{"\\"":"quote\\"inside","/":"solidus/inside","\\\\":"backslash\\\\inside","' +
+  '\u2028' + '":"line' + '\u2028' + 'separator","' +
+  '\u2029' + '":"paragraph' + '\u2029' + 'separator"}';
+const punctuationExpectedBytes = Buffer.from(punctuationExpectedJson, 'utf8');
+assert.deepEqual(canonicalBytes(punctuationForward), punctuationExpectedBytes,
+                 'quote, slash, backslash and Unicode separators retain exact JSON bytes');
+assert.deepEqual(canonicalBytes(punctuationReverse), punctuationExpectedBytes,
+                 'punctuation member insertion history must not alter canonical bytes');
+assert.equal(digest(punctuationForward), digest(punctuationReverse),
+             'punctuation key/value escaping must retain the framed digest');
+for (const outermostArray of [true, false]) {
+  const forward = buildMixedDepthBoundary(
+    MAX_DEPTH - 1, outermostArray, punctuationForward
+  );
+  const reverse = buildMixedDepthBoundary(
+    MAX_DEPTH - 1, outermostArray, punctuationReverse
+  );
+  assert.deepEqual(canonicalBytes(forward), canonicalBytes(reverse),
+                   'deep punctuation-bearing keys retain canonical byte order');
+  assert.equal(digest(forward), digest(reverse),
+               'deep punctuation-bearing keys retain canonical digest integrity');
+}
+
 const negativeCorpus = JSON.parse(
   readFileSync(new URL('../verification/contract-digest-v0-negative.json', import.meta.url), 'utf8')
 );
