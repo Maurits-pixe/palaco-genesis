@@ -372,6 +372,8 @@ The v284 review-only regression nests two occurrences of an eight-member numeric
 
 The v285 review-only regression places the eight-member numeric-key map at the 64th container level, alternating array and object wrappers in both orientations. Four candidate fixtures must match independently assembled scalar-ordered wire bytes and length-framed SHA-256 at all three exact resource limits. Native integer-index enumeration at the deepest object preserves resource coordinates but must change the reference digest. No production code, limits or authority change. GO-13 remains DRAFT/HOLD/DENY.
 
+The v286 review-only regression compares depth 64 and 65 with exactly 100,000 nodes and 1,048,576 canonical reference bytes in both alternating-wrapper orientations. An extra array wrapper is compensated by removing one tail scalar and independently adjusting padding. Legal fixtures must match explicit numeric-key wire ordering and framed SHA-256; excessive-depth fixtures must reject encoding and digest specifically for nesting depth. No production code, limits or authority change. GO-13 remains DRAFT/HOLD/DENY.
+
 ## Shared negative interoperability corpus
 
 `verification/contract-digest-v0-negative.json` defines ten invalid
