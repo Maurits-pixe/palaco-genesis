@@ -386,6 +386,8 @@ The v291 review-only regression mutates the same previously accepted root into a
 
 The v292 review-only regression mutates previously accepted root and array-element descriptors into enumerable accessors and hidden data properties. Both encoding and digest must reject each invalid descriptor without invoking any getter. Each descriptor is restored in a finally block, and five valid verification pairs must reproduce the original triple-limit canonical bytes and independently framed SHA-256. Eight expected rejection calls and a zero getter-call counter exercise descriptor revalidation without identity-based caching. No production code, limits or authority change. GO-13 remains DRAFT/HOLD/DENY.
 
+The v293 review-only regression replaces the prototypes of a previously accepted root object and tail array with null and custom prototypes carrying an inherited toJSON getter. Both encoding and digest must reject each unsupported prototype without executing inherited hooks. Restoration in a finally block must reproduce the original triple-limit canonical bytes and independently framed SHA-256. Five valid verification pairs and eight expected rejection calls exercise prototype revalidation. No production code, limits or authority change. GO-13 remains DRAFT/HOLD/DENY.
+
 ## Shared negative interoperability corpus
 
 `verification/contract-digest-v0-negative.json` defines ten invalid
