@@ -71,8 +71,12 @@ class RecoveryAttestationTests(unittest.TestCase):
         self.assertFalse(self.record()["independent_recovery_attestation_recorded"])
         self.assertFalse(mod.record_independent_recovery_attestation(**self.args(head,1))[
             "independent_recovery_attestation_recorded"])
-        self.assertTrue(mod.record_independent_recovery_attestation(**self.args(head,1,"d"*64))[
+        # The source TSA challenge is already consumed, even with fresh valid signatures.
+        self.assertFalse(mod.record_independent_recovery_attestation(**self.args(head,1,"d"*64))[
             "independent_recovery_attestation_recorded"])
+        out=mod.record_independent_recovery_attestation(**self.args(head,1,"7"*64))
+        self.assertTrue(out["independent_recovery_attestation_recorded"],out["reason"])
+        self.assertEqual(self.audit(out["attestation_head_sha256"],2)["consumed_attestation_nonce_count"],2)
 
     def test_wrong_pins_and_forged_or_incomplete_quorum_denied(self):
         args=self.args()
