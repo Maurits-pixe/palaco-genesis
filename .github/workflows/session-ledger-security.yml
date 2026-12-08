@@ -69,6 +69,7 @@ on:
       - "tools/rfc3161_authenticated_quarantine_receiver.py"
       - "tools/rfc3161_sender_authorization_receiver_reconciliation.py"
       - "tools/rfc3161_managed_distribution_admission.py"
+      - "tools/rfc3161_bilateral_sender_finalization.py"
       - "tools/sampling_handoff_receipt_ledger.py"
       - "tests/test_review_session_ledger_succession.py"
       - "tests/test_review_session_succession_evidence.py"
@@ -134,6 +135,7 @@ on:
       - "tests/test_rfc3161_authenticated_quarantine_receiver.py"
       - "tests/test_rfc3161_sender_authorization_receiver_reconciliation.py"
       - "tests/test_rfc3161_managed_distribution_admission.py"
+      - "tests/test_rfc3161_bilateral_sender_finalization.py"
       - ".github/workflows/session-ledger-security.yml"
   workflow_dispatch:
 
@@ -153,7 +155,7 @@ jobs:
           python-version: "3.12"
       - name: Install verifier cryptography dependency
         run: python -m pip install "cryptography>=43,<47"
-      - name: Run v1.7–v8.0 security regressions
+      - name: Run v1.7–v8.1 security regressions
         run: |
           python -m unittest discover -s tests -p 'test_review_session_ledger_succession.py' -v
           python -m unittest discover -s tests -p 'test_review_session_succession_evidence.py' -v
@@ -219,3 +221,4 @@ jobs:
           python -m unittest discover -s tests -p 'test_rfc3161_authenticated_quarantine_receiver.py' -v
           python -m unittest discover -s tests -p 'test_rfc3161_sender_authorization_receiver_reconciliation.py' -v
           python -m unittest discover -s tests -p 'test_rfc3161_managed_distribution_admission.py' -v
+          python -m unittest discover -s tests -p 'test_rfc3161_bilateral_sender_finalization.py' -v
