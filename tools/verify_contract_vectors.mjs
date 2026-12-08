@@ -5734,6 +5734,25 @@ for (const reverse of [false, true]) {
       return to + '>' + from;
     }).sort());
     assert.equal(new Set([...edges, ...reverseEdges]).size, 24);
+    // v314: replay each state after distinct histories, including direct
+    // transitions and repeated verification without any intervening change.
+    const replayStates = new Set();
+    const histories = new Set();
+    const states = ['000', '001', '010', '011', '100', '101', '110', '111'];
+    for (const target of states) {
+      const opposite = target.split('').map(bit => bit === '0' ? '1' : '0').join('');
+      for (const prior of ['000', '111', opposite]) {
+        check(...prior.split('').map(Number));
+        check(...target.split('').map(Number));
+        check(...target.split('').map(Number));
+        replayStates.add(target);
+        histories.add(prior + '>' + target);
+      }
+    }
+    assert.deepEqual([...replayStates].sort(), states);
+    assert.equal(histories.size, 22);
+    check(0, 0, 0);
+
 
   } finally {
     leaf[0] = 'x';
