@@ -3786,6 +3786,52 @@ for (const [mode, lock] of oversizedLockedArrayModes) {
 assert.equal(oversizedLockedArrayGetterCalls, 0,
              'node-budget preflight must not invoke any oversized array accessor');
 
+// Object-key byte budgets take precedence over any own descriptor reads.
+// Both a raw oversized key and a smaller key that expands past the wire
+// limit when JSON-escaped must fail before an earlier accessor can run.
+// Locking the object shape must not change this ordering guarantee.
+let lockedKeyBudgetGetterCalls = 0;
+const lockedKeyBudgetCases = [
+  ['raw oversized key', 'k'.repeat(MAX_CANONICAL_BYTES + 1)],
+  ['escaped oversized key', '\n'.repeat(Math.floor(MAX_CANONICAL_BYTES / 2))],
+];
+const lockedKeyBudgetModes = [
+  ['frozen', Object.freeze],
+  ['sealed', Object.seal],
+  ['non-extensible', Object.preventExtensions],
+];
+for (const [label, invalidKey] of lockedKeyBudgetCases) {
+  for (const [mode, lock] of lockedKeyBudgetModes) {
+    const value = {};
+    intrinsicDefineProperty(value, 'a', {
+      configurable: true, enumerable: true,
+      get() {
+        lockedKeyBudgetGetterCalls += 1;
+        throw new Error('locked key-budget accessor unexpectedly executed');
+      },
+    });
+    intrinsicDefineProperty(value, invalidKey, {
+      configurable: true, enumerable: true, writable: true, value: 'DENY',
+    });
+    lock(value);
+    assert.throws(() => canonicalBytes(value), /byte budget/,
+                  mode + ' ' + label + ' must fail before descriptor inspection');
+    assert.throws(() => digest(value), /byte budget/,
+                  mode + ' ' + label + ' must fail before framed digest computation');
+    for (const outermostArray of [true, false]) {
+      const deepValue = buildMixedDepthBoundary(
+        MAX_DEPTH - 1, outermostArray, value
+      );
+      assert.throws(() => canonicalBytes(deepValue), /byte budget/,
+                    mode + ' ' + label + ' must fail at maximum JSON depth');
+      assert.throws(() => digest(deepValue), /byte budget/,
+                    mode + ' ' + label + ' must not be digestible at maximum depth');
+    }
+  }
+}
+assert.equal(lockedKeyBudgetGetterCalls, 0,
+             'locked object key budgets must be enforced before accessors execute');
+
 const negativeCorpus = JSON.parse(
   readFileSync(new URL('../verification/contract-digest-v0-negative.json', import.meta.url), 'utf8')
 );
