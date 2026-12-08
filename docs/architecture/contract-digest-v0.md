@@ -382,6 +382,8 @@ The v289 review-only regression interleaves independently audited depth, node an
 
 The v290 review-only regression retains the same mutable root and tail identities across a same-width content mutation, isolated wire-byte overflow, isolated node overflow and restoration. Independent resource audits pin each coordinate; valid mutations must match current canonical bytes and independently framed SHA-256, while restored content must reproduce the original digest. Excessive resource states must reject both encoding and digest without stale identity-based acceptance. Four valid verification pairs and four expected rejection calls exercise this sequence. No production code, limits or authority change. GO-13 remains DRAFT/HOLD/DENY.
 
+The v291 review-only regression mutates the same previously accepted root into an independently audited depth-65 fixture at fixed maximum node and byte budgets, then restores it. Direct root and tail-array cycles must also reject both encoding and digest; each restoration must reproduce the original canonical bytes and independently framed SHA-256. Cyclic graphs have no finite canonical wire representation and are not passed to the JSON fixture audit. Four valid verification pairs and six expected rejection calls exercise structural revalidation. No production code, limits or authority change. GO-13 remains DRAFT/HOLD/DENY.
+
 ## Shared negative interoperability corpus
 
 `verification/contract-digest-v0-negative.json` defines ten invalid
