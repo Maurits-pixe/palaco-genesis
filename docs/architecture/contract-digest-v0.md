@@ -296,6 +296,8 @@ The v247 regression validates active-reference cycle rejection close to the maxi
 
 The v248 regression checks that object identity does not alter canonical data semantics for a deeply nested DAG. The same `{gate: 'HOLD', revision: 7}` object is reachable through two independent sibling branches under 61 alternating containers, and must produce the same canonical bytes and domain-framed SHA-256 digest as independent copies of that object. Adding a self-reference to the shared object must cause both canonical-byte generation and digest generation to reject the cycle. Removing the back-reference in `finally` must restore exactly the original bytes and digest, demonstrating that a rejected cycle does not poison later independent traversals. Both outer array and outer object orientations are exercised. These are review-only regressions; GO-13 remains DRAFT/HOLD/DENY.
 
+The v249 regression validates Unicode object-key ordering at the deepest supported container layer (63 surrounding alternating object/array containers) for both outer-container orientations. Two objects holding identical members in reversed insertion order, including accented BMP and supplementary-plane keys, must produce byte-for-byte identical canonical UTF-8 payloads and domain-framed SHA-256 digests. A non-NFC key and lone high- or low-surrogate keys must be rejected by both canonicalization and digest generation rather than normalized or omitted. These tests are confined to the independent review verifier; they do not grant runtime authorization. GO-13 remains DRAFT/HOLD/DENY.
+
 ## Shared negative interoperability corpus
 
 `verification/contract-digest-v0-negative.json` defines ten invalid
