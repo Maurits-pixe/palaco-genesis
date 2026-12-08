@@ -3314,6 +3314,37 @@ for (const outermostArray of [true, false]) {
   }
 }
 
+// JavaScript own-key enumeration prioritizes canonical array-index-like
+// names, but canonical JSON must sort *all* object keys by Unicode scalar
+// order. Test numeric-looking, signed and zero-padded keys at max depth.
+const deepNumericKeysFirst = JSON.parse(
+  '{"2":"two","10":"ten","01":"zero-one","0":"zero","-1":"minus-one","🚀":"rocket"}'
+);
+const deepNumericKeysLast = JSON.parse(
+  '{"🚀":"rocket","-1":"minus-one","0":"zero","01":"zero-one","10":"ten","2":"two"}'
+);
+const expectedDeepNumericKeyJson =
+  '{"-1":"minus-one","0":"zero","01":"zero-one","10":"ten","2":"two","🚀":"rocket"}';
+const expectedDeepNumericKeyBytes = Buffer.from(expectedDeepNumericKeyJson, 'utf8');
+assert.deepEqual(canonicalBytes(deepNumericKeysFirst), expectedDeepNumericKeyBytes,
+                 'numeric-looking object keys use Unicode scalar sort, not JS enumeration');
+assert.deepEqual(canonicalBytes(deepNumericKeysLast), expectedDeepNumericKeyBytes,
+                 'numeric-key canonicalization does not depend on insertion history');
+for (const outermostArray of [true, false]) {
+  const numericFirstAtDepth = buildMixedDepthBoundary(
+    MAX_DEPTH - 1, outermostArray, deepNumericKeysFirst
+  );
+  const numericLastAtDepth = buildMixedDepthBoundary(
+    MAX_DEPTH - 1, outermostArray, deepNumericKeysLast
+  );
+  const firstBytes = canonicalBytes(numericFirstAtDepth);
+  const lastBytes = canonicalBytes(numericLastAtDepth);
+  assert.deepEqual(firstBytes, lastBytes,
+                   'numeric-looking key sort stays canonical at depth 63');
+  assert.equal(digest(numericFirstAtDepth), digest(numericLastAtDepth),
+               'the framed digest must ignore JS key-enumeration side effects');
+}
+
 const negativeCorpus = JSON.parse(
   readFileSync(new URL('../verification/contract-digest-v0-negative.json', import.meta.url), 'utf8')
 );
