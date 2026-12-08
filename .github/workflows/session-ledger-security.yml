@@ -38,6 +38,7 @@ on:
       - "tools/rfc3161_remote_archive_trust_history.py"
       - "tools/rfc3161_remote_archive_trust_checkpoints.py"
       - "tools/rfc3161_egress_checkpoint_publication_succession.py"
+      - "tools/rfc3161_egress_publication_history.py"
       - "tools/sampling_handoff_receipt_ledger.py"
       - "tests/test_review_session_ledger_succession.py"
       - "tests/test_review_session_succession_evidence.py"
@@ -72,6 +73,7 @@ on:
       - "tests/test_rfc3161_remote_archive_trust_history.py"
       - "tests/test_rfc3161_remote_archive_trust_checkpoints.py"
       - "tests/test_rfc3161_egress_checkpoint_publication_succession.py"
+      - "tests/test_rfc3161_egress_publication_history.py"
       - ".github/workflows/session-ledger-security.yml"
   workflow_dispatch:
 
@@ -91,7 +93,7 @@ jobs:
           python-version: "3.12"
       - name: Install verifier cryptography dependency
         run: python -m pip install "cryptography>=43,<47"
-      - name: Run v1.7–v4.9 security regressions
+      - name: Run v1.7–v5.0 security regressions
         run: |
           python -m unittest discover -s tests -p 'test_review_session_ledger_succession.py' -v
           python -m unittest discover -s tests -p 'test_review_session_succession_evidence.py' -v
@@ -126,3 +128,4 @@ jobs:
           python -m unittest discover -s tests -p 'test_rfc3161_remote_archive_trust_history.py' -v
           python -m unittest discover -s tests -p 'test_rfc3161_remote_archive_trust_checkpoints.py' -v
           python -m unittest discover -s tests -p 'test_rfc3161_egress_checkpoint_publication_succession.py' -v
+          python -m unittest discover -s tests -p 'test_rfc3161_egress_publication_history.py' -v
