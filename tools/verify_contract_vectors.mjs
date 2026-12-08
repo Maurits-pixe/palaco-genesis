@@ -3128,6 +3128,50 @@ for (let depthIndex = 0; depthIndex < explicitUndefinedDepths.length; depthIndex
   }
 }
 
+// A nested accessor at the deepest *permitted container* must be rejected
+// by inspecting own descriptors, not by executing user-controlled getters.
+// Sixty-three surrounding containers place the invalid leaf container at
+// depth 63; a container at depth 64 would instead exceed the depth limit.
+let maxDepthAccessorGetterCalls = 0;
+const maxDepthAccessorObject = {};
+intrinsicDefineProperty(maxDepthAccessorObject, 'gate', {
+  configurable: true, enumerable: true,
+  get() {
+    maxDepthAccessorGetterCalls += 1;
+    throw new Error('max-depth object accessor executed');
+  },
+});
+const maxDepthAccessorArray = [0];
+intrinsicDefineProperty(maxDepthAccessorArray, '0', {
+  configurable: true, enumerable: true,
+  get() {
+    maxDepthAccessorGetterCalls += 1;
+    throw new Error('max-depth array accessor executed');
+  },
+});
+const maxDepthSparseArray = [,];
+const maxDepthInvalidContainers = [
+  ['object accessor', maxDepthAccessorObject, /object accessor or hidden property/],
+  ['array accessor', maxDepthAccessorArray, /array accessor or hidden property/],
+  ['sparse array', maxDepthSparseArray, /sparse array/],
+];
+for (let i = 0; i < maxDepthInvalidContainers.length; i += 1) {
+  const [label, invalidLeaf, failurePattern] = maxDepthInvalidContainers[i];
+  for (const outermostArray of [true, false]) {
+    const candidate = buildMixedDepthBoundary(MAX_DEPTH - 1, outermostArray, invalidLeaf);
+    assert.throws(
+      () => canonicalBytes(candidate), failurePattern,
+      label + ' at the deepest permitted container must be rejected'
+    );
+    assert.throws(
+      () => digest(candidate), failurePattern,
+      label + ' must not be included in the domain-framed SHA-256 digest'
+    );
+  }
+}
+assert.equal(maxDepthAccessorGetterCalls, 0,
+             'deep object and array accessor getters must never execute');
+
 const negativeCorpus = JSON.parse(
   readFileSync(new URL('../verification/contract-digest-v0-negative.json', import.meta.url), 'utf8')
 );
