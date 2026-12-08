@@ -4761,6 +4761,48 @@ for (const [kind, reason] of [
   assertRecovered();
 }
 
+// v290: revalidate the same mutable root and tail after content and budget changes.
+const mutableBoundary = recoveryFixture('legal');
+const mutableRoot = mutableBoundary.candidate;
+const mutableTail = mutableRoot.z;
+const originalPadding = mutableTail[0];
+const originalDigest = frameDigest(DOMAIN, numericKeyLength, mutableBoundary.expected);
+const checkMutableBoundary = (wire, expectedDigest) => {
+  assert.equal(mutableRoot.z, mutableTail);
+  assert.deepEqual(auditResourceFixture(wire), {
+    nodes: MAX_CANONICAL_NODES, maxDepth: MAX_DEPTH, bytes: MAX_CANONICAL_BYTES,
+  });
+  assert.deepEqual(canonicalBytes(mutableRoot), wire);
+  assert.equal(digest(mutableRoot), expectedDigest);
+};
+checkMutableBoundary(mutableBoundary.expected, originalDigest);
+mutableTail[0] = originalPadding.slice(0, -1) + 'y';
+const mutatedWire = recoveryReference(recoveryDeepWire, mutableTail);
+const mutatedDigest = frameDigest(DOMAIN, numericKeyLength, mutatedWire);
+assert.notEqual(mutatedDigest, originalDigest);
+checkMutableBoundary(mutatedWire, mutatedDigest);
+mutableTail[0] += 'x';
+const excessiveWire = recoveryReference(recoveryDeepWire, mutableTail);
+assert.deepEqual(auditResourceFixture(excessiveWire), {
+  nodes: MAX_CANONICAL_NODES, maxDepth: MAX_DEPTH, bytes: MAX_CANONICAL_BYTES + 1,
+});
+assert.throws(() => canonicalBytes(mutableRoot), /byte budget/);
+assert.throws(() => digest(mutableRoot), /byte budget/);
+mutableTail[0] = originalPadding;
+checkMutableBoundary(mutableBoundary.expected, originalDigest);
+// Add a scalar while compensating its two wire bytes in the padding.
+mutableTail.push(0);
+mutableTail[0] = originalPadding.slice(0, -2);
+const excessiveNodesWire = recoveryReference(recoveryDeepWire, mutableTail);
+assert.deepEqual(auditResourceFixture(excessiveNodesWire), {
+  nodes: MAX_CANONICAL_NODES + 1, maxDepth: MAX_DEPTH, bytes: MAX_CANONICAL_BYTES,
+});
+assert.throws(() => canonicalBytes(mutableRoot), /node budget/);
+assert.throws(() => digest(mutableRoot), /node budget/);
+mutableTail.pop();
+mutableTail[0] = originalPadding;
+checkMutableBoundary(mutableBoundary.expected, originalDigest);
+
 const negativeCorpus = JSON.parse(
   readFileSync(new URL('../verification/contract-digest-v0-negative.json', import.meta.url), 'utf8')
 );
