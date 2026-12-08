@@ -350,6 +350,8 @@ The v273 review-only regression counts repeated array references per serialized 
 
 The v274 review-only regression crosses 99,999, 100,000 and 100,001 node visits with 1,048,575, 1,048,576 and 1,048,577 canonical UTF-8 bytes. A frozen shared 49,995-element array is serialized twice, with a tail array containing an independently sized padding string. Four combinations satisfy both limits and must match independently serialized canonical-order bytes and length-framed SHA-256; five must reject encoding and digest. Single-limit violations must identify the applicable budget; dual violations may report either budget. No production code, limits or authority change. GO-13 remains DRAFT/HOLD/DENY.
 
+The v275 review-only regression crosses container depths 63, 64 and 65 with node counts 99,999, 100,000 and 100,001 and canonical UTF-8 byte lengths 1,048,575, 1,048,576 and 1,048,577. Two occurrences of a frozen 49,900-element array, alternating deep wrappers and independently sized tail padding pin all 27 combinations. Eight valid combinations must match independently serialized canonical-order bytes and length-framed SHA-256; nineteen invalid combinations must reject encoding and digest with a reason corresponding to at least one violated limit. No production code, limits or authority change. GO-13 remains DRAFT/HOLD/DENY.
+
 ## Shared negative interoperability corpus
 
 `verification/contract-digest-v0-negative.json` defines ten invalid
