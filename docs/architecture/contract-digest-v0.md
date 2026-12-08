@@ -340,6 +340,8 @@ The v268 review-only regression distributes the canonical wire budget across an 
 
 The v269 review-only regression verifies that a shared acyclic object reachable through an object member and a sibling array consumes the canonical UTF-8 byte budget once per serialized occurrence, not once per object identity. Mutable and frozen shared objects containing astral scalars and escaped newlines are compared against independent copies at 1 MiB minus one, exactly 1 MiB, and 1 MiB plus one. Accepted cases must match independently serialized canonical-order bytes and length-framed SHA-256; overflow must reject encoding and digest for both representations. No production logic, limits or authorization change. GO-13 remains DRAFT/HOLD/DENY.
 
+The v270 review-only regression expands three levels of repeated acyclic references (eight serialized leaf occurrences) in mutable and frozen object graphs. An independently expanded JSON tree supplies canonical-order reference bytes. ASCII tail padding pins the inclusive 1 MiB boundary and adjacent byte lengths; accepted cases must match independently length-framed SHA-256, while one-byte overflow must reject encoding and digest for both representations. The regression changes no production code, limits or authority. GO-13 remains DRAFT/HOLD/DENY.
+
 ## Shared negative interoperability corpus
 
 `verification/contract-digest-v0-negative.json` defines ten invalid
