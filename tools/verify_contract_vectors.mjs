@@ -6007,9 +6007,17 @@ for (const reverse of [false, true]) {
       ArrayBuffer.prototype, 'resizable')?.get;
     const captureReplaySnapshot = (source) => {
       if (intrinsicIsProxy(source)) throw new Error('replay snapshot proxy');
-      if (!nodeTypes.isUint8Array(source) || !Buffer.isBuffer(source)) {
-        throw new Error('replay snapshot type');
+      if (!nodeTypes.isUint8Array(source)) throw new Error('replay snapshot type');
+      // v327: inspect each prototype before following it; never enter a proxy trap.
+      let prototype = intrinsicGetPrototypeOf(source);
+      let prototypeDepth = 0;
+      while (prototype !== null) {
+        if (intrinsicIsProxy(prototype)) throw new Error('replay snapshot prototype proxy');
+        if (prototype === Buffer.prototype) break;
+        if (++prototypeDepth > 64) throw new Error('replay snapshot prototype depth');
+        prototype = intrinsicGetPrototypeOf(prototype);
       }
+      if (prototype !== Buffer.prototype) throw new Error('replay snapshot type');
       const backing = Reflect.apply(backingGetter, source, []);
       if (isSharedBacking(backing)) throw new Error('replay snapshot shared backing');
       if (snapshotResizableGetter && Reflect.apply(snapshotResizableGetter, backing, [])) {
@@ -6274,6 +6282,50 @@ for (const reverse of [false, true]) {
     assert.equal(identityRejected, 15);
     assert.equal(identityAccepted, 6);
     console.log('RESOURCE-REPLAY-IDENTITY v326 rejected=15 accepted=6 traps=0');
+
+    // v327: indirect proxies, bounded prototype traversal, and recovery.
+    let chainRejected = 0;
+    let chainAccepted = 0;
+    const rejectChain = (candidate, reason) => {
+      assert.throws(() => captureReplaySnapshot(candidate), reason);
+      chainRejected += 1;
+    };
+    const acceptChain = (candidate) => {
+      assert.deepEqual(captureReplaySnapshot(candidate), snapshotReceipt);
+      chainAccepted += 1;
+    };
+    for (const levels of [0, 1, 7]) {
+      const candidate = Buffer.from(serializedReplay);
+      const proxied = new Proxy(Buffer.prototype, handler);
+      let chain = proxied;
+      for (let i = 0; i < levels; i += 1) chain = Object.create(chain);
+      Object.setPrototypeOf(candidate, chain);
+      rejectChain(candidate, /snapshot prototype proxy/);
+      const revoked = Proxy.revocable(Buffer.prototype, handler);
+      let revokedChain = revoked.proxy;
+      for (let i = 0; i < levels; i += 1) revokedChain = Object.create(revokedChain);
+      Object.setPrototypeOf(candidate, revokedChain);
+      revoked.revoke();
+      rejectChain(candidate, /snapshot prototype proxy/);
+      Object.setPrototypeOf(candidate, Buffer.prototype);
+      acceptChain(candidate);
+    }
+    const bounded = Buffer.from(serializedReplay);
+    let boundedChain = Buffer.prototype;
+    for (let i = 0; i < 64; i += 1) boundedChain = Object.create(boundedChain);
+    Object.setPrototypeOf(bounded, boundedChain);
+    acceptChain(bounded);
+    Object.setPrototypeOf(bounded, Object.create(boundedChain));
+    rejectChain(bounded, /snapshot prototype depth/);
+    Object.setPrototypeOf(bounded, null);
+    rejectChain(bounded, /snapshot type/);
+    Object.setPrototypeOf(bounded, Buffer.prototype);
+    acceptChain(bounded);
+    assert.equal(snapshotTrapCalls, 0);
+    assert.equal(chainRejected, 8);
+    assert.equal(chainAccepted, 5);
+    console.log('RESOURCE-REPLAY-PROTOTYPE v327 rejected=8 accepted=5 traps=0');
+
 
 
 
