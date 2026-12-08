@@ -282,6 +282,8 @@ The v240 regression enforces the exact 64-container nesting-depth boundary for *
 
 The v241 regression extends v240's exact 64-container mixed object/array depth boundary to the validity of the **leaf scalar**. With both outer-array and outer-object orientations, a malformed leaf (unsafe integer, non-integral number, non-NFC Unicode, or an unpaired high/low surrogate) must fail closed for its specific content defect rather than being accepted or misclassified as a nesting failure. A valid astral Unicode leaf remains accepted at the same depth in both orientations. This tests that scalar validation survives maximum-depth traversal and preserves GO-13 DRAFT/HOLD/DENY; it is not an authorization or deployment gate.
 
+The v242 regression extends the exact 64-container mixed object/array boundary to **non-JSON leaf types**, using both outer-container orientations. Undefined, bigint, symbol, function and Date leaves must be rejected for unsupported canonical JSON types. Both an active Proxy and a revoked Proxy must be rejected as noncanonical before inspecting the Proxy; traps for property reads, own keys, descriptors and prototypes must remain uninvoked. These tests complement v241's invalid scalar-value cases and do not imply safety against a runtime compromised before intrinsic capture. GO-13 remains DRAFT/HOLD/DENY.
+
 ## Shared negative interoperability corpus
 
 `verification/contract-digest-v0-negative.json` defines ten invalid
