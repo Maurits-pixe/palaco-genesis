@@ -352,6 +352,8 @@ The v274 review-only regression crosses 99,999, 100,000 and 100,001 node visits 
 
 The v275 review-only regression crosses container depths 63, 64 and 65 with node counts 99,999, 100,000 and 100,001 and canonical UTF-8 byte lengths 1,048,575, 1,048,576 and 1,048,577. Two occurrences of a frozen 49,900-element array, alternating deep wrappers and independently sized tail padding pin all 27 combinations. Eight valid combinations must match independently serialized canonical-order bytes and length-framed SHA-256; nineteen invalid combinations must reject encoding and digest with a reason corresponding to at least one violated limit. No production code, limits or authority change. GO-13 remains DRAFT/HOLD/DENY.
 
+The v276 review-only regression independently audits all 27 expanded v275 fixtures before checking verifier outcomes. An iterative traversal of the parsed reference bytes counts every value and member name, measures maximum container depth, and reports the reference byte length without using the verifier's metering or reference identity. Five small pinned examples calibrate the audit, including scalar roots, empty containers, nested member names and repeated array contents. Every measured resource dimension must equal the intended matrix coordinate. This is a test-fixture audit, not a general untrusted-input validator. No production code, limits or authority change. GO-13 remains DRAFT/HOLD/DENY.
+
 ## Shared negative interoperability corpus
 
 `verification/contract-digest-v0-negative.json` defines ten invalid
