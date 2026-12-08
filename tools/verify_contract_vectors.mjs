@@ -5150,6 +5150,52 @@ try {
 }
 checkSharedMutable(sharedMutableBoundary.expected, sharedMutableOriginalDigest);
 
+// v299: shared identities must be checked in each depth context.
+for (const shallowFirst of [true, false]) {
+  const shared = Object.fromEntries(numericKeyEntries);
+  const wrapped = buildMixedDepthBoundary(MAX_DEPTH - 2, true, shared);
+  const tail = [...prefixTail];
+  // Replace v289's shallow scalar by a 17-node map; compensate 16 nodes.
+  const adjustedTail = [...tail, 0].slice(16);
+  assert.equal(adjustedTail.length, tail.length + 1 - 16);
+  const reference = (deep, z) => Buffer.from(
+    '{"a":' + JSON.stringify([Array.from(mixedScalarShared), Array.from(mixedScalarShared)]) +
+    ',"deep":' + (shallowFirst ? numericKeyWire : deep) +
+    ',"keys":' + (shallowFirst ? deep : numericKeyWire) +
+    ',"z":' + JSON.stringify(z) + '}', 'utf8');
+  const padding = MAX_CANONICAL_BYTES - reference(recoveryDeepWire, ['', ...adjustedTail]).length;
+  assert.ok(padding > 0);
+  const z = ['x'.repeat(padding), ...adjustedTail];
+  const root = { a: [mixedScalarShared, mixedScalarShared],
+    deep: shallowFirst ? shared : wrapped, keys: shallowFirst ? wrapped : shared, z };
+  const expected = reference(recoveryDeepWire, z);
+  const expectedDigest = frameDigest(DOMAIN, numericKeyLength, expected);
+  const checkDepthContext = () => {
+    assert.equal(root[shallowFirst ? 'deep' : 'keys'], shared);
+    assert.deepEqual(auditResourceFixture(expected), {
+      nodes: MAX_CANONICAL_NODES, maxDepth: MAX_DEPTH, bytes: MAX_CANONICAL_BYTES,
+    });
+    assert.deepEqual(canonicalBytes(root), expected);
+    assert.equal(digest(root), expectedDigest);
+  };
+  checkDepthContext();
+  const deepKey = shallowFirst ? 'keys' : 'deep';
+  try {
+    assert.equal(z.pop(), 0);
+    root[deepKey] = [wrapped];
+    const overflow = reference('[' + recoveryDeepWire + ']', z);
+    assert.deepEqual(auditResourceFixture(overflow), {
+      nodes: MAX_CANONICAL_NODES, maxDepth: MAX_DEPTH + 1, bytes: MAX_CANONICAL_BYTES,
+    });
+    assert.throws(() => canonicalBytes(root), /nesting depth/);
+    assert.throws(() => digest(root), /nesting depth/);
+  } finally {
+    root[deepKey] = wrapped;
+    z.push(0);
+  }
+  checkDepthContext();
+}
+
 const negativeCorpus = JSON.parse(
   readFileSync(new URL('../verification/contract-digest-v0-negative.json', import.meta.url), 'utf8')
 );
