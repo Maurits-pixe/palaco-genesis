@@ -5272,6 +5272,46 @@ for (const arrayFirst of [true, false]) {
   verifyRestored();
 }
 
+// v303: alternate valid changed values and cycles on the same identities.
+for (const arrayFirst of [true, false]) {
+  const leaf = { ref: 0 };
+  const shared = [leaf];
+  const root = arrayFirst ? { a: shared, z: leaf } : { a: leaf, z: shared };
+  const reference = (digit) => Buffer.from(arrayFirst
+    ? '{"a":[{"ref":' + digit + '}],"z":{"ref":' + digit + '}}'
+    : '{"a":{"ref":' + digit + '},"z":[{"ref":' + digit + '}]}', 'utf8');
+  const length = Buffer.from('000000000000001f', 'hex');
+  const original = reference(0);
+  const originalDigest = frameDigest(DOMAIN, length, original);
+  const verify = (digit) => {
+    const expected = reference(digit);
+    assert.equal(expected.length, 31);
+    assert.equal(shared[0], leaf);
+    assert.equal(leaf.ref, digit);
+    assert.deepEqual(canonicalBytes(root), expected);
+    assert.equal(digest(root), frameDigest(DOMAIN, length, expected));
+  };
+  verify(0);
+  for (const digit of [1, 2, 1]) {
+    leaf.ref = digit;
+    try {
+      verify(digit);
+      assert.notEqual(frameDigest(DOMAIN, length, reference(digit)), originalDigest);
+      leaf.ref = shared;
+      assert.throws(() => digest(root), /cyclic JSON reference/);
+      assert.throws(() => canonicalBytes(root), /cyclic JSON reference/);
+      leaf.ref = digit;
+      verify(digit);
+      leaf.ref = root;
+      assert.throws(() => canonicalBytes(root), /cyclic JSON reference/);
+      assert.throws(() => digest(root), /cyclic JSON reference/);
+    } finally {
+      leaf.ref = 0;
+    }
+    verify(0);
+  }
+}
+
 const negativeCorpus = JSON.parse(
   readFileSync(new URL('../verification/contract-digest-v0-negative.json', import.meta.url), 'utf8')
 );
