@@ -286,6 +286,8 @@ The v242 regression extends the exact 64-container mixed object/array boundary t
 
 The v243 correction addresses a regression-helper defect uncovered by the v242 CJSON CI review: the `buildMixedDepthBoundary(..., leaf = 0)` default parameter silently replaced an **explicit** `undefined` test leaf with `0`, creating a false negative in the test itself. The helper now defaults to `0` only when its third argument is omitted (`arguments.length < 3`), preserving explicit `undefined` for the expected fail-closed validation at the maximum nesting depth. The v242 failure was in test fixture construction; the correction does not change the canonical encoder or authorize release. Require independent CI success on the repaired commit before considering the regression validated. GO-13 remains DRAFT/HOLD/DENY.
 
+The v244 regression locks down the v243 test-fixture correction across container depths **0, 1, 63 and 64** and both outer-container orientations. For each combination, omitting the helper's third argument must generate the same canonical bytes as explicitly passing the valid integer `0`. In contrast, explicitly passing `undefined` must be rejected both by canonical JSON byte serialization and by domain-framed SHA-256 digest computation. These checks ensure that fixture argument substitution cannot silently hide unsupported JSON values at shallow or maximal depth. They are review-only regressions; GO-13 remains DRAFT/HOLD/DENY.
+
 ## Shared negative interoperability corpus
 
 `verification/contract-digest-v0-negative.json` defines ten invalid
