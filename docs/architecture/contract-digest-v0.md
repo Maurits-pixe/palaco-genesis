@@ -384,6 +384,8 @@ The v290 review-only regression retains the same mutable root and tail identitie
 
 The v291 review-only regression mutates the same previously accepted root into an independently audited depth-65 fixture at fixed maximum node and byte budgets, then restores it. Direct root and tail-array cycles must also reject both encoding and digest; each restoration must reproduce the original canonical bytes and independently framed SHA-256. Cyclic graphs have no finite canonical wire representation and are not passed to the JSON fixture audit. Four valid verification pairs and six expected rejection calls exercise structural revalidation. No production code, limits or authority change. GO-13 remains DRAFT/HOLD/DENY.
 
+The v292 review-only regression mutates previously accepted root and array-element descriptors into enumerable accessors and hidden data properties. Both encoding and digest must reject each invalid descriptor without invoking any getter. Each descriptor is restored in a finally block, and five valid verification pairs must reproduce the original triple-limit canonical bytes and independently framed SHA-256. Eight expected rejection calls and a zero getter-call counter exercise descriptor revalidation without identity-based caching. No production code, limits or authority change. GO-13 remains DRAFT/HOLD/DENY.
+
 ## Shared negative interoperability corpus
 
 `verification/contract-digest-v0-negative.json` defines ten invalid
