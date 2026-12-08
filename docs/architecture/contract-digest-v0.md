@@ -320,6 +320,8 @@ The v258 regression extends the immutable-graph acceptance coverage from v257 wi
 
 The v259 regression extends locked-shape fail-closed behavior to **hidden and symbol property extras**. Freezing, sealing or preventing extension does not make an otherwise invalid JSON member legal: non-enumerable own object fields, symbol-keyed object fields, named array extras, and symbol-keyed array extras must be rejected during canonical UTF-8 byte generation and domain-framed SHA-256 digest generation. Seven fixture variants are tested at the root and beneath 63 alternating containers with each outer orientation, leaving the canonicalizer and admission rules unchanged. The review-only regressions do not authorize execution; GO-13 remains DRAFT/HOLD/DENY.
 
+The v260 regression distinguishes **canonical dense array indices** from pseudo-index own keys on locked arrays. Keys `01`, `-0`, `4294967295`, and `1e0` are ordinary additional properties, never JSON array elements, and must be rejected even when the array is frozen, sealed, or non-extensible. The twelve lock-mode/key combinations are each checked by canonical UTF-8 byte generation and domain-framed SHA-256 digest computation at the root and under 63 alternating object/array containers with both outer orientations. For contrast, legitimate dense arrays `[0,1]` remain serializable and digest-identical under each lock mode. This is a review-only fail-closed regression and does not change policy or authorize execution; GO-13 remains DRAFT/HOLD/DENY.
+
 ## Shared negative interoperability corpus
 
 `verification/contract-digest-v0-negative.json` defines ten invalid
