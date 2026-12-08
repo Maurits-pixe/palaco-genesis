@@ -3376,6 +3376,37 @@ for (const outermostArray of [true, false]) {
                'deep BMP/astral canonical ordering must preserve the digest');
 }
 
+// Escaped JSON key bytes are a representation detail: canonical member
+// sorting uses unescaped Unicode scalar values, not the backslash or
+// 'u' characters appearing in their UTF-8 output.
+const escapedControlKeysForward = {
+  ['\u0000']: 0, ['\n']: 1, ['\t']: 2, ['A']: 3, ['🚀']: 4,
+};
+const escapedControlKeysReverse = {
+  ['🚀']: 4, ['A']: 3, ['\t']: 2, ['\n']: 1, ['\u0000']: 0,
+};
+const escapedControlExpectedBytes = Buffer.from(
+  String.raw`{"\u0000":0,"\t":2,"\n":1,"A":3,"🚀":4}`, 'utf8'
+);
+assert.deepEqual(canonicalBytes(escapedControlKeysForward), escapedControlExpectedBytes,
+                 'control key ordering uses scalar values before JSON escaping');
+assert.deepEqual(canonicalBytes(escapedControlKeysReverse), escapedControlExpectedBytes,
+                 'control-key insertion history must not change canonical UTF-8 bytes');
+assert.equal(digest(escapedControlKeysForward), digest(escapedControlKeysReverse),
+             'control key escaping must preserve the framed digest');
+for (const outermostArray of [true, false]) {
+  const forward = buildMixedDepthBoundary(
+    MAX_DEPTH - 1, outermostArray, escapedControlKeysForward
+  );
+  const reverse = buildMixedDepthBoundary(
+    MAX_DEPTH - 1, outermostArray, escapedControlKeysReverse
+  );
+  assert.deepEqual(canonicalBytes(forward), canonicalBytes(reverse),
+                   'deep control keys must retain scalar order despite escaping');
+  assert.equal(digest(forward), digest(reverse),
+               'deep control keys must retain domain-framed SHA-256 integrity');
+}
+
 const negativeCorpus = JSON.parse(
   readFileSync(new URL('../verification/contract-digest-v0-negative.json', import.meta.url), 'utf8')
 );
