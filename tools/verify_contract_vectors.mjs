@@ -5751,6 +5751,31 @@ for (const reverse of [false, true]) {
     }
     assert.deepEqual([...replayStates].sort(), states);
     assert.equal(histories.size, 22);
+    // v315: complete all ordered pairs without duplicating the 22 pairs
+    // already verified by v314. Each missing pair has a verified source,
+    // a verified destination, and a repeated destination verification.
+    const allPairs = new Set(histories);
+    const distanceCounts = [0, 0, 0, 0];
+    let addedPairs = 0;
+    for (const prior of states) {
+      for (const target of states) {
+        const pair = prior + '>' + target;
+        if (!allPairs.has(pair)) {
+          check(...prior.split('').map(Number));
+          check(...target.split('').map(Number));
+          check(...target.split('').map(Number));
+          allPairs.add(pair);
+          addedPairs += 1;
+        }
+        const distance = [...prior].filter((bit, index) => bit !== target[index]).length;
+        distanceCounts[distance] += 1;
+      }
+    }
+    assert.equal(addedPairs, 42);
+    assert.equal(allPairs.size, 64);
+    assert.deepEqual([...allPairs].sort(), states.flatMap(prior =>
+      states.map(target => prior + '>' + target)).sort());
+    assert.deepEqual(distanceCounts, [8, 24, 24, 8]);
     check(0, 0, 0);
 
 
