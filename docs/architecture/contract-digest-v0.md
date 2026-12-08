@@ -326,6 +326,8 @@ The v261 regression targets **balanced own-key count substitution** in canonical
 
 The v262 regression verifies **array-length node-budget preflight before indexed descriptor inspection**. A declared array length of 100,001 or the maximum valid JavaScript array length 4,294,967,295 must fail with a node-budget error before attempting to enumerate or encode array elements. Each oversized array carries an executable getter at index 0, and the getter-call counter must remain zero. The six cases (two lengths across freeze, seal and preventExtensions) are tested at the root and beneath 63 alternating containers with each outer orientation, for both canonical UTF-8 bytes and domain-framed SHA-256 digest computation. The runtime encoder and resource limits are unchanged; GO-13 remains DRAFT/HOLD/DENY.
 
+The v263 regression enforces **object-key byte-budget preflight before descriptor access**, even on frozen, sealed or non-extensible objects. It compares two invalid key classes: a raw key of 1,048,577 ASCII bytes and a 524,288-character newline key whose JSON-escaped representation exceeds the 1 MiB canonical UTF-8 budget. Each object also contains an earlier enumerable accessor, which must not run while all keys are validated. The six cases (two invalid key types by three lock modes) are checked at the root and beneath 63 alternating containers with either outer orientation, for both canonical bytes and domain-framed SHA-256 digest generation. The getter count must remain zero; this is review-only and GO-13 remains DRAFT/HOLD/DENY.
+
 ## Shared negative interoperability corpus
 
 `verification/contract-digest-v0-negative.json` defines ten invalid
