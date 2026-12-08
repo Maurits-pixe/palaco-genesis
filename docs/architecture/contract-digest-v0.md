@@ -354,6 +354,8 @@ The v275 review-only regression crosses container depths 63, 64 and 65 with node
 
 The v276 review-only regression independently audits all 27 expanded v275 fixtures before checking verifier outcomes. An iterative traversal of the parsed reference bytes counts every value and member name, measures maximum container depth, and reports the reference byte length without using the verifier's metering or reference identity. Five small pinned examples calibrate the audit, including scalar roots, empty containers, nested member names and repeated array contents. Every measured resource dimension must equal the intended matrix coordinate. This is a test-fixture audit, not a general untrusted-input validator. No production code, limits or authority change. GO-13 remains DRAFT/HOLD/DENY.
 
+The v277 review-only regression calibrates the independent fixture audit against seven pinned JSON representations. ASCII, astral Unicode and escaped newline substitutions isolate wire-byte changes; additional scalar and container mutations independently vary node count and maximum depth. A same-length ASCII substitution preserves all three resource measurements but must change the independently framed SHA-256 digest. The audit measures resources, not content identity. No production code, limits or authority change. GO-13 remains DRAFT/HOLD/DENY.
+
 ## Shared negative interoperability corpus
 
 `verification/contract-digest-v0-negative.json` defines ten invalid
