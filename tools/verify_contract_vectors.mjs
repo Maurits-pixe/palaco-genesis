@@ -3243,6 +3243,42 @@ for (const outermostArray of [true, false]) {
                'a rejected cycle cannot poison later framed digest state');
 }
 
+// A shared object reachable through two independent sibling branches is
+// a valid DAG, not a cycle. Adding a back-reference inside that shared
+// object must fail closed; removing it must restore the exact original
+// canonical bytes and digest without retaining stale active-set state.
+for (const outermostArray of [true, false]) {
+  const branchShared = { gate: 'HOLD', revision: 7 };
+  const branchRoot = { z: { ref: branchShared }, a: { ref: branchShared } };
+  const sharedCandidate =
+    buildMixedDepthBoundary(MAX_DEPTH - 3, outermostArray, branchRoot);
+  const copiedBranchRoot = {
+    a: { ref: { gate: 'HOLD', revision: 7 } },
+    z: { ref: { gate: 'HOLD', revision: 7 } },
+  };
+  const copiedCandidate =
+    buildMixedDepthBoundary(MAX_DEPTH - 3, outermostArray, copiedBranchRoot);
+  const originalBytes = canonicalBytes(sharedCandidate);
+  const originalDigest = digest(sharedCandidate);
+  assert.deepEqual(originalBytes, canonicalBytes(copiedCandidate),
+                   'shared sibling references and independent copies canonicalize identically');
+  assert.equal(originalDigest, digest(copiedCandidate),
+               'the framed digest must depend on values, not shared object identity');
+  branchShared.loop = branchShared;
+  try {
+    assert.throws(() => canonicalBytes(sharedCandidate), /cyclic JSON reference/,
+                  'adding a back-reference to the shared object must reject canonical bytes');
+    assert.throws(() => digest(sharedCandidate), /cyclic JSON reference/,
+                  'adding a back-reference to the shared object must reject its digest');
+  } finally {
+    delete branchShared.loop;
+  }
+  assert.deepEqual(canonicalBytes(sharedCandidate), originalBytes,
+                   'removing the cycle must restore the original canonical bytes');
+  assert.equal(digest(sharedCandidate), originalDigest,
+               'removing the cycle must restore the original framed SHA-256 digest');
+}
+
 const negativeCorpus = JSON.parse(
   readFileSync(new URL('../verification/contract-digest-v0-negative.json', import.meta.url), 'utf8')
 );
