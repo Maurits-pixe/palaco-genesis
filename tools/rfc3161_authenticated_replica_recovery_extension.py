@@ -132,6 +132,12 @@ def _claim(rid, args, policy_pin, nonce):
 
 def verify_authenticated_remote_replicas(replica_inputs, endpoints, expected_policy_sha256):
     """GET actual bytes with per-request challenges; externally authorized pins required."""
+    return _verify_remote(replica_inputs, endpoints, expected_policy_sha256)
+
+
+def _verify_remote(replica_inputs, endpoints, expected_policy_sha256,
+                   reserved_nonces=None, verified_receipts=None):
+    """Internal shared path; persistent caller reserves nonces before invoking."""
     try:
         if type(replica_inputs) is not dict or type(endpoints) is not dict or not _hex(
                 expected_policy_sha256):
@@ -147,7 +153,8 @@ def verify_authenticated_remote_replicas(replica_inputs, endpoints, expected_pol
         if any(len({item[i] for item in validated}) != len(validated) for i in range(3)):
             return _deny("shared-replica-network-or-tls-identity")
         for rid in sorted(endpoints):
-            nonce = secrets.token_hex(32)
+            nonce = (secrets.token_hex(32) if reserved_nonces is None
+                     else reserved_nonces[rid])
             raw = _retrieve(endpoints[rid], nonce)
             if type(raw) is not bytes or not 1 <= len(raw) <= MAX_RESPONSE:
                 return _deny("unbounded-retrieved-replica")
@@ -171,6 +178,11 @@ def verify_authenticated_remote_replicas(replica_inputs, endpoints, expected_pol
                     or hashlib.sha256(replica.SNAPSHOT_DOMAIN + snapshot).hexdigest()
                     != checked["ledger_snapshot_sha256"]):
                 return _deny("remote-replica-content-mismatch")
+            if verified_receipts is not None:
+                verified_receipts[rid] = {
+                    "claim": expected, "signature_hex": response["signature_hex"],
+                    "response_sha256": hashlib.sha256(raw).hexdigest(),
+                    "snapshot_bytes": len(snapshot)}
         return {**_deny("authenticated-retrieval-no-durable-custody-or-release-proof"),
                 "authenticated_remote_replica_retrieval_valid": True,
                 "retrieved_replica_count": len(endpoints),

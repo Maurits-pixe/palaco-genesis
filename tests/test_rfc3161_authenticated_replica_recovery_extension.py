@@ -98,6 +98,10 @@ class AuthenticatedReplicaExtensionTests(unittest.TestCase):
         old = pub._decode_roster(last["raw_proposed_roster"])
         new = copy.deepcopy(old)
         new["revision"] += 1
+        fifth = Ed25519PrivateKey.generate()
+        new["members"]["archive-checkpoint-e"] = {
+            "public_key_hex": fifth.public_key().public_bytes_raw().hex(),
+            "organization_id": "external-checkpoint-org-e"}
         old_hash = last["expected_proposed_roster_sha256"]
         new["previous_roster_sha256"] = old_hash
         new_raw = mod.registry._canonical(new)
