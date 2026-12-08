@@ -3925,6 +3925,42 @@ for (const [mode, lock] of arrayBudgetModes) {
   }
 }
 
+// Pin exact 1 MiB array budget with wire-encoded Unicode and JSON escapes,
+// not JavaScript UTF-16 string lengths. A supplementary scalar consumes
+// four UTF-8 bytes; a newline consumes two JSON escape bytes. Both cases
+// must accept the boundary and reject a one-byte additional ASCII suffix.
+const multibyteArrayBoundaryCases = [
+  ['astral UTF-8 scalar', 'a'.repeat(524_280) + '🚀'],
+  ['escaped newline', 'a'.repeat(524_282) + '\n'],
+];
+for (const [label, firstValue] of multibyteArrayBoundaryCases) {
+  const secondValue = 'b'.repeat(524_285);
+  assert.equal(intrinsicBufferByteLength(intrinsicJSONStringify(firstValue), 'utf8'),
+               524_286, label + ' has the pinned quoted UTF-8 byte length');
+  const boundaryArray = [firstValue, secondValue];
+  const overBudgetArray = [firstValue, secondValue + 'c'];
+  const expectedBytes = canonicalBytes(boundaryArray);
+  assert.equal(expectedBytes.length, MAX_CANONICAL_BYTES,
+               label + ' combined JSON payload must exactly fill 1 MiB');
+  const expectedDigest = digest(boundaryArray);
+  assert.throws(() => canonicalBytes(overBudgetArray), /byte budget/,
+                label + ' extra ASCII byte must fail canonical encoding');
+  assert.throws(() => digest(overBudgetArray), /byte budget/,
+                label + ' extra ASCII byte must fail digest calculation');
+  for (const [mode, lock] of arrayBudgetModes) {
+    const lockedBoundary = lock([firstValue, secondValue]);
+    const lockedOverflow = lock([firstValue, secondValue + 'c']);
+    assert.deepEqual(canonicalBytes(lockedBoundary), expectedBytes,
+                     mode + ' ' + label + ' must preserve exact boundary bytes');
+    assert.equal(digest(lockedBoundary), expectedDigest,
+                 mode + ' ' + label + ' must preserve domain-framed SHA-256');
+    assert.throws(() => canonicalBytes(lockedOverflow), /byte budget/,
+                  mode + ' ' + label + ' must reject the one-byte overflow');
+    assert.throws(() => digest(lockedOverflow), /byte budget/,
+                  mode + ' ' + label + ' must not produce overflow digest');
+  }
+}
+
 const negativeCorpus = JSON.parse(
   readFileSync(new URL('../verification/contract-digest-v0-negative.json', import.meta.url), 'utf8')
 );
