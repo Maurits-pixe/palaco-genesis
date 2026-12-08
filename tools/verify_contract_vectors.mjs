@@ -3172,6 +3172,42 @@ for (let i = 0; i < maxDepthInvalidContainers.length; i += 1) {
 assert.equal(maxDepthAccessorGetterCalls, 0,
              'deep object and array accessor getters must never execute');
 
+// A hidden own data property or symbol key must not disappear silently
+// when nested at the deepest permitted container. Test both serialization
+// and digest, with the invalid container at depth 63 (not 64).
+const maxDepthHiddenObject = { gate: 'HOLD' };
+intrinsicDefineProperty(maxDepthHiddenObject, 'sealed', {
+  value: 'GO', writable: true, enumerable: false, configurable: true,
+});
+const maxDepthHiddenArray = [0];
+intrinsicDefineProperty(maxDepthHiddenArray, '0', {
+  value: 0, writable: true, enumerable: false, configurable: true,
+});
+const maxDepthSymbolObject = { gate: 'HOLD' };
+intrinsicDefineProperty(maxDepthSymbolObject, Symbol('hidden-authority'), {
+  value: 'GO', writable: true, enumerable: false, configurable: true,
+});
+const maxDepthSymbolArray = [0];
+intrinsicDefineProperty(maxDepthSymbolArray, Symbol('hidden-authority'), {
+  value: 'GO', writable: true, enumerable: false, configurable: true,
+});
+const maxDepthHiddenAndSymbolCases = [
+  ['hidden object property', maxDepthHiddenObject, /object accessor or hidden property/],
+  ['hidden array element', maxDepthHiddenArray, /array accessor or hidden property/],
+  ['symbol object key', maxDepthSymbolObject, /symbol object key/],
+  ['symbol array property', maxDepthSymbolArray, /sparse array or unsupported array property/],
+];
+for (let i = 0; i < maxDepthHiddenAndSymbolCases.length; i += 1) {
+  const [label, invalidContainer, failurePattern] = maxDepthHiddenAndSymbolCases[i];
+  for (const outermostArray of [true, false]) {
+    const candidate = buildMixedDepthBoundary(MAX_DEPTH - 1, outermostArray, invalidContainer);
+    assert.throws(() => canonicalBytes(candidate), failurePattern,
+                  label + ' must not be silently omitted from canonical bytes at depth 63');
+    assert.throws(() => digest(candidate), failurePattern,
+                  label + ' must not be silently omitted from SHA-256 at depth 63');
+  }
+}
+
 const negativeCorpus = JSON.parse(
   readFileSync(new URL('../verification/contract-digest-v0-negative.json', import.meta.url), 'utf8')
 );
