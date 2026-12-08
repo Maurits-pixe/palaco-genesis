@@ -3877,6 +3877,54 @@ for (const [mode, lock] of lockedKeyBudgetModes) {
 assert.equal(cumulativeLockedKeyGetterCalls, 0,
              'cumulative key-budget preflight must not execute earlier accessors');
 
+// A cumulative UTF-8 byte budget spans all values of an array. Each
+// individual string may be valid even when their combined serialized
+// payload breaches the 1 MiB limit. Pin the exact inclusive boundary.
+const exactArrayValueA = 'a'.repeat(524_284);
+const exactArrayValueB = 'b'.repeat(524_285);
+const exactArrayBoundary = [exactArrayValueA, exactArrayValueB];
+const overArrayBoundary = [exactArrayValueA, exactArrayValueB + 'b'];
+const exactArrayBoundaryBytes = canonicalBytes(exactArrayBoundary);
+const exactArrayBoundaryDigest = digest(exactArrayBoundary);
+assert.equal(exactArrayBoundaryBytes.length, MAX_CANONICAL_BYTES,
+             'two strings plus two brackets, four quotes and comma exactly fill 1 MiB');
+assert.throws(() => canonicalBytes(overArrayBoundary), /byte budget/,
+              'one additional cumulative byte must exceed the array budget');
+assert.throws(() => digest(overArrayBoundary), /byte budget/,
+              'over-budget array must never yield a framed digest');
+const arrayBudgetModes = [
+  ['frozen', Object.freeze],
+  ['sealed', Object.seal],
+  ['non-extensible', Object.preventExtensions],
+];
+for (const [mode, lock] of arrayBudgetModes) {
+  const valid = lock([exactArrayValueA, exactArrayValueB]);
+  const invalid = lock([exactArrayValueA, exactArrayValueB + 'b']);
+  assert.deepEqual(canonicalBytes(valid), exactArrayBoundaryBytes,
+                   mode + ' exact-budget array must match mutable canonical bytes');
+  assert.equal(digest(valid), exactArrayBoundaryDigest,
+               mode + ' exact-budget array must match mutable framed SHA-256');
+  assert.throws(() => canonicalBytes(invalid), /byte budget/,
+                mode + ' one-byte overflow must reject canonical bytes');
+  assert.throws(() => digest(invalid), /byte budget/,
+                mode + ' one-byte overflow must reject framed digest');
+  for (const outermostArray of [true, false]) {
+    const deepInvalid = buildMixedDepthBoundary(
+      MAX_DEPTH - 1, outermostArray, invalid
+    );
+    assert.throws(() => canonicalBytes(deepInvalid), /byte budget/,
+                  mode + ' cumulative overflow must reject at maximum depth');
+    assert.throws(() => digest(deepInvalid), /byte budget/,
+                  mode + ' cumulative overflow must never produce a deep digest');
+    const deepValid = buildMixedDepthBoundary(
+      MAX_DEPTH - 1, outermostArray,
+      lock(['a'.repeat(500_000), 'b'.repeat(500_000)])
+    );
+    assert.ok(canonicalBytes(deepValid).length <= MAX_CANONICAL_BYTES,
+              mode + ' deeply nested below-budget array must remain admissible');
+  }
+}
+
 const negativeCorpus = JSON.parse(
   readFileSync(new URL('../verification/contract-digest-v0-negative.json', import.meta.url), 'utf8')
 );
