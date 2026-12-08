@@ -3702,7 +3702,7 @@ const disguisedArrayCases = [
     return value;
   }],
   ['accessor slot masked by -0', /array accessor or hidden property/, () => {
-    const value = [0, 1];
+    const value = [0, 1, 2];
     intrinsicDefineProperty(value, '1', {
       configurable: true, enumerable: true,
       get() {
@@ -3713,7 +3713,7 @@ const disguisedArrayCases = [
     intrinsicDefineProperty(value, '-0', {
       value: 'DENY', configurable: true, enumerable: true, writable: true,
     });
-    delete value[0];
+    delete value[2];
     return value;
   }],
 ];
