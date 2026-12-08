@@ -332,6 +332,8 @@ The v264 regression exercises **cumulative JSON-escaped object-key byte budgetin
 
 The v265 regression pins the **inclusive 1,048,576-byte canonical JSON budget across two array string elements**. The first ASCII value has 524,284 bytes and the second 524,285 bytes; their serialized array consumes exactly 1,048,576 bytes, including brackets, commas and quotation marks. Adding one byte to the second value must reject canonical bytes and domain-framed SHA-256 digest computation. Frozen, sealed and non-extensible arrays must behave identically to mutable arrays at both sides of this exact boundary. Overflow is also checked beneath 63 alternating containers with each outer orientation, and a smaller nested array confirms legitimate below-budget data stays admissible. Review-only; GO-13 remains DRAFT/HOLD/DENY.
 
+The v266 regression pins the **inclusive 1 MiB UTF-8 array budget when JavaScript source-length and canonical wire-length differ**. Two independent first-element fixtures use either a four-byte U+1F680 astral scalar or a newline serialized as a two-byte `\\n` escape. Each first value occupies exactly 524,286 UTF-8 bytes including its surrounding quotes, and a 524,285-byte second ASCII value yields a total array payload of exactly 1,048,576 bytes after brackets, quotation marks, and comma. Appending one ASCII byte must reject canonical encoding and the domain-framed SHA-256 digest. Frozen, sealed and non-extensible arrays must match the mutable boundary bytes/digest and also reject the one-byte overflow. These are review-only regressions; the 1 MiB limit and GO-13 DRAFT/HOLD/DENY remain unchanged.
+
 ## Shared negative interoperability corpus
 
 `verification/contract-digest-v0-negative.json` defines ten invalid
