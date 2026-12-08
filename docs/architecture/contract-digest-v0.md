@@ -316,6 +316,8 @@ The v257 regression establishes that valid JSON graphs with frozen, sealed, or n
 
 Integration status note (8 December 2026): the prior v256 PR-head CJSON review was successful, but the PALACO Integration Registry Contract workflow failed two RFC 3161 authenticated replica recovery extension tests (`test_extension_nonce_pin_and_signature_substitution_denied` and `test_full_signed_third_publication_descendant_stays_hold`). Their merged-checkout fixture constructs a successor witness roster with a revision increment but no substantive roster change; the verifier returns `no-op-witness-roster-succession`. Those tests are present in the synthesized pull-request merge checkout, not in this draft head tree. Preserve the rejection and HOLD until the responsible upstream test fixture is corrected and the exact PR-head workflow succeeds; do not weaken the no-op roster security guard or claim 4/4 PASS.
 
+The v258 regression extends the immutable-graph acceptance coverage from v257 with a **negative shape-integrity matrix**. `Object.freeze`, `Object.seal`, and `Object.preventExtensions` cannot make sparse arrays into valid JSON; frozen and sealed objects or arrays with own accessor properties must likewise remain invalid. All seven invalid inputs must fail both canonical UTF-8 encoding and domain-framed SHA-256 digest generation at the root and beneath 63 alternating containers with either outer orientation, while an accessor-call counter remains zero. The guard preserves the distinction between acceptable immutable data descriptors and rejected sparse or executable descriptors. Review-only; GO-13 DRAFT/HOLD/DENY.
+
 ## Shared negative interoperability corpus
 
 `verification/contract-digest-v0-negative.json` defines ten invalid
