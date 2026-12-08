@@ -390,6 +390,8 @@ The v293 review-only regression replaces the prototypes of a previously accepted
 
 The v294 review-only regression mutates previously accepted root and tail identities by adding symbol-keyed and extra named array accessors, deleting an array index, and substituting a named accessor to preserve the own-key count despite the missing index. Both encoding and digest must reject each invalid state without invoking any getter. Finally-block restoration must reproduce the original triple-limit canonical bytes and independently framed SHA-256. Five valid verification pairs and ten expected rejection calls exercise own-key revalidation, including the distinction between key-count and index-continuity checks. No production code, limits or authority change. GO-13 remains DRAFT/HOLD/DENY.
 
+The v295 review-only regression replaces an existing root member name and mutates an existing tail string with non-NFC text and isolated high and low UTF-16 surrogates. Both encoding and digest must reject each invalid state for the specific Unicode violation. Replacing rather than adding a member preserves key count, and shortened string padding avoids a competing byte-budget error. Finally-block restoration must reproduce the original triple-limit canonical bytes and independently framed SHA-256. Seven valid verification pairs and twelve expected rejection calls exercise Unicode revalidation without changing root or tail identity. No production code, limits or authority change. GO-13 remains DRAFT/HOLD/DENY.
+
 ## Shared negative interoperability corpus
 
 `verification/contract-digest-v0-negative.json` defines ten invalid
