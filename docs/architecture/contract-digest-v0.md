@@ -322,6 +322,8 @@ The v259 regression extends locked-shape fail-closed behavior to **hidden and sy
 
 The v260 regression distinguishes **canonical dense array indices** from pseudo-index own keys on locked arrays. Keys `01`, `-0`, `4294967295`, and `1e0` are ordinary additional properties, never JSON array elements, and must be rejected even when the array is frozen, sealed, or non-extensible. The twelve lock-mode/key combinations are each checked by canonical UTF-8 byte generation and domain-framed SHA-256 digest computation at the root and under 63 alternating object/array containers with both outer orientations. For contrast, legitimate dense arrays `[0,1]` remain serializable and digest-identical under each lock mode. This is a review-only fail-closed regression and does not change policy or authorize execution; GO-13 remains DRAFT/HOLD/DENY.
 
+The v261 regression targets **balanced own-key count substitution** in canonical JSON arrays. A sparse array can carry an extra pseudo-index `01` so that `Reflect.ownKeys` has exactly `length + 1` members, passing a naïve aggregate-count gate while still lacking an actual index descriptor. A second fixture combines an own accessor at index 1, an absent index 2, and an extra `-0` property to preserve the same misleading count. Both must fail closed on their specific missing-index/accessor paths, and no getter may execute. Each case is tested after freeze, seal, and preventExtensions at the root and beneath 63 alternating containers with either outer orientation. The existing per-index descriptor validation remains mandatory; the review-only test grants no execution authority. GO-13 remains DRAFT/HOLD/DENY.
+
 ## Shared negative interoperability corpus
 
 `verification/contract-digest-v0-negative.json` defines ten invalid
