@@ -3449,7 +3449,7 @@ for (const outermostArray of [true, false]) {
 }
 
 // Reserved JavaScript property names embedded at maximum supported JSON
-// object depth must remain own *data* members. They may neither rewire a
+// object depth must remain own *data* members. The nested __proto__\n// object consumes an additional container, so use 62 outer wrappers. They may neither rewire a
 // prototype nor acquire inherited authority when canonicalized.
 const deepReservedKeysForward = JSON.parse(
   '{"z":0,"prototype":"HOLD","constructor":7,"__proto__":{"polluted":true}}'
@@ -3472,10 +3472,10 @@ assert.equal(({}).polluted, undefined,
              'reserved-name parsing and serialization must not pollute Object.prototype');
 for (const outermostArray of [true, false]) {
   const forward = buildMixedDepthBoundary(
-    MAX_DEPTH - 1, outermostArray, deepReservedKeysForward
+    MAX_DEPTH - 2, outermostArray, deepReservedKeysForward
   );
   const reverse = buildMixedDepthBoundary(
-    MAX_DEPTH - 1, outermostArray, deepReservedKeysReverse
+    MAX_DEPTH - 2, outermostArray, deepReservedKeysReverse
   );
   assert.deepEqual(canonicalBytes(forward), canonicalBytes(reverse),
                    'reserved data member order remains stable at deep JSON nesting');
