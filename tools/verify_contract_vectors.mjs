@@ -3644,6 +3644,50 @@ for (const [label, invalidValue, failurePattern] of lockedExtraPropertyCases) {
   }
 }
 
+// Numeric-looking property names that are not canonical array indices
+// are own *extra* members, not elements. Object locks must not conceal
+// them or allow silent truncation from canonical bytes and digest.
+const lockedIndexAliasKeys = ['01', '-0', '4294967295', '1e0'];
+const lockedIndexAliasModes = [
+  ['frozen', Object.freeze],
+  ['sealed', Object.seal],
+  ['non-extensible', Object.preventExtensions],
+];
+const lockedDenseArrayExpected = Buffer.from('[0,1]', 'utf8');
+for (const [mode, lock] of lockedIndexAliasModes) {
+  const validDense = lock([0, 1]);
+  assert.deepEqual(canonicalBytes(validDense), lockedDenseArrayExpected,
+                   mode + ' dense array must canonicalize without rejecting legitimate indices');
+  assert.equal(digest(validDense), digest([0, 1]),
+               mode + ' dense array must match an equivalent mutable digest');
+  for (const alias of lockedIndexAliasKeys) {
+    const candidate = [0];
+    intrinsicDefineProperty(candidate, alias, {
+      configurable: true, enumerable: true, writable: true, value: 'DENY',
+    });
+    lock(candidate);
+    assert.equal(candidate.length, 1,
+                 'non-index alias ' + alias + ' must not alter array length');
+    assert.throws(() => canonicalBytes(candidate),
+                  /sparse array or unsupported array property/,
+                  mode + ' array must reject pseudo-index ' + alias);
+    assert.throws(() => digest(candidate),
+                  /sparse array or unsupported array property/,
+                  mode + ' pseudo-index ' + alias + ' must not yield a digest');
+    for (const outermostArray of [true, false]) {
+      const deepCandidate = buildMixedDepthBoundary(
+        MAX_DEPTH - 1, outermostArray, candidate
+      );
+      assert.throws(() => canonicalBytes(deepCandidate),
+                    /sparse array or unsupported array property/,
+                    mode + ' pseudo-index ' + alias + ' rejected at maximum depth');
+      assert.throws(() => digest(deepCandidate),
+                    /sparse array or unsupported array property/,
+                    mode + ' pseudo-index ' + alias + ' rejected by deep digest');
+    }
+  }
+}
+
 const negativeCorpus = JSON.parse(
   readFileSync(new URL('../verification/contract-digest-v0-negative.json', import.meta.url), 'utf8')
 );
