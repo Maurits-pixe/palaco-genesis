@@ -5204,7 +5204,11 @@ for (const shallowFirst of [true, false]) {
   const expected = Buffer.from(shallowFirst
     ? '{"a":{"next":{"ref":0}},"z":{"ref":0}}'
     : '{"a":{"ref":0},"z":{"next":{"ref":0}}}', 'utf8');
-  const expectedDigest = frameDigest(DOMAIN, numericKeyLength, expected);
+  // v301: frame the actual short payload, not the 1 MiB boundary fixture.
+  const expectedLength = Buffer.from('0000000000000026', 'hex');
+  assert.equal(expected.length, 38);
+  const expectedDigest = frameDigest(DOMAIN, expectedLength, expected);
+  assert.notEqual(expectedDigest, frameDigest(DOMAIN, numericKeyLength, expected));
   const checkRestored = () => {
     assert.equal(shared.next, branch);
     assert.equal(branch.ref, 0);
