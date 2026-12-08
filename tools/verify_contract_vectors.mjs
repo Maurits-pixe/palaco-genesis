@@ -3740,6 +3740,52 @@ for (const [label, failurePattern, makeValue] of disguisedArrayCases) {
 assert.equal(disguisedArrayGetterCalls, 0,
              'even a balanced array with an accessor must never execute its getter');
 
+// A declared array length larger than the remaining shared node budget
+// must be denied before enumerating own keys, inspecting indexed data
+// descriptors or allocating a serialized element list. Object locks must
+// not change this preflight, even for the maximum legal JS array length.
+let oversizedLockedArrayGetterCalls = 0;
+const oversizedLockedArrayModes = [
+  ['frozen', Object.freeze],
+  ['sealed', Object.seal],
+  ['non-extensible', Object.preventExtensions],
+];
+const oversizedLockedArrayLengths = [
+  MAX_CANONICAL_NODES + 1,
+  0xffff_ffff,
+];
+for (const [mode, lock] of oversizedLockedArrayModes) {
+  for (const declaredLength of oversizedLockedArrayLengths) {
+    const candidate = [0];
+    intrinsicDefineProperty(candidate, '0', {
+      configurable: true, enumerable: true,
+      get() {
+        oversizedLockedArrayGetterCalls += 1;
+        throw new Error('oversized locked array getter unexpectedly executed');
+      },
+    });
+    candidate.length = declaredLength;
+    lock(candidate);
+    assert.equal(candidate.length, declaredLength,
+                 mode + ' must preserve the declared oversized array length');
+    assert.throws(() => canonicalBytes(candidate), /node budget/,
+                  mode + ' oversized array must fail the node-budget preflight');
+    assert.throws(() => digest(candidate), /node budget/,
+                  mode + ' oversized array must not generate a framed digest');
+    for (const outermostArray of [true, false]) {
+      const deepCandidate = buildMixedDepthBoundary(
+        MAX_DEPTH - 1, outermostArray, candidate
+      );
+      assert.throws(() => canonicalBytes(deepCandidate), /node budget/,
+                    mode + ' oversized array must be denied at maximum nesting');
+      assert.throws(() => digest(deepCandidate), /node budget/,
+                    mode + ' oversized array must not be digestible at maximum nesting');
+    }
+  }
+}
+assert.equal(oversizedLockedArrayGetterCalls, 0,
+             'node-budget preflight must not invoke any oversized array accessor');
+
 const negativeCorpus = JSON.parse(
   readFileSync(new URL('../verification/contract-digest-v0-negative.json', import.meta.url), 'utf8')
 );
