@@ -362,6 +362,8 @@ The v279 review-only regression replaces a root member name with four distinct f
 
 The v280 review-only regression compares double newline, double tab, supplementary-plane and private-use-plus-ASCII member names, each occupying four bytes after JSON escaping and excluding quotation marks. Explicit reference ordering places control-character keys before ASCII members and the other keys after them. Two insertion orders per variant must match independently audited triple-limit payloads and independently framed SHA-256; four distinct digests are required. No production code, limits or authority change. GO-13 remains DRAFT/HOLD/DENY.
 
+The v281 review-only regression combines control, ASCII, BMP private-use and supplementary-plane keys in one object at all three exact resource limits. Forward and reverse insertion order must match an explicitly scalar-ordered reference and its independently framed SHA-256. A deliberately UTF-16-ordered reference retains the same audited resource coordinates but must yield a different digest. No production code, limits or authority change. GO-13 remains DRAFT/HOLD/DENY.
+
 ## Shared negative interoperability corpus
 
 `verification/contract-digest-v0-negative.json` defines ten invalid
