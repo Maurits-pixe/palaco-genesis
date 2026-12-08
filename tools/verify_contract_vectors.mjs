@@ -6006,7 +6006,10 @@ for (const reverse of [false, true]) {
     const snapshotResizableGetter = Object.getOwnPropertyDescriptor(
       ArrayBuffer.prototype, 'resizable')?.get;
     const captureReplaySnapshot = (source) => {
-      if (!Buffer.isBuffer(source)) throw new Error('replay snapshot type');
+      if (intrinsicIsProxy(source)) throw new Error('replay snapshot proxy');
+      if (!nodeTypes.isUint8Array(source) || !Buffer.isBuffer(source)) {
+        throw new Error('replay snapshot type');
+      }
       const backing = Reflect.apply(backingGetter, source, []);
       if (isSharedBacking(backing)) throw new Error('replay snapshot shared backing');
       if (snapshotResizableGetter && Reflect.apply(snapshotResizableGetter, backing, [])) {
@@ -6214,6 +6217,64 @@ for (const reverse of [false, true]) {
     assert.equal(shadowGetterCalls, 0);
     console.log('RESOURCE-REPLAY-REALM v325 accepted=' + crossRealmAccepted +
       ' rejected=' + crossRealmRejected + ' resizable=' + foreignResizableRejected);
+
+    // v326: reject proxies before prototype inspection and require genuine Uint8Array slots.
+    let snapshotTrapCalls = 0;
+    const trap = () => {
+      snapshotTrapCalls += 1;
+      throw new Error('unexpected replay proxy trap');
+    };
+    const handler = { get: trap, getPrototypeOf: trap, ownKeys: trap,
+      getOwnPropertyDescriptor: trap, has: trap, set: trap };
+    const ordinary = Buffer.from(serializedReplay);
+    const sharedProxyTarget = Buffer.from(new SharedArrayBuffer(569));
+    let identityRejected = 0;
+    let identityAccepted = 0;
+    const rejectIdentity = (candidate, reason) => {
+      assert.throws(() => captureReplaySnapshot(candidate), reason);
+      identityRejected += 1;
+    };
+    const acceptIdentity = (candidate) => {
+      assert.deepEqual(captureReplaySnapshot(candidate), snapshotReceipt);
+      identityAccepted += 1;
+    };
+    for (const target of [ordinary, sharedProxyTarget, Object.create(Buffer.prototype)]) {
+      rejectIdentity(new Proxy(target, handler), /snapshot proxy/);
+      rejectIdentity(new Proxy(new Proxy(target, handler), handler), /snapshot proxy/);
+      const revoked = Proxy.revocable(target, handler);
+      revoked.revoke();
+      rejectIdentity(revoked.proxy, /snapshot proxy/);
+      acceptIdentity(ordinary);
+    }
+    const foreignProxy = runReplayInContext('new Proxy(new Uint8Array(569), {})', foreignRealm);
+    rejectIdentity(foreignProxy, /snapshot proxy/);
+    const fake = Object.create(Buffer.prototype);
+    for (const key of ['buffer', 'length', 'byteLength', 'byteOffset']) {
+      Object.defineProperty(fake, key, { get: trap });
+    }
+    rejectIdentity(fake, /snapshot type/);
+    const wrongTypedArray = new Uint16Array(569);
+    Object.setPrototypeOf(wrongTypedArray, Buffer.prototype);
+    rejectIdentity(wrongTypedArray, /snapshot type/);
+    const fakeDataView = new DataView(new ArrayBuffer(569));
+    Object.setPrototypeOf(fakeDataView, Buffer.prototype);
+    rejectIdentity(fakeDataView, /snapshot type/);
+    rejectIdentity(new Uint8Array(serializedReplay), /snapshot type/);
+    // A genuine Uint8Array with Buffer.prototype has real byte slots; it is
+    // structurally equivalent, not a proof of allocation provenance.
+    const rebranded = new Uint8Array(serializedReplay);
+    Object.setPrototypeOf(rebranded, Buffer.prototype);
+    acceptIdentity(rebranded);
+    rebranded[replayHeaderSize] ^= 1;
+    rejectIdentity(rebranded, /replay frame digest/);
+    rebranded[replayHeaderSize] ^= 1;
+    acceptIdentity(rebranded);
+    acceptIdentity(ordinary);
+    assert.equal(snapshotTrapCalls, 0);
+    assert.equal(identityRejected, 15);
+    assert.equal(identityAccepted, 6);
+    console.log('RESOURCE-REPLAY-IDENTITY v326 rejected=15 accepted=6 traps=0');
+
 
 
 
