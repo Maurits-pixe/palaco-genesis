@@ -338,6 +338,8 @@ The v267 regression verifies that the **1,048,576-byte inclusive canonical JSON 
 
 The v268 review-only regression distributes the canonical wire budget across an array containing astral UTF-8 scalars and escaped newlines, and a sibling object under an astral Unicode key. Independently serialized canonical-order fixtures pin 1 MiB minus one, exactly 1 MiB, and 1 MiB plus one. The first two must match canonical bytes and independently length-framed SHA-256; the overflow must reject both encoding and digest. Reverse insertion order exercises canonical sorting. GO-13 remains DRAFT/HOLD/DENY; no runtime or authorization changes.
 
+The v269 review-only regression verifies that a shared acyclic object reachable through an object member and a sibling array consumes the canonical UTF-8 byte budget once per serialized occurrence, not once per object identity. Mutable and frozen shared objects containing astral scalars and escaped newlines are compared against independent copies at 1 MiB minus one, exactly 1 MiB, and 1 MiB plus one. Accepted cases must match independently serialized canonical-order bytes and length-framed SHA-256; overflow must reject encoding and digest for both representations. No production logic, limits or authorization change. GO-13 remains DRAFT/HOLD/DENY.
+
 ## Shared negative interoperability corpus
 
 `verification/contract-digest-v0-negative.json` defines ten invalid
