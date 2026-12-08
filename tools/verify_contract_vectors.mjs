@@ -4114,6 +4114,38 @@ for (const lock of [x => x, Object.freeze]) {
   }
 }
 
+// v272: a prior shallow occurrence cannot authorize a deeper shared occurrence.
+for (const lock of [x => x, Object.freeze]) {
+  for (const outermostArray of [true, false]) {
+    const shared = lock({ text: '🚀'.repeat(4096) + '\n'.repeat(4096) });
+    // Root + 62 wrappers + shared object = 64 containers.
+    const deep = buildMixedDepthBoundary(MAX_DEPTH - 2, outermostArray, shared);
+    const tooDeep = buildMixedDepthBoundary(MAX_DEPTH - 1, outermostArray, shared);
+    const empty = { a: shared, tail: '', z: deep };
+    const remaining = MAX_CANONICAL_BYTES - Buffer.byteLength(JSON.stringify(empty), 'utf8');
+    assert.ok(remaining > 0);
+    for (const delta of [-1, 0, 1]) {
+      const tail = 'x'.repeat(remaining + delta);
+      const candidate = { z: deep, tail, a: shared };
+      const expected = Buffer.from(JSON.stringify({ a: shared, tail, z: deep }), 'utf8');
+      assert.equal(expected.length, MAX_CANONICAL_BYTES + delta);
+      if (delta > 0) {
+        assert.throws(() => canonicalBytes(candidate), /byte budget/);
+        assert.throws(() => digest(candidate), /byte budget/);
+      } else {
+        const length = Buffer.alloc(8);
+        length.writeBigUInt64BE(BigInt(expected.length));
+        assert.deepEqual(canonicalBytes(candidate), expected);
+        assert.equal(digest(candidate), frameDigest(DOMAIN, length, expected));
+      }
+    }
+    const invalid = { a: shared, z: tooDeep };
+    assert.ok(Buffer.byteLength(JSON.stringify(invalid), 'utf8') < MAX_CANONICAL_BYTES);
+    assert.throws(() => canonicalBytes(invalid), /nesting depth/);
+    assert.throws(() => digest(invalid), /nesting depth/);
+  }
+}
+
 const negativeCorpus = JSON.parse(
   readFileSync(new URL('../verification/contract-digest-v0-negative.json', import.meta.url), 'utf8')
 );
