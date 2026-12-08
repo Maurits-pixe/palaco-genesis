@@ -5450,6 +5450,52 @@ for (const outermostArray of [true, false]) {
   verify(shallow, shallowWire, 2);
 }
 
+// v308: shared mutable references must obey independent root node budgets.
+const crossRootNodeLeaf = [0];
+const crossRootNodeSmall = [crossRootNodeLeaf];
+const crossRootNodeTail = Array(MAX_CANONICAL_NODES - 3).fill(0);
+const crossRootNodeLarge = [crossRootNodeLeaf, ...crossRootNodeTail];
+const crossRootNodeReference = (changed, large) => Buffer.from(
+  '[' + (changed ? '[0,0]' : '[0]') +
+  (large ? ',0'.repeat(crossRootNodeTail.length) : '') + ']', 'utf8');
+const verifyCrossRootNodes = (candidate, expected, nodes) => {
+  assert.deepEqual(auditResourceFixture(expected), {
+    nodes, maxDepth: 2, bytes: expected.length,
+  });
+  assert.ok(expected.length < MAX_CANONICAL_BYTES);
+  const length = Buffer.alloc(8);
+  length.writeBigUInt64BE(BigInt(expected.length));
+  assert.deepEqual(canonicalBytes(candidate), expected);
+  assert.equal(digest(candidate), frameDigest(DOMAIN, length, expected));
+};
+for (const reverse of [false, true]) {
+  const valid = [
+    [crossRootNodeSmall, crossRootNodeReference(false, false), 3],
+    [crossRootNodeLarge, crossRootNodeReference(false, true), MAX_CANONICAL_NODES],
+  ];
+  for (const index of reverse ? [1, 0] : [0, 1]) verifyCrossRootNodes(...valid[index]);
+  assert.equal(crossRootNodeSmall[0], crossRootNodeLeaf);
+  assert.equal(crossRootNodeLarge[0], crossRootNodeLeaf);
+  try {
+    crossRootNodeLeaf.push(0);
+    const overflow = crossRootNodeReference(true, true);
+    assert.deepEqual(auditResourceFixture(overflow), {
+      nodes: MAX_CANONICAL_NODES + 1, maxDepth: 2, bytes: overflow.length,
+    });
+    assert.ok(overflow.length < MAX_CANONICAL_BYTES);
+    const checkSmall = () => verifyCrossRootNodes(
+      crossRootNodeSmall, crossRootNodeReference(true, false), 4);
+    if (!reverse) checkSmall();
+    assert.throws(() => canonicalBytes(crossRootNodeLarge), /node budget/);
+    checkSmall();
+    assert.throws(() => digest(crossRootNodeLarge), /node budget/);
+    if (reverse) checkSmall();
+  } finally {
+    crossRootNodeLeaf.pop();
+  }
+  for (const index of reverse ? [0, 1] : [1, 0]) verifyCrossRootNodes(...valid[index]);
+}
+
 const negativeCorpus = JSON.parse(
   readFileSync(new URL('../verification/contract-digest-v0-negative.json', import.meta.url), 'utf8')
 );
