@@ -3449,8 +3449,9 @@ for (const outermostArray of [true, false]) {
 }
 
 // Reserved JavaScript property names embedded at maximum supported JSON
-// object depth must remain own *data* members. The nested __proto__\n// object consumes an additional container, so use 62 outer wrappers. They may neither rewire a
-// prototype nor acquire inherited authority when canonicalized.
+// object depth must remain own *data* members. The nested __proto__
+// object consumes an additional container, so use 62 outer wrappers.
+// These names may neither rewire a prototype nor acquire authority.
 const deepReservedKeysForward = JSON.parse(
   '{"z":0,"prototype":"HOLD","constructor":7,"__proto__":{"polluted":true}}'
 );
