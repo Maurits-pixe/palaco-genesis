@@ -4172,6 +4172,39 @@ for (const lock of [x => x, Object.freeze]) {
   }
 }
 
+// v274: independently pin both cumulative limits in one shared-reference matrix.
+const dualBudgetShared = Object.freeze(Array(49_995).fill(0));
+for (const nodeDelta of [-1, 0, 1]) {
+  // Root, three keys, three arrays, padding string, and scalar occurrences:
+  // root + keys + two shared arrays + tail array + padding string = 8.
+  const tail = Array(MAX_CANONICAL_NODES + nodeDelta - 8 -
+    2 * dualBudgetShared.length).fill(0);
+  assert.equal(8 + 2 * dualBudgetShared.length + tail.length,
+               MAX_CANONICAL_NODES + nodeDelta);
+  const empty = { a: dualBudgetShared, tail: ['', ...tail], z: dualBudgetShared };
+  const paddingSize = MAX_CANONICAL_BYTES - Buffer.byteLength(JSON.stringify(empty), 'utf8');
+  assert.ok(paddingSize > 0);
+  for (const byteDelta of [-1, 0, 1]) {
+    const paddedTail = ['x'.repeat(paddingSize + byteDelta), ...tail];
+    const candidate = { z: dualBudgetShared, tail: paddedTail, a: dualBudgetShared };
+    const expected = Buffer.from(JSON.stringify({
+      a: Array.from(dualBudgetShared), tail: paddedTail, z: Array.from(dualBudgetShared),
+    }), 'utf8');
+    assert.equal(expected.length, MAX_CANONICAL_BYTES + byteDelta);
+    if (nodeDelta > 0 || byteDelta > 0) {
+      const reason = nodeDelta > 0 && byteDelta > 0 ? /(?:node|byte) budget/ :
+        nodeDelta > 0 ? /node budget/ : /byte budget/;
+      assert.throws(() => canonicalBytes(candidate), reason);
+      assert.throws(() => digest(candidate), reason);
+    } else {
+      const length = Buffer.alloc(8);
+      length.writeBigUInt64BE(BigInt(expected.length));
+      assert.deepEqual(canonicalBytes(candidate), expected);
+      assert.equal(digest(candidate), frameDigest(DOMAIN, length, expected));
+    }
+  }
+}
+
 const negativeCorpus = JSON.parse(
   readFileSync(new URL('../verification/contract-digest-v0-negative.json', import.meta.url), 'utf8')
 );
