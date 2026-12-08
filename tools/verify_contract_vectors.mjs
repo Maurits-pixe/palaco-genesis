@@ -4566,6 +4566,44 @@ for (const lock of [x => x, Object.freeze]) {
   }
 }
 
+// v285: numeric ordering at the deepest admissible container.
+for (const outermostArray of [true, false]) {
+  const wrappers = MAX_DEPTH - 2;
+  const wrapWire = wire => {
+    for (let i = 0; i < wrappers; i += 1) {
+      const array = outermostArray ? i % 2 === (wrappers - 1) % 2
+                                   : i % 2 !== (wrappers - 1) % 2;
+      wire = array ? '[' + wire + ']' : '{"child":' + wire + '}';
+    }
+    return wire;
+  };
+  // Replace v283's deep scalar and 63 wrappers by 62 wrappers and
+  // a 17-node map. Replace the former shallow map by a scalar.
+  // Net change: -1 wrapper, zero wrapper keys, +16 leaf nodes, -16 shallow nodes.
+  const tail = [...prefixTail, 0];
+  const wireReference = (wire, z) => Buffer.from(
+    '{"a":' + JSON.stringify([Array.from(mixedScalarShared), Array.from(mixedScalarShared)]) +
+    ',"deep":' + wrapWire(wire) + ',"keys":0,"z":' + JSON.stringify(z) + '}', 'utf8');
+  const padding = MAX_CANONICAL_BYTES - wireReference(numericKeyWire, ['', ...tail]).length;
+  assert.ok(padding > 0);
+  const z = ['x'.repeat(padding), ...tail];
+  const expected = wireReference(numericKeyWire, z);
+  assert.deepEqual(auditResourceFixture(expected), {
+    nodes: MAX_CANONICAL_NODES, maxDepth: MAX_DEPTH, bytes: MAX_CANONICAL_BYTES,
+  });
+  const expectedDigest = frameDigest(DOMAIN, numericKeyLength, expected);
+  for (const entries of [numericKeyEntries, [...numericKeyEntries].reverse()]) {
+    const leaf = Object.freeze(Object.fromEntries(entries));
+    const deep = buildMixedDepthBoundary(wrappers, outermostArray, leaf);
+    const candidate = { z, keys: 0, deep, a: [mixedScalarShared, mixedScalarShared] };
+    assert.deepEqual(canonicalBytes(candidate), expected);
+    assert.equal(digest(candidate), expectedDigest);
+    const wrong = wireReference(JSON.stringify(leaf), z);
+    assert.deepEqual(auditResourceFixture(wrong), auditResourceFixture(expected));
+    assert.notEqual(frameDigest(DOMAIN, numericKeyLength, wrong), expectedDigest);
+  }
+}
+
 const negativeCorpus = JSON.parse(
   readFileSync(new URL('../verification/contract-digest-v0-negative.json', import.meta.url), 'utf8')
 );
