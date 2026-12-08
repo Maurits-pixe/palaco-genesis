@@ -5002,6 +5002,42 @@ for (const [invalid, reason] of [
   checkUnicodeRestored();
 }
 
+// v296: revalidate numeric mutations on previously accepted identities.
+const numberBoundary = recoveryFixture('legal');
+const numberRoot = numberBoundary.candidate;
+const numberTail = numberRoot.z;
+const numberDigest = frameDigest(DOMAIN, numericKeyLength, numberBoundary.expected);
+const checkNumberRestored = () => {
+  assert.equal(numberRoot.z, numberTail);
+  assert.deepEqual(canonicalBytes(numberRoot), numberBoundary.expected);
+  assert.equal(digest(numberRoot), numberDigest);
+};
+checkNumberRestored();
+for (const [target, key] of [[numberRoot, 'keys'], [numberTail, numberTail.length - 1]]) {
+  const saved = target[key];
+  assert.equal(saved, 0);
+  for (const invalid of [Number.MAX_SAFE_INTEGER + 1, Number.MIN_SAFE_INTEGER - 1,
+    0.5, -0.5, NaN, Infinity, -Infinity]) {
+    try {
+      target[key] = invalid;
+      assert.throws(() => canonicalBytes(numberRoot), /safe range or non-integer/);
+      assert.throws(() => digest(numberRoot), /safe range or non-integer/);
+    } finally {
+      target[key] = saved;
+    }
+    checkNumberRestored();
+  }
+  // Negative zero is a valid integer with the same canonical spelling as zero.
+  try {
+    target[key] = -0;
+    assert.ok(Object.is(target[key], -0));
+    checkNumberRestored();
+  } finally {
+    target[key] = saved;
+  }
+  checkNumberRestored();
+}
+
 const negativeCorpus = JSON.parse(
   readFileSync(new URL('../verification/contract-digest-v0-negative.json', import.meta.url), 'utf8')
 );
