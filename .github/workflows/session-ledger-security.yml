@@ -151,9 +151,106 @@ permissions:
   contents: read
 
 jobs:
-  verify-session-succession:
+  security-shard:
+    name: Security regressions (${{ matrix.suite }})
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        include:
+          - suite: foundation-01
+            commands: |
+              python -m unittest discover -s tests -p 'test_review_session_ledger_succession.py' -v
+              python -m unittest discover -s tests -p 'test_review_session_succession_evidence.py' -v
+              python -m unittest discover -s tests -p 'test_review_session_fork_inspection.py' -v
+              python -m unittest discover -s tests -p 'test_review_session_fork_witnesses.py' -v
+              python -m unittest discover -s tests -p 'test_witness_trust_registry_continuity.py' -v
+              python -m unittest discover -s tests -p 'test_historical_fork_witness_trust.py' -v
+              python -m unittest discover -s tests -p 'test_historical_fork_observation_evidence.py' -v
+              python -m unittest discover -s tests -p 'test_historical_timestamp_receipts.py' -v
+              python -m unittest discover -s tests -p 'test_rfc3161_envelope_preflight.py' -v
+              python -m unittest discover -s tests -p 'test_rfc3161_tstinfo_preflight.py' -v
+              python -m unittest discover -s tests -p 'test_rfc3161_cms_signer_verification.py' -v
+              python -m unittest discover -s tests -p 'test_rfc3161_tsa_certificate_gate.py' -v
+              python -m unittest discover -s tests -p 'test_rfc3161_ocsp_crl_crosscheck.py' -v
+              python -m unittest discover -s tests -p 'test_rfc3161_revocation_succession.py' -v
+              python -m unittest discover -s tests -p 'test_rfc3161_revocation_history_checkpoints.py' -v
+              python -m unittest discover -s tests -p 'test_rfc3161_revocation_publication_witnesses.py' -v
+              python -m unittest discover -s tests -p 'test_rfc3161_publication_witness_trust_succession.py' -v
+              python -m unittest discover -s tests -p 'test_rfc3161_witness_signing_time_claims.py' -v
+              python -m unittest discover -s tests -p 'test_rfc3161_witness_signature_timestamp_binding.py' -v
+              python -m unittest discover -s tests -p 'test_rfc3161_tsa_time_policy_review.py' -v
+              python -m unittest discover -s tests -p 'test_rfc3161_independent_time_window_witnesses.py' -v
+              python -m unittest discover -s tests -p 'test_rfc3161_time_witness_roster_continuity.py' -v
+              python -m unittest discover -s tests -p 'test_rfc3161_historical_time_roster_checkpoints.py' -v
+              python -m unittest discover -s tests -p 'test_rfc3161_historical_time_roster_checkpoint_chain.py' -v
+              python -m unittest discover -s tests -p 'test_rfc3161_checkpoint_chain_publication_attestation.py' -v
+              python -m unittest discover -s tests -p 'test_rfc3161_archive_publication_history.py' -v
+              python -m unittest discover -s tests -p 'test_rfc3161_archive_receipt_custody_challenge.py' -v
+              python -m unittest discover -s tests -p 'test_rfc3161_remote_archive_retrieval.py' -v
+              python -m unittest discover -s tests -p 'test_rfc3161_remote_archive_egress_assurance.py' -v
+              python -m unittest discover -s tests -p 'test_rfc3161_remote_archive_trust_succession.py' -v
+              python -m unittest discover -s tests -p 'test_rfc3161_remote_archive_trust_history.py' -v
+              python -m unittest discover -s tests -p 'test_rfc3161_remote_archive_trust_checkpoints.py' -v
+              python -m unittest discover -s tests -p 'test_rfc3161_egress_checkpoint_publication_succession.py' -v
+              python -m unittest discover -s tests -p 'test_rfc3161_egress_publication_history.py' -v
+              python -m unittest discover -s tests -p 'test_rfc3161_egress_publication_cross_archive_checkpoints.py' -v
+              python -m unittest discover -s tests -p 'test_rfc3161_egress_publication_custody_freshness.py' -v
+              python -m unittest discover -s tests -p 'test_rfc3161_durable_archive_incident_recovery.py' -v
+              python -m unittest discover -s tests -p 'test_rfc3161_incident_replica_recovery_continuity.py' -v
+              python -m unittest discover -s tests -p 'test_rfc3161_replica_retrieval_recovery_ancestry.py' -v
+              python -m unittest discover -s tests -p 'test_rfc3161_authenticated_replica_recovery_extension.py' -v
+          - suite: foundation-02
+            commands: |
+              python -m unittest discover -s tests -p 'test_rfc3161_durable_remote_replica_evidence.py' -v
+              python -m unittest discover -s tests -p 'test_rfc3161_retrieval_journal_checkpoints.py' -v
+              python -m unittest discover -s tests -p 'test_rfc3161_checkpoint_publication_incidents.py' -v
+              python -m unittest discover -s tests -p 'test_rfc3161_constitutional_checkpoint_authority.py' -v
+              python -m unittest discover -s tests -p 'test_rfc3161_constitutional_writer_admission.py' -v
+              python -m unittest discover -s tests -p 'test_rfc3161_independent_governance_roles.py' -v
+              python -m unittest discover -s tests -p 'test_rfc3161_constitutional_role_succession.py' -v
+              python -m unittest discover -s tests -p 'test_rfc3161_durable_constitutional_succession.py' -v
+              python -m unittest discover -s tests -p 'test_rfc3161_constitutional_temporal_anchoring.py' -v
+              python -m unittest discover -s tests -p 'test_rfc3161_durable_dual_tsa_evidence.py' -v
+              python -m unittest discover -s tests -p 'test_rfc3161_temporal_evidence_replication.py' -v
+              python -m unittest discover -s tests -p 'test_rfc3161_authenticated_temporal_replica_recovery.py' -v
+              python -m unittest discover -s tests -p 'test_rfc3161_verified_temporal_reconstruction.py' -v
+              python -m unittest discover -s tests -p 'test_rfc3161_independent_recovery_attestation.py' -v
+              python -m unittest discover -s tests -p 'test_rfc3161_historical_recovery_attestation_succession.py' -v
+              python -m unittest discover -s tests -p 'test_rfc3161_durable_recovery_checkpoint_publication.py' -v
+              python -m unittest discover -s tests -p 'test_rfc3161_recovery_publication_witness_succession.py' -v
+              python -m unittest discover -s tests -p 'test_rfc3161_cross_register_handoff_conflicts.py' -v
+              python -m unittest discover -s tests -p 'test_rfc3161_cross_register_quarantine_enforcement.py' -v
+              python -m unittest discover -s tests -p 'test_rfc3161_quarantine_replication.py' -v
+          - suite: rfc3161_authenticated_quarantine_distribution
+            commands: |
+              python -m unittest discover -s tests -p 'test_rfc3161_authenticated_quarantine_distribution.py' -v
+          - suite: rfc3161_authenticated_quarantine_receiver
+            commands: |
+              python -m unittest discover -s tests -p 'test_rfc3161_authenticated_quarantine_receiver.py' -v
+          - suite: rfc3161_sender_authorization_receiver_reconciliation
+            commands: |
+              python -m unittest discover -s tests -p 'test_rfc3161_sender_authorization_receiver_reconciliation.py' -v
+          - suite: rfc3161_managed_distribution_admission
+            commands: |
+              python -m unittest discover -s tests -p 'test_rfc3161_managed_distribution_admission.py' -v
+          - suite: rfc3161_bilateral_sender_finalization
+            commands: |
+              python -m unittest discover -s tests -p 'test_rfc3161_bilateral_sender_finalization.py' -v
+          - suite: rfc3161_sender_succession_archive
+            commands: |
+              python -m unittest discover -s tests -p 'test_rfc3161_sender_succession_archive.py' -v
+          - suite: rfc3161_unique_sender_successor_registry
+            commands: |
+              python -m unittest discover -s tests -p 'test_rfc3161_unique_sender_successor_registry.py' -v
+          - suite: rfc3161_successor_cross_registry_checkpoint
+            commands: |
+              python -m unittest discover -s tests -p 'test_rfc3161_successor_cross_registry_checkpoint.py' -v
+          - suite: rfc3161_successor_checkpoint_continuity
+            commands: |
+              python -m unittest discover -s tests -p 'test_rfc3161_successor_checkpoint_continuity.py' -v
     steps:
       - uses: actions/checkout@v4
         with:
@@ -163,74 +260,16 @@ jobs:
           python-version: "3.12"
       - name: Install verifier cryptography dependency
         run: python -m pip install "cryptography>=43,<47"
-      - name: Run v1.7–v8.5 security regressions
-        run: |
-          python -m unittest discover -s tests -p 'test_review_session_ledger_succession.py' -v
-          python -m unittest discover -s tests -p 'test_review_session_succession_evidence.py' -v
-          python -m unittest discover -s tests -p 'test_review_session_fork_inspection.py' -v
-          python -m unittest discover -s tests -p 'test_review_session_fork_witnesses.py' -v
-          python -m unittest discover -s tests -p 'test_witness_trust_registry_continuity.py' -v
-          python -m unittest discover -s tests -p 'test_historical_fork_witness_trust.py' -v
-          python -m unittest discover -s tests -p 'test_historical_fork_observation_evidence.py' -v
-          python -m unittest discover -s tests -p 'test_historical_timestamp_receipts.py' -v
-          python -m unittest discover -s tests -p 'test_rfc3161_envelope_preflight.py' -v
-          python -m unittest discover -s tests -p 'test_rfc3161_tstinfo_preflight.py' -v
-          python -m unittest discover -s tests -p 'test_rfc3161_cms_signer_verification.py' -v
-          python -m unittest discover -s tests -p 'test_rfc3161_tsa_certificate_gate.py' -v
-          python -m unittest discover -s tests -p 'test_rfc3161_ocsp_crl_crosscheck.py' -v
-          python -m unittest discover -s tests -p 'test_rfc3161_revocation_succession.py' -v
-          python -m unittest discover -s tests -p 'test_rfc3161_revocation_history_checkpoints.py' -v
-          python -m unittest discover -s tests -p 'test_rfc3161_revocation_publication_witnesses.py' -v
-          python -m unittest discover -s tests -p 'test_rfc3161_publication_witness_trust_succession.py' -v
-          python -m unittest discover -s tests -p 'test_rfc3161_witness_signing_time_claims.py' -v
-          python -m unittest discover -s tests -p 'test_rfc3161_witness_signature_timestamp_binding.py' -v
-          python -m unittest discover -s tests -p 'test_rfc3161_tsa_time_policy_review.py' -v
-          python -m unittest discover -s tests -p 'test_rfc3161_independent_time_window_witnesses.py' -v
-          python -m unittest discover -s tests -p 'test_rfc3161_time_witness_roster_continuity.py' -v
-          python -m unittest discover -s tests -p 'test_rfc3161_historical_time_roster_checkpoints.py' -v
-          python -m unittest discover -s tests -p 'test_rfc3161_historical_time_roster_checkpoint_chain.py' -v
-          python -m unittest discover -s tests -p 'test_rfc3161_checkpoint_chain_publication_attestation.py' -v
-          python -m unittest discover -s tests -p 'test_rfc3161_archive_publication_history.py' -v
-          python -m unittest discover -s tests -p 'test_rfc3161_archive_receipt_custody_challenge.py' -v
-          python -m unittest discover -s tests -p 'test_rfc3161_remote_archive_retrieval.py' -v
-          python -m unittest discover -s tests -p 'test_rfc3161_remote_archive_egress_assurance.py' -v
-          python -m unittest discover -s tests -p 'test_rfc3161_remote_archive_trust_succession.py' -v
-          python -m unittest discover -s tests -p 'test_rfc3161_remote_archive_trust_history.py' -v
-          python -m unittest discover -s tests -p 'test_rfc3161_remote_archive_trust_checkpoints.py' -v
-          python -m unittest discover -s tests -p 'test_rfc3161_egress_checkpoint_publication_succession.py' -v
-          python -m unittest discover -s tests -p 'test_rfc3161_egress_publication_history.py' -v
-          python -m unittest discover -s tests -p 'test_rfc3161_egress_publication_cross_archive_checkpoints.py' -v
-          python -m unittest discover -s tests -p 'test_rfc3161_egress_publication_custody_freshness.py' -v
-          python -m unittest discover -s tests -p 'test_rfc3161_durable_archive_incident_recovery.py' -v
-          python -m unittest discover -s tests -p 'test_rfc3161_incident_replica_recovery_continuity.py' -v
-          python -m unittest discover -s tests -p 'test_rfc3161_replica_retrieval_recovery_ancestry.py' -v
-          python -m unittest discover -s tests -p 'test_rfc3161_authenticated_replica_recovery_extension.py' -v
-          python -m unittest discover -s tests -p 'test_rfc3161_durable_remote_replica_evidence.py' -v
-          python -m unittest discover -s tests -p 'test_rfc3161_retrieval_journal_checkpoints.py' -v
-          python -m unittest discover -s tests -p 'test_rfc3161_checkpoint_publication_incidents.py' -v
-          python -m unittest discover -s tests -p 'test_rfc3161_constitutional_checkpoint_authority.py' -v
-          python -m unittest discover -s tests -p 'test_rfc3161_constitutional_writer_admission.py' -v
-          python -m unittest discover -s tests -p 'test_rfc3161_independent_governance_roles.py' -v
-          python -m unittest discover -s tests -p 'test_rfc3161_constitutional_role_succession.py' -v
-          python -m unittest discover -s tests -p 'test_rfc3161_durable_constitutional_succession.py' -v
-          python -m unittest discover -s tests -p 'test_rfc3161_constitutional_temporal_anchoring.py' -v
-          python -m unittest discover -s tests -p 'test_rfc3161_durable_dual_tsa_evidence.py' -v
-          python -m unittest discover -s tests -p 'test_rfc3161_temporal_evidence_replication.py' -v
-          python -m unittest discover -s tests -p 'test_rfc3161_authenticated_temporal_replica_recovery.py' -v
-          python -m unittest discover -s tests -p 'test_rfc3161_verified_temporal_reconstruction.py' -v
-          python -m unittest discover -s tests -p 'test_rfc3161_independent_recovery_attestation.py' -v
-          python -m unittest discover -s tests -p 'test_rfc3161_historical_recovery_attestation_succession.py' -v
-          python -m unittest discover -s tests -p 'test_rfc3161_durable_recovery_checkpoint_publication.py' -v
-          python -m unittest discover -s tests -p 'test_rfc3161_recovery_publication_witness_succession.py' -v
-          python -m unittest discover -s tests -p 'test_rfc3161_cross_register_handoff_conflicts.py' -v
-          python -m unittest discover -s tests -p 'test_rfc3161_cross_register_quarantine_enforcement.py' -v
-          python -m unittest discover -s tests -p 'test_rfc3161_quarantine_replication.py' -v
-          python -m unittest discover -s tests -p 'test_rfc3161_authenticated_quarantine_distribution.py' -v
-          python -m unittest discover -s tests -p 'test_rfc3161_authenticated_quarantine_receiver.py' -v
-          python -m unittest discover -s tests -p 'test_rfc3161_sender_authorization_receiver_reconciliation.py' -v
-          python -m unittest discover -s tests -p 'test_rfc3161_managed_distribution_admission.py' -v
-          python -m unittest discover -s tests -p 'test_rfc3161_bilateral_sender_finalization.py' -v
-          python -m unittest discover -s tests -p 'test_rfc3161_sender_succession_archive.py' -v
-          python -m unittest discover -s tests -p 'test_rfc3161_unique_sender_successor_registry.py' -v
-          python -m unittest discover -s tests -p 'test_rfc3161_successor_cross_registry_checkpoint.py' -v
-          python -m unittest discover -s tests -p 'test_rfc3161_successor_checkpoint_continuity.py' -v
+      - name: Run assigned security regressions
+        shell: bash
+        run: ${{ matrix.commands }}
+  verify-session-succession:
+    needs: security-shard
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Require every security shard to succeed
+        env:
+          SHARD_RESULT: ${{ needs.security-shard.result }}
+        run: test "$SHARD_RESULT" = success
