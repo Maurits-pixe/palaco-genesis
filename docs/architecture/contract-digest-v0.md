@@ -290,6 +290,8 @@ The v244 regression locks down the v243 test-fixture correction across container
 
 The v245 regression exercises descriptor-safe inspection of **object accessors, array accessors and sparse arrays** at the deepest permitted container layer. A fixture with 63 surrounding alternating object/array containers places the candidate leaf container at depth 63, within the 64-container limit. Both outer orientations must reject object or array accessor data and sparse arrays when generating canonical bytes and when calculating the domain-framed SHA-256 digest. Neither accessor getter may execute; getter invocation is explicitly counted and must remain zero. This verifies fail-closed data-shape inspection without conflating the result with a nesting-depth violation. The checks are review-only and retain GO-13 DRAFT/HOLD/DENY.
 
+The v246 regression checks that non-enumerable own data properties and symbol-keyed own properties cannot silently disappear from canonical JSON when their object or array occurs at the deepest supported container depth (63, beneath 63 surrounding alternating containers). It covers non-enumerable object fields, non-enumerable indexed array slots, symbol-keyed object fields, and symbol-keyed array properties, testing both outer-container orientations. Each invalid candidate must be rejected independently by canonical-byte generation and domain-framed SHA-256 digest computation. The regression complements v245's accessor and sparse-array cases; it neither changes the encoder nor authorizes deployment. GO-13 remains DRAFT/HOLD/DENY.
+
 ## Shared negative interoperability corpus
 
 `verification/contract-digest-v0-negative.json` defines ten invalid
