@@ -4911,6 +4911,57 @@ for (const [target, reason] of [
   }
 }
 
+// v294: revalidate own-key sets and sparse arrays after prior acceptance.
+const ownKeyBoundary = recoveryFixture('legal');
+const ownKeyRoot = ownKeyBoundary.candidate;
+const ownKeyTail = ownKeyRoot.z;
+const ownKeyDigest = frameDigest(DOMAIN, numericKeyLength, ownKeyBoundary.expected);
+const ownKeySymbol = Symbol('non-JSON member');
+let ownKeyGetterCalls = 0;
+const checkOwnKeyRestored = () => {
+  assert.equal(ownKeyRoot.z, ownKeyTail);
+  assert.deepEqual(canonicalBytes(ownKeyRoot), ownKeyBoundary.expected);
+  assert.equal(digest(ownKeyRoot), ownKeyDigest);
+  assert.equal(ownKeyGetterCalls, 0);
+};
+checkOwnKeyRestored();
+for (const [target, key, reason] of [
+  [ownKeyRoot, ownKeySymbol, /symbol object key/],
+  [ownKeyTail, ownKeySymbol, /unsupported array property/],
+  [ownKeyTail, 'extra', /unsupported array property/],
+]) {
+  try {
+    Object.defineProperty(target, key, {
+      get() { ownKeyGetterCalls += 1; throw new Error('extra getter executed'); },
+      enumerable: true, configurable: true,
+    });
+    assert.throws(() => canonicalBytes(ownKeyRoot), reason);
+    assert.throws(() => digest(ownKeyRoot), reason);
+    assert.equal(ownKeyGetterCalls, 0);
+  } finally {
+    Reflect.deleteProperty(target, key);
+  }
+  checkOwnKeyRestored();
+}
+const ownKeySaved = Object.getOwnPropertyDescriptor(ownKeyTail, '0');
+try {
+  assert.equal(Reflect.deleteProperty(ownKeyTail, '0'), true);
+  assert.throws(() => canonicalBytes(ownKeyRoot), /sparse array/);
+  assert.throws(() => digest(ownKeyRoot), /sparse array/);
+  // Preserve the own-key count while substituting a non-index property.
+  Object.defineProperty(ownKeyTail, 'extra', {
+    get() { ownKeyGetterCalls += 1; throw new Error('replacement getter executed'); },
+    enumerable: true, configurable: true,
+  });
+  assert.throws(() => canonicalBytes(ownKeyRoot), /sparse array entry/);
+  assert.throws(() => digest(ownKeyRoot), /sparse array entry/);
+  assert.equal(ownKeyGetterCalls, 0);
+} finally {
+  Reflect.deleteProperty(ownKeyTail, 'extra');
+  Object.defineProperty(ownKeyTail, '0', ownKeySaved);
+}
+checkOwnKeyRestored();
+
 const negativeCorpus = JSON.parse(
   readFileSync(new URL('../verification/contract-digest-v0-negative.json', import.meta.url), 'utf8')
 );
