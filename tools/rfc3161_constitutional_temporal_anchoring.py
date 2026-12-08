@@ -77,6 +77,59 @@ def _validate_policy(policy,pin):
             all_keys.add(p[k])
 
 
+def _verify_snapshot(h,used,last_time,head,count,genesis_policy_pin,genesis_trust_pin,
+        time_roster,time_roster_pin,tsa_policy,expected_tsa_policy_pin,
+        start_unix,end_unix,challenge,tsa_evidence):
+    """Internal shared review; caller has fully replayed an authenticated snapshot."""
+    _validate_policy(tsa_policy,expected_tsa_policy_pin)
+    if (not remote._hex(challenge) or type(start_unix) is not int or type(end_unix) is not int
+            or not 1<=start_unix<=end_unix<=ledger.MAX_UNIX
+            or end_unix-start_unix>MAX_WINDOW or type(tsa_evidence) is not dict
+            or set(tsa_evidence)!=set(tsa_policy)):
+        return _deny("invalid-independent-temporal-window")
+    if h is None or challenge in used or start_unix<last_time:
+        return _deny("unverified-ledger-or-temporal-rollback")
+    states,_,_=ledger.history._history(**h)
+    members=states[len(states)]["members"]
+    forbidden_orgs={m["organization"] for m in members.values()}|set(time_roster["organizations"].values())
+    forbidden_ids=set(members)|set(time_roster["keys"])
+    imprint=_imprint(head,count,genesis_policy_pin,genesis_trust_pin,time_roster_pin,
+                     h["expected_terminal_state_sha256"],h["expected_terminal_chain_sha256"],
+                     expected_tsa_policy_pin,start_unix,end_unix,challenge)
+    times={}
+    for sid,p in tsa_policy.items():
+        if sid in forbidden_ids or p["organization"] in forbidden_orgs:
+            return _deny("TSA role overlap")
+        item=tsa_evidence[sid]
+        if type(item) is not dict or set(item)!={"gate","ocsp_der","ocsp_pin"}:
+            return _deny("invalid TSA evidence")
+        gate=item["gate"]
+        if (gate["expected_imprint_sha256"]!=imprint
+                or gate["expected_trust_root_sha256"]!=p["root_sha256"]
+                or gate["expected_tsa_certificate_sha256"]!=p["leaf_sha256"]):
+            return _deny("TSA imprint or certificate pin mismatch")
+        checked=tsa.binding.ocsp.verify_pinned_issuer_ocsp_and_crl(gate,item["ocsp_der"],item["ocsp_pin"])
+        if not checked["ocsp_crl_consistent"]:
+            return _deny("TSA certificate or revocation evidence denied")
+        root=x509.load_der_x509_certificate(gate["trust_root_der"])
+        leaf=x509.load_der_x509_certificate(gate["tsa_certificate_der"])
+        if _spki(root)!=p["root_spki"] or _spki(leaf)!=p["leaf_spki"]:
+            return _deny("TSA SPKI substitution")
+        oid,raw_time=tsa._tstinfo_policy_and_time(gate["raw_response"])
+        dt=datetime.strptime(raw_time,"%Y%m%d%H%M%SZ").replace(tzinfo=timezone.utc)
+        claimed=int(dt.timestamp())
+        if (oid!=p["oid"] or not start_unix<=claimed<=end_unix
+                or gate["externally_pinned_evaluation_unix"]!=claimed
+                or not root.not_valid_before_utc<=dt<=root.not_valid_after_utc
+                or not leaf.not_valid_before_utc<=dt<=leaf.not_valid_after_utc):
+            return _deny("TSA claimed time or OID mismatch")
+        times[sid]=claimed
+    return _deny("dual-TSA-profile-reviewed-no-trusted-UTC-or-release",
+                 dual_tsa_anchor_review_valid=True,succession_ledger_valid=True,
+                 claimed_tsa_times_unix=times,message_imprint_sha256=imprint,
+                 reviewed_ledger_head_sha256=head)
+
+
 def verify_dual_constitutional_temporal_anchor(path,head,count,genesis_policy_pin,
         genesis_trust_pin,time_roster,time_roster_pin,tsa_policy,expected_tsa_policy_pin,
         start_unix,end_unix,challenge,tsa_evidence):
@@ -93,47 +146,9 @@ def verify_dual_constitutional_temporal_anchor(path,head,count,genesis_policy_pi
         conn=ledger._open(path,False)
         h,used,last_time=ledger._scan(conn,head,count,genesis_policy_pin,genesis_trust_pin,
                                      time_roster,time_roster_pin)
-        if h is None or challenge in used or start_unix<last_time:
-            return _deny("unverified-ledger-or-temporal-rollback")
-        states,_,_=ledger.history._history(**h)
-        members=states[len(states)]["members"]
-        forbidden_orgs={m["organization"] for m in members.values()}|set(time_roster["organizations"].values())
-        forbidden_ids=set(members)|set(time_roster["keys"])
-        imprint=_imprint(head,count,genesis_policy_pin,genesis_trust_pin,time_roster_pin,
-                         h["expected_terminal_state_sha256"],h["expected_terminal_chain_sha256"],
-                         expected_tsa_policy_pin,start_unix,end_unix,challenge)
-        times={}
-        for sid,p in tsa_policy.items():
-            if sid in forbidden_ids or p["organization"] in forbidden_orgs:
-                return _deny("TSA role overlap")
-            item=tsa_evidence[sid]
-            if type(item) is not dict or set(item)!={"gate","ocsp_der","ocsp_pin"}:
-                return _deny("invalid TSA evidence")
-            gate=item["gate"]
-            if (gate["expected_imprint_sha256"]!=imprint
-                    or gate["expected_trust_root_sha256"]!=p["root_sha256"]
-                    or gate["expected_tsa_certificate_sha256"]!=p["leaf_sha256"]):
-                return _deny("TSA imprint or certificate pin mismatch")
-            checked=tsa.binding.ocsp.verify_pinned_issuer_ocsp_and_crl(gate,item["ocsp_der"],item["ocsp_pin"])
-            if not checked["ocsp_crl_consistent"]:
-                return _deny("TSA certificate or revocation evidence denied")
-            root=x509.load_der_x509_certificate(gate["trust_root_der"])
-            leaf=x509.load_der_x509_certificate(gate["tsa_certificate_der"])
-            if _spki(root)!=p["root_spki"] or _spki(leaf)!=p["leaf_spki"]:
-                return _deny("TSA SPKI substitution")
-            oid,raw_time=tsa._tstinfo_policy_and_time(gate["raw_response"])
-            dt=datetime.strptime(raw_time,"%Y%m%d%H%M%SZ").replace(tzinfo=timezone.utc)
-            claimed=int(dt.timestamp())
-            if (oid!=p["oid"] or not start_unix<=claimed<=end_unix
-                    or gate["externally_pinned_evaluation_unix"]!=claimed
-                    or not root.not_valid_before_utc<=dt<=root.not_valid_after_utc
-                    or not leaf.not_valid_before_utc<=dt<=leaf.not_valid_after_utc):
-                return _deny("TSA claimed time or OID mismatch")
-            times[sid]=claimed
-        return _deny("dual-TSA-profile-reviewed-no-trusted-UTC-or-release",
-                     dual_tsa_anchor_review_valid=True,succession_ledger_valid=True,
-                     claimed_tsa_times_unix=times,message_imprint_sha256=imprint,
-                     reviewed_ledger_head_sha256=head)
+        return _verify_snapshot(h,used,last_time,head,count,genesis_policy_pin,genesis_trust_pin,
+            time_roster,time_roster_pin,tsa_policy,expected_tsa_policy_pin,
+            start_unix,end_unix,challenge,tsa_evidence)
     except evidence.ERRORS:
         return _deny("invalid-constitutional-TSA-evidence")
     finally:
