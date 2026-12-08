@@ -3448,6 +3448,43 @@ for (const outermostArray of [true, false]) {
                'deep punctuation-bearing keys retain canonical digest integrity');
 }
 
+// Reserved JavaScript property names embedded at maximum supported JSON
+// object depth must remain own *data* members. They may neither rewire a
+// prototype nor acquire inherited authority when canonicalized.
+const deepReservedKeysForward = JSON.parse(
+  '{"z":0,"prototype":"HOLD","constructor":7,"__proto__":{"polluted":true}}'
+);
+const deepReservedKeysReverse = JSON.parse(
+  '{"__proto__":{"polluted":true},"constructor":7,"prototype":"HOLD","z":0}'
+);
+const deepReservedExpectedBytes = Buffer.from(
+  '{"__proto__":{"polluted":true},"constructor":7,"prototype":"HOLD","z":0}', 'utf8'
+);
+for (const reservedData of [deepReservedKeysForward, deepReservedKeysReverse]) {
+  assert.equal(intrinsicGetPrototypeOf(reservedData), intrinsicObjectPrototype,
+               'parsed __proto__ is an own JSON member, never object authority');
+  assert.ok(intrinsicHasOwn(reservedData, '__proto__'),
+            'parsed __proto__ must remain an own data member');
+  assert.deepEqual(canonicalBytes(reservedData), deepReservedExpectedBytes,
+                   'reserved names are sorted by canonical Unicode key order');
+}
+assert.equal(({}).polluted, undefined,
+             'reserved-name parsing and serialization must not pollute Object.prototype');
+for (const outermostArray of [true, false]) {
+  const forward = buildMixedDepthBoundary(
+    MAX_DEPTH - 1, outermostArray, deepReservedKeysForward
+  );
+  const reverse = buildMixedDepthBoundary(
+    MAX_DEPTH - 1, outermostArray, deepReservedKeysReverse
+  );
+  assert.deepEqual(canonicalBytes(forward), canonicalBytes(reverse),
+                   'reserved data member order remains stable at deep JSON nesting');
+  assert.equal(digest(forward), digest(reverse),
+               'reserved names preserve deterministic domain-framed SHA-256');
+}
+assert.equal(({}).polluted, undefined,
+             'deep reserved member canonicalization must not pollute the prototype');
+
 const negativeCorpus = JSON.parse(
   readFileSync(new URL('../verification/contract-digest-v0-negative.json', import.meta.url), 'utf8')
 );
