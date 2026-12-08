@@ -318,6 +318,8 @@ Integration status note (8 December 2026): the prior v256 PR-head CJSON review w
 
 The v258 regression extends the immutable-graph acceptance coverage from v257 with a **negative shape-integrity matrix**. `Object.freeze`, `Object.seal`, and `Object.preventExtensions` cannot make sparse arrays into valid JSON; frozen and sealed objects or arrays with own accessor properties must likewise remain invalid. All seven invalid inputs must fail both canonical UTF-8 encoding and domain-framed SHA-256 digest generation at the root and beneath 63 alternating containers with either outer orientation, while an accessor-call counter remains zero. The guard preserves the distinction between acceptable immutable data descriptors and rejected sparse or executable descriptors. Review-only; GO-13 DRAFT/HOLD/DENY.
 
+The v259 regression extends locked-shape fail-closed behavior to **hidden and symbol property extras**. Freezing, sealing or preventing extension does not make an otherwise invalid JSON member legal: non-enumerable own object fields, symbol-keyed object fields, named array extras, and symbol-keyed array extras must be rejected during canonical UTF-8 byte generation and domain-framed SHA-256 digest generation. Seven fixture variants are tested at the root and beneath 63 alternating containers with each outer orientation, leaving the canonicalizer and admission rules unchanged. The review-only regressions do not authorize execution; GO-13 remains DRAFT/HOLD/DENY.
+
 ## Shared negative interoperability corpus
 
 `verification/contract-digest-v0-negative.json` defines ten invalid
