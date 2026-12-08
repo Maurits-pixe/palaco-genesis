@@ -5875,11 +5875,36 @@ for (const reverse of [false, true]) {
       altered[offset] ^= mask;
       return altered;
     };
+    // v320: exhaust every single-bit mutation and verify recovery after each rejection.
+    const mutationCoverage = new Set();
+    const regionCounts = [0, 0, 0];
+    const originalReplaySnapshot = Buffer.from(serializedReplay);
+    const mutableReplay = Buffer.from(serializedReplay);
     for (let offset = 0; offset < serializedReplay.length; offset += 1) {
-      const reason = offset < replayDomain.length ? /replay frame domain/ :
-        offset < replayHeaderSize ? /replay frame length/ : /replay frame digest/;
-      assert.throws(() => validateReplayFrame(changedFrame(offset, 1)), reason);
+      const region = offset < replayDomain.length ? 0 : offset < replayHeaderSize ? 1 : 2;
+      const reason = [/replay frame domain/, /replay frame length/, /replay frame digest/][region];
+      for (let bit = 0; bit < 8; bit += 1) {
+        const mask = 1 << bit;
+        const key = offset * 8 + bit;
+        assert.equal(mutationCoverage.has(key), false);
+        mutableReplay[offset] ^= mask;
+        try {
+          assert.deepEqual(mutableReplay, changedFrame(offset, mask));
+          assert.throws(() => validateReplayFrame(mutableReplay), reason);
+        } finally {
+          mutableReplay[offset] ^= mask;
+        }
+        assert.deepEqual(mutableReplay, originalReplaySnapshot);
+        assert.equal(validateReplayFrame(mutableReplay), expectedBoundWitness);
+        mutationCoverage.add(key);
+        regionCounts[region] += 1;
+      }
     }
+    assert.equal(mutationCoverage.size, 4552);
+    assert.deepEqual([...mutationCoverage], Array.from({ length: 4552 }, (_, index) => index));
+    assert.deepEqual(regionCounts, [272, 64, 4216]);
+    assert.deepEqual(serializedReplay, originalReplaySnapshot);
+    console.log('RESOURCE-REPLAY-MUTATION v320 rejected=4552 recovered=4552 domain=272 length=64 payload=4216');
     for (const invalid of [
       Buffer.concat([serializedReplay, Buffer.from([0])]),
       Buffer.concat([serializedReplay, serializedReplay]),
