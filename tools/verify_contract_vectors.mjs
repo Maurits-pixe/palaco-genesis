@@ -3103,6 +3103,31 @@ for (let i = 0; i < maxDepthInvalidTypes.length; i += 1) {
 assert.equal(maxDepthProxyTrapCalls, 0,
              'Proxy inspection traps must not execute even at max nesting depth');
 
+// Guard against a false-negative in test construction: omission of the leaf
+// parameter may select the fixture default, but *explicit* undefined must
+// never be silently converted into 0, even at shallow or maximal depth.
+const explicitUndefinedDepths = [0, 1, MAX_DEPTH - 1, MAX_DEPTH];
+for (let depthIndex = 0; depthIndex < explicitUndefinedDepths.length; depthIndex += 1) {
+  const containerCount = explicitUndefinedDepths[depthIndex];
+  for (const outermostArray of [true, false]) {
+    const omittedLeafFixture = buildMixedDepthBoundary(containerCount, outermostArray);
+    const explicitZeroFixture = buildMixedDepthBoundary(containerCount, outermostArray, 0);
+    assert.deepEqual(canonicalBytes(omittedLeafFixture), canonicalBytes(explicitZeroFixture),
+                     'only an omitted leaf defaults to zero at depth ' + containerCount);
+    assert.throws(
+      () => canonicalBytes(buildMixedDepthBoundary(containerCount, outermostArray, undefined)),
+      /unsupported canonical JSON/,
+      'explicit undefined must be rejected at depth ' + containerCount +
+      (outermostArray ? ' with array root' : ' with object root')
+    );
+    assert.throws(
+      () => digest(buildMixedDepthBoundary(containerCount, outermostArray, undefined)),
+      /unsupported canonical JSON/,
+      'explicit undefined must never enter a domain-framed digest at depth ' + containerCount
+    );
+  }
+}
+
 const negativeCorpus = JSON.parse(
   readFileSync(new URL('../verification/contract-digest-v0-negative.json', import.meta.url), 'utf8')
 );
