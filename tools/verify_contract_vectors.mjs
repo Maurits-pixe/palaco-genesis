@@ -5038,6 +5038,58 @@ for (const [target, key] of [[numberRoot, 'keys'], [numberTail, numberTail.lengt
   checkNumberRestored();
 }
 
+// v297: non-JSON values must invalidate previously accepted identities.
+const typeBoundary = recoveryFixture('legal');
+const typeRoot = typeBoundary.candidate;
+const typeTail = typeRoot.z;
+const typeDigest = frameDigest(DOMAIN, numericKeyLength, typeBoundary.expected);
+let typeHookCalls = 0;
+const forbiddenTypeHook = () => {
+  typeHookCalls += 1;
+  throw new Error('non-JSON hook executed');
+};
+const typeProxyHandler = {
+  get: forbiddenTypeHook, getPrototypeOf: forbiddenTypeHook,
+  ownKeys: forbiddenTypeHook, getOwnPropertyDescriptor: forbiddenTypeHook,
+};
+const revocableTypeProxy = Proxy.revocable({}, typeProxyHandler);
+revocableTypeProxy.revoke();
+const unsupportedType = /unsupported canonical JSON value type/;
+const proxyType = /Proxy is not canonical JSON data/;
+const typeCases = [
+  [undefined, unsupportedType], [1n, unsupportedType],
+  [Symbol('non-JSON value'), unsupportedType],
+  [forbiddenTypeHook, unsupportedType],
+  [new Number(0), unsupportedType],
+  [new Date(0), unsupportedType],
+  [new Map(), unsupportedType],
+  [new Proxy({}, typeProxyHandler), proxyType],
+  [new Proxy([], typeProxyHandler), proxyType],
+  [revocableTypeProxy.proxy, proxyType],
+];
+const checkTypeRestored = () => {
+  assert.equal(typeRoot.z, typeTail);
+  assert.deepEqual(canonicalBytes(typeRoot), typeBoundary.expected);
+  assert.equal(digest(typeRoot), typeDigest);
+  assert.equal(typeHookCalls, 0);
+};
+checkTypeRestored();
+for (const [target, key] of [[typeRoot, 'keys'], [typeTail, typeTail.length - 1]]) {
+  const saved = target[key];
+  assert.equal(saved, 0);
+  for (const [invalid, reason] of typeCases) {
+    try {
+      target[key] = invalid;
+      assert.throws(() => canonicalBytes(typeRoot), reason);
+      assert.throws(() => digest(typeRoot), reason);
+      assert.equal(typeHookCalls, 0);
+    } finally {
+      target[key] = saved;
+    }
+    checkTypeRestored();
+  }
+}
+
 const negativeCorpus = JSON.parse(
   readFileSync(new URL('../verification/contract-digest-v0-negative.json', import.meta.url), 'utf8')
 );
