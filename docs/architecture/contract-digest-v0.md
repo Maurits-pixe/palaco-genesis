@@ -380,6 +380,8 @@ The v288 review-only regression compares 1,048,575, 1,048,576 and 1,048,577 cano
 
 The v289 review-only regression interleaves independently audited depth, node and wire-byte overflow fixtures with repeated verification of the same legal triple-limit payload. After each rejected encoding and each rejected digest invocation, both canonical bytes and independently framed SHA-256 must recover to the exact reference result. Seven legal verification pairs and six expected rejection calls exercise invocation-local budget isolation with shared references. No production code, limits or authority change. GO-13 remains DRAFT/HOLD/DENY.
 
+The v290 review-only regression retains the same mutable root and tail identities across a same-width content mutation, isolated wire-byte overflow, isolated node overflow and restoration. Independent resource audits pin each coordinate; valid mutations must match current canonical bytes and independently framed SHA-256, while restored content must reproduce the original digest. Excessive resource states must reject both encoding and digest without stale identity-based acceptance. Four valid verification pairs and four expected rejection calls exercise this sequence. No production code, limits or authority change. GO-13 remains DRAFT/HOLD/DENY.
+
 ## Shared negative interoperability corpus
 
 `verification/contract-digest-v0-negative.json` defines ten invalid
