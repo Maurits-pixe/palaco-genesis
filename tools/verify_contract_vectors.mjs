@@ -4677,6 +4677,44 @@ for (const outermostArray of [true, false]) {
   }
 }
 
+// v288: isolate wire-byte overflow at fixed maximum nodes and depth.
+for (const outermostArray of [true, false]) {
+  const wrappers = MAX_DEPTH - 2;
+  const leaf = Object.freeze(Object.fromEntries(numericKeyEntries));
+  const deep = buildMixedDepthBoundary(wrappers, outermostArray, leaf);
+  let deepWire = numericKeyWire;
+  for (let i = 0; i < wrappers; i += 1) {
+    const array = outermostArray ? i % 2 === (wrappers - 1) % 2
+                                 : i % 2 !== (wrappers - 1) % 2;
+    deepWire = array ? '[' + deepWire + ']' : '{"child":' + deepWire + '}';
+  }
+  const tail = [...prefixTail, 0];
+  const reference = z => Buffer.from(
+    '{"a":' + JSON.stringify([Array.from(mixedScalarShared), Array.from(mixedScalarShared)]) +
+    ',"deep":' + deepWire + ',"keys":0,"z":' + JSON.stringify(z) + '}', 'utf8');
+  const padding = MAX_CANONICAL_BYTES - reference(['', ...tail]).length;
+  assert.ok(padding >= 4);
+  // A single string node changes wire width without changing node count.
+  for (const [suffix, delta] of [['abc', -1], ['🚀', 0], ['🚀a', 1]]) {
+    const z = ['x'.repeat(padding - 4) + suffix, ...tail];
+    const expected = reference(z);
+    assert.deepEqual(auditResourceFixture(expected), {
+      nodes: MAX_CANONICAL_NODES, maxDepth: MAX_DEPTH,
+      bytes: MAX_CANONICAL_BYTES + delta,
+    });
+    const candidate = { z, keys: 0, deep, a: [mixedScalarShared, mixedScalarShared] };
+    if (delta > 0) {
+      assert.throws(() => canonicalBytes(candidate), /byte budget/);
+      assert.throws(() => digest(candidate), /byte budget/);
+    } else {
+      const length = Buffer.alloc(8);
+      length.writeBigUInt64BE(BigInt(expected.length));
+      assert.deepEqual(canonicalBytes(candidate), expected);
+      assert.equal(digest(candidate), frameDigest(DOMAIN, length, expected));
+    }
+  }
+}
+
 const negativeCorpus = JSON.parse(
   readFileSync(new URL('../verification/contract-digest-v0-negative.json', import.meta.url), 'utf8')
 );
