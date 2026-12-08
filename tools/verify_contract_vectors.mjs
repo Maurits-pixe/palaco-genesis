@@ -4842,6 +4842,41 @@ assert.throws(() => digest(graphRoot), /cyclic JSON reference/);
 graphTail[0] = graphPadding;
 checkGraphRestored();
 
+// v292: descriptor changes invalidate previously accepted object identities.
+const descriptorBoundary = recoveryFixture('legal');
+const descriptorRoot = descriptorBoundary.candidate;
+const descriptorTail = descriptorRoot.z;
+const descriptorDigest = frameDigest(DOMAIN, numericKeyLength, descriptorBoundary.expected);
+let descriptorGetterCalls = 0;
+const checkDescriptorRestored = () => {
+  assert.equal(descriptorRoot.z, descriptorTail);
+  assert.deepEqual(canonicalBytes(descriptorRoot), descriptorBoundary.expected);
+  assert.equal(digest(descriptorRoot), descriptorDigest);
+  assert.equal(descriptorGetterCalls, 0);
+};
+checkDescriptorRestored();
+for (const [target, key, reason] of [
+  [descriptorRoot, 'keys', /object accessor or hidden property/],
+  [descriptorTail, '0', /array accessor or hidden property/],
+]) {
+  const saved = Object.getOwnPropertyDescriptor(target, key);
+  for (const invalid of [
+    { get() { descriptorGetterCalls += 1; return saved.value; },
+      enumerable: true, configurable: true },
+    { ...saved, enumerable: false },
+  ]) {
+    try {
+      Object.defineProperty(target, key, invalid);
+      assert.throws(() => canonicalBytes(descriptorRoot), reason);
+      assert.throws(() => digest(descriptorRoot), reason);
+      assert.equal(descriptorGetterCalls, 0);
+    } finally {
+      Object.defineProperty(target, key, saved);
+    }
+    checkDescriptorRestored();
+  }
+}
+
 const negativeCorpus = JSON.parse(
   readFileSync(new URL('../verification/contract-digest-v0-negative.json', import.meta.url), 'utf8')
 );
