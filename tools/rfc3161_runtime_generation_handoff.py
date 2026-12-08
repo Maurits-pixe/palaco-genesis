@@ -102,7 +102,7 @@ def _separate(path,old,new):
         gate._separate(x,a["revocation_path"],a["source"])
 
 
-def _proposal(path,old,new,witnesses,witness_pin,nonce):
+def _proposal(path,old,new,witnesses,witness_pin,nonce,*,include_context=False):
     _separate(path,old,new)
     if registry._canonical(_policy(old))!=registry._canonical(_policy(new)):
         raise ValueError("fixed trust policy mismatch")
@@ -136,6 +136,8 @@ def _proposal(path,old,new,witnesses,witness_pin,nonce):
            "predecessor":a,"successor":b,"handoff_roster_sha256":witness_pin,
            "challenge_sha256":nonce,"authorization_granted":False,
            "execution_dispatched":False,"quarantine_required":True}
+    if include_context:
+        return claim,keys,orgs,{"ids":ids,"used":used}
     return claim,keys,orgs
 
 
