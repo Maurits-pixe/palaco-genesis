@@ -81,6 +81,7 @@ on:
       - "tools/rfc3161_runtime_generation_handoff.py"
       - "tools/rfc3161_runtime_trust_rotation.py"
       - "tools/rfc3161_runtime_authority_lock.py"
+      - "tools/rfc3161_authority_federation_checkpoint.py"
       - "tools/sampling_handoff_receipt_ledger.py"
       - "tests/test_review_session_ledger_succession.py"
       - "tests/test_review_session_succession_evidence.py"
@@ -158,6 +159,7 @@ on:
       - "tests/test_rfc3161_runtime_generation_handoff.py"
       - "tests/test_rfc3161_runtime_trust_rotation.py"
       - "tests/test_rfc3161_runtime_authority_lock.py"
+      - "tests/test_rfc3161_authority_federation_checkpoint.py"
       - ".github/workflows/session-ledger-security.yml"
   workflow_dispatch:
 
@@ -286,6 +288,9 @@ jobs:
           - suite: rfc3161_runtime_authority_lock
             commands: |
               python -m unittest discover -s tests -p 'test_rfc3161_runtime_authority_lock.py' -v
+          - suite: rfc3161_authority_federation_checkpoint
+            commands: |
+              python -m unittest discover -s tests -p 'test_rfc3161_authority_federation_checkpoint.py' -v
     steps:
       - uses: actions/checkout@v4
         with:
