@@ -104,12 +104,19 @@ class ContinuityTests(unittest.TestCase):
 
     def test_invalid_quorum_and_role_overlap(self):
         self.assertFalse(self.record(signatures={k:"0"*128 for k in self.private})["checkpoint_successor_recorded"])
+        # A rejected first commit rolls back schema creation but leaves an empty file.
+        with sqlite3.connect(self.path) as conn:
+            self.assertIsNone(conn.execute("SELECT name FROM sqlite_master WHERE name NOT LIKE 'sqlite_%' LIMIT 1").fetchone())
         a=self.args()
+        valid=copy.deepcopy(a)
         key=next(iter(self.roster["keys"]))
         a["propagators"]=copy.deepcopy(self.roster)
         a["propagators"]["organizations"][key]=next(iter(self.f.roster["organizations"].values()))
         a["propagation_pin"]=mod.remote._digest(mod.ROSTER_DOMAIN,a["propagators"])
         self.assertFalse(mod.record_checkpoint_successor(**a)["checkpoint_successor_recorded"])
+        proposed={k:v for k,v in a.items() if k!="signatures"}
+        self.assertFalse(mod.prepare_checkpoint_successor(**proposed)["proposal_valid"])
+        self.assertTrue(mod.record_checkpoint_successor(**valid)["checkpoint_successor_recorded"])
 
     def test_replay_without_checkpoint_files(self):
         self.advance()

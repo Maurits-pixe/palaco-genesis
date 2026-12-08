@@ -138,7 +138,7 @@ def _schema(conn):
         raise ValueError("continuity schema mismatch")
 
 
-def _open(path,write):
+def _open(path,write,*,allow_empty_genesis=False):
     conn=sqlite3.connect(path if write else Path(path).resolve().as_uri()+"?mode=ro",
                          uri=not write,isolation_level=None,timeout=5)
     try:
@@ -149,7 +149,9 @@ def _open(path,write):
             conn.execute(TABLE)
             for sql in FENCES.values():
                 conn.execute(sql)
-        _schema(conn)
+        if not (not write and allow_empty_genesis and not conn.execute(
+                "SELECT name FROM sqlite_master WHERE name NOT LIKE 'sqlite_%' LIMIT 1").fetchone()):
+            _schema(conn)
         return conn
     except BaseException:
         conn.close()
@@ -200,12 +202,17 @@ def prepare_checkpoint_successor(path,head,count,source_path,source_pin,origin,r
         _separate(path,origin)
         _separate(source_path,origin)
         evidence._separate(path,source_path)
-        if count==0 and head==GENESIS and not Path(path).exists():
+        genesis=type(count) is int and count==0 and head==GENESIS
+        if genesis and not Path(path).exists():
             state=_state()
         else:
-            conn=_open(path,False)
-            state=_scan(conn,head,count,origin,registrars,registrar_pin,witnesses,witness_pin,
-                        propagators,propagation_pin)
+            conn=_open(path,False,allow_empty_genesis=genesis)
+            if genesis and not conn.execute(
+                    "SELECT name FROM sqlite_master WHERE name NOT LIKE 'sqlite_%' LIMIT 1").fetchone():
+                state=_state()
+            else:
+                state=_scan(conn,head,count,origin,registrars,registrar_pin,witnesses,witness_pin,
+                            propagators,propagation_pin)
         if count>=MAX_EVENTS:
             raise ValueError("continuity capacity")
         event=_read(source_path,source_pin)
