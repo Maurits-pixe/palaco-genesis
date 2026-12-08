@@ -396,6 +396,8 @@ The v296 review-only regression mutates a previously accepted root member and ta
 
 The v297 review-only regression replaces an existing scalar in a previously accepted root member and tail array element with ten non-JSON values, including undefined, BigInt, symbols, functions, boxed numbers, dates, maps, object and array proxies, and a revoked proxy. Both encoding and digest must reject each state for its specific type or proxy violation without executing instrumented functions or traps. Finally-block restoration must reproduce the original triple-limit canonical bytes and independently framed SHA-256. Twenty-one valid verification pairs and forty expected rejection calls exercise type revalidation without changing root or tail identity. No production code, limits or authority change. GO-13 remains DRAFT/HOLD/DENY.
 
+The v298 review-only regression retains two references to the same mutable array at the exact triple-resource boundary. A same-width scalar mutation must change both expanded occurrences and the digest; a one-byte scalar expansion must consume two additional wire bytes and reject until both bytes are compensated. Appending one scalar must consume two additional nodes even when four wire bytes are compensated. Restoration in finally blocks must recover the original canonical bytes and independently framed SHA-256. Five valid verification pairs and four expected rejection calls exercise occurrence-based accounting and revalidation without changing shared array identity. No production code, limits or authority change. GO-13 remains DRAFT/HOLD/DENY.
+
 ## Shared negative interoperability corpus
 
 `verification/contract-digest-v0-negative.json` defines ten invalid
