@@ -4408,6 +4408,47 @@ for (const [key, beforeAscii] of [
 }
 assert.equal(exactEscapedKeyDigests.size, 4);
 
+// v281: simultaneous BMP and astral keys distinguish scalar order from UTF-16.
+const mixedScalarKeyMap = { '\n': 0, 'a': 1, '\uE000': 2, '\u{10000}': 3, '🚀': 4 };
+const mixedScalarKeyReverse = { '🚀': 4, '\u{10000}': 3, '\uE000': 2, 'a': 1, '\n': 0 };
+const mixedScalarShared = Object.freeze(Array(49_890).fill(0));
+// Relative to v278: one additional root key and a five-member object
+// contribute twelve nodes; twenty fewer repeated scalars leave eight tail nodes.
+const mixedScalarTail = Array(exactMutationTail.length + 8).fill(0);
+const mixedScalarEmpty = {
+  a: [mixedScalarShared, mixedScalarShared], deep: exactMutationDeep,
+  keys: mixedScalarKeyMap, z: ['', ...mixedScalarTail],
+};
+const mixedScalarPadding = MAX_CANONICAL_BYTES -
+  Buffer.byteLength(JSON.stringify(mixedScalarEmpty), 'utf8');
+assert.ok(mixedScalarPadding > 0);
+const mixedScalarZ = ['x'.repeat(mixedScalarPadding), ...mixedScalarTail];
+const mixedScalarExpected = Buffer.from(JSON.stringify({
+  a: [Array.from(mixedScalarShared), Array.from(mixedScalarShared)],
+  deep: exactMutationDeep, keys: mixedScalarKeyMap, z: mixedScalarZ,
+}), 'utf8');
+assert.deepEqual(auditResourceFixture(mixedScalarExpected), {
+  nodes: MAX_CANONICAL_NODES, maxDepth: MAX_DEPTH, bytes: MAX_CANONICAL_BYTES,
+});
+const mixedScalarDigest = frameDigest(DOMAIN,
+  Buffer.from('0000000000100000', 'hex'), mixedScalarExpected);
+for (const keys of [mixedScalarKeyMap, mixedScalarKeyReverse]) {
+  const candidate = { z: mixedScalarZ, keys, deep: exactMutationDeep,
+    a: [mixedScalarShared, mixedScalarShared] };
+  assert.deepEqual(canonicalBytes(candidate), mixedScalarExpected);
+  assert.equal(digest(candidate), mixedScalarDigest);
+}
+const mixedScalarWrongOrder = Buffer.from(JSON.stringify({
+  a: [Array.from(mixedScalarShared), Array.from(mixedScalarShared)],
+  deep: exactMutationDeep,
+  keys: { '\n': 0, 'a': 1, '\u{10000}': 3, '🚀': 4, '\uE000': 2 },
+  z: mixedScalarZ,
+}), 'utf8');
+assert.deepEqual(auditResourceFixture(mixedScalarWrongOrder),
+                 auditResourceFixture(mixedScalarExpected));
+assert.notEqual(frameDigest(DOMAIN, Buffer.from('0000000000100000', 'hex'),
+                            mixedScalarWrongOrder), mixedScalarDigest);
+
 const negativeCorpus = JSON.parse(
   readFileSync(new URL('../verification/contract-digest-v0-negative.json', import.meta.url), 'utf8')
 );
