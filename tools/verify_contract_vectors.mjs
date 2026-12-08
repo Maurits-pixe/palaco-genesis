@@ -5312,6 +5312,53 @@ for (const arrayFirst of [true, false]) {
   }
 }
 
+// v304: independent graphs must not share traversal state or cached results.
+for (const arrayFirst of [true, false]) {
+  const makeGraph = () => {
+    const leaf = { ref: 0 };
+    const shared = [leaf];
+    const root = arrayFirst ? { a: shared, z: leaf } : { a: leaf, z: shared };
+    return { leaf, shared, root };
+  };
+  const graphs = [makeGraph(), makeGraph()];
+  assert.notEqual(graphs[0].root, graphs[1].root);
+  assert.notEqual(graphs[0].leaf, graphs[1].leaf);
+  assert.notEqual(graphs[0].shared, graphs[1].shared);
+  const reference = (digit) => Buffer.from(arrayFirst
+    ? '{"a":[{"ref":' + digit + '}],"z":{"ref":' + digit + '}}'
+    : '{"a":{"ref":' + digit + '},"z":[{"ref":' + digit + '}]}', 'utf8');
+  const length = Buffer.from('000000000000001f', 'hex');
+  const verify = (graph, digit) => {
+    const expected = reference(digit);
+    assert.equal(expected.length, 31);
+    assert.equal(graph.shared[0], graph.leaf);
+    assert.equal(graph.leaf.ref, digit);
+    assert.deepEqual(canonicalBytes(graph.root), expected);
+    assert.equal(digest(graph.root), frameDigest(DOMAIN, length, expected));
+  };
+  for (const graph of graphs) verify(graph, 0);
+  for (const index of [0, 1]) {
+    const bad = graphs[index];
+    const good = graphs[1 - index];
+    try {
+      bad.leaf.ref = bad.shared;
+      assert.throws(() => canonicalBytes(bad.root), /cyclic JSON reference/);
+      verify(good, 0);
+      assert.throws(() => digest(bad.root), /cyclic JSON reference/);
+      good.leaf.ref = 1;
+      verify(good, 1);
+      assert.throws(() => digest(bad.root), /cyclic JSON reference/);
+      verify(good, 1);
+      assert.throws(() => canonicalBytes(bad.root), /cyclic JSON reference/);
+    } finally {
+      bad.leaf.ref = 0;
+      good.leaf.ref = 0;
+    }
+    verify(bad, 0);
+    verify(good, 0);
+  }
+}
+
 const negativeCorpus = JSON.parse(
   readFileSync(new URL('../verification/contract-digest-v0-negative.json', import.meta.url), 'utf8')
 );
