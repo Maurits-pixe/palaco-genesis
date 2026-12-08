@@ -4449,6 +4449,46 @@ assert.deepEqual(auditResourceFixture(mixedScalarWrongOrder),
 assert.notEqual(frameDigest(DOMAIN, Buffer.from('0000000000100000', 'hex'),
                             mixedScalarWrongOrder), mixedScalarDigest);
 
+// v282: prefix ordering must compare scalar sequences, not escaped wire text.
+const prefixEntries = [
+  ['', 0], ['a', 1], ['a\n', 2], ['aa', 3],
+  ['a\uE000', 4], ['a\u{10000}', 5], ['a🚀', 6], ['a🚀a', 7],
+];
+const prefixOrdered = Object.fromEntries(prefixEntries);
+// Three additional member/value pairs relative to v281 consume six nodes.
+const prefixTail = mixedScalarTail.slice(6);
+assert.equal(prefixTail.length, mixedScalarTail.length - 6);
+const prefixEmpty = {
+  a: [mixedScalarShared, mixedScalarShared], deep: exactMutationDeep,
+  keys: prefixOrdered, z: ['', ...prefixTail],
+};
+const prefixPadding = MAX_CANONICAL_BYTES -
+  Buffer.byteLength(JSON.stringify(prefixEmpty), 'utf8');
+assert.ok(prefixPadding > 0);
+const prefixZ = ['x'.repeat(prefixPadding), ...prefixTail];
+const prefixReference = keys => Buffer.from(JSON.stringify({
+  a: [Array.from(mixedScalarShared), Array.from(mixedScalarShared)],
+  deep: exactMutationDeep, keys, z: prefixZ,
+}), 'utf8');
+const prefixExpected = prefixReference(prefixOrdered);
+assert.deepEqual(auditResourceFixture(prefixExpected), {
+  nodes: MAX_CANONICAL_NODES, maxDepth: MAX_DEPTH, bytes: MAX_CANONICAL_BYTES,
+});
+const prefixLength = Buffer.from('0000000000100000', 'hex');
+const prefixDigest = frameDigest(DOMAIN, prefixLength, prefixExpected);
+for (const entries of [prefixEntries, [...prefixEntries].reverse(),
+  [...prefixEntries.slice(3), ...prefixEntries.slice(0, 3)]]) {
+  const candidate = { z: prefixZ, keys: Object.fromEntries(entries),
+    deep: exactMutationDeep, a: [mixedScalarShared, mixedScalarShared] };
+  assert.deepEqual(canonicalBytes(candidate), prefixExpected);
+  assert.equal(digest(candidate), prefixDigest);
+}
+const prefixWrong = prefixReference(Object.fromEntries([
+  ...prefixEntries.slice(0, 4), ...prefixEntries.slice(5), prefixEntries[4],
+]));
+assert.deepEqual(auditResourceFixture(prefixWrong), auditResourceFixture(prefixExpected));
+assert.notEqual(frameDigest(DOMAIN, prefixLength, prefixWrong), prefixDigest);
+
 const negativeCorpus = JSON.parse(
   readFileSync(new URL('../verification/contract-digest-v0-negative.json', import.meta.url), 'utf8')
 );
