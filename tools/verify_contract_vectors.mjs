@@ -5196,6 +5196,40 @@ for (const shallowFirst of [true, false]) {
   checkDepthContext();
 }
 
+// v300: a shared identity may be an active ancestor on only one traversal path.
+for (const shallowFirst of [true, false]) {
+  const branch = { ref: 0 };
+  const shared = { next: branch };
+  const root = shallowFirst ? { a: shared, z: branch } : { a: branch, z: shared };
+  const expected = Buffer.from(shallowFirst
+    ? '{"a":{"next":{"ref":0}},"z":{"ref":0}}'
+    : '{"a":{"ref":0},"z":{"next":{"ref":0}}}', 'utf8');
+  const expectedDigest = frameDigest(DOMAIN, numericKeyLength, expected);
+  const checkRestored = () => {
+    assert.equal(shared.next, branch);
+    assert.equal(branch.ref, 0);
+    assert.deepEqual(canonicalBytes(root), expected);
+    assert.equal(digest(root), expectedDigest);
+  };
+  checkRestored();
+  try {
+    branch.ref = shared;
+    assert.throws(() => canonicalBytes(root), /cyclic JSON reference/);
+    assert.throws(() => digest(root), /cyclic JSON reference/);
+  } finally {
+    branch.ref = 0;
+  }
+  checkRestored();
+  try {
+    branch.ref = root;
+    assert.throws(() => canonicalBytes(root), /cyclic JSON reference/);
+    assert.throws(() => digest(root), /cyclic JSON reference/);
+  } finally {
+    branch.ref = 0;
+  }
+  checkRestored();
+}
+
 const negativeCorpus = JSON.parse(
   readFileSync(new URL('../verification/contract-digest-v0-negative.json', import.meta.url), 'utf8')
 );
