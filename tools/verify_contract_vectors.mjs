@@ -3601,6 +3601,49 @@ for (const [label, invalidValue, failurePattern] of lockedInvalidCases) {
 assert.equal(lockedInvalidGetterCalls, 0,
              'locked accessor getters must never execute during canonicalization');
 
+// A locked JSON container must not hide non-enumerable or symbol members.
+// Freezing and sealing change descriptors but never change the JSON data
+// admission policy. Arrays must likewise reject named/symbol extras.
+function makeLockedInvalidProperty(asArray, key, hidden, lock) {
+  const value = asArray ? [0] : { gate: 'HOLD' };
+  intrinsicDefineProperty(value, key, {
+    configurable: true, enumerable: !hidden, writable: true, value: 'DENY',
+  });
+  return lock(value);
+}
+const lockedExtraPropertyCases = [
+  ['frozen hidden object field', makeLockedInvalidProperty(false, 'secret', true, Object.freeze),
+   /object accessor or hidden property/],
+  ['sealed hidden object field', makeLockedInvalidProperty(false, 'secret', true, Object.seal),
+   /object accessor or hidden property/],
+  ['non-extensible hidden object field',
+   makeLockedInvalidProperty(false, 'secret', true, Object.preventExtensions),
+   /object accessor or hidden property/],
+  ['frozen object symbol', makeLockedInvalidProperty(false, Symbol('policy'), false, Object.freeze),
+   /symbol object key/],
+  ['sealed object symbol', makeLockedInvalidProperty(false, Symbol('policy'), true, Object.seal),
+   /symbol object key/],
+  ['frozen named array extra', makeLockedInvalidProperty(true, 'gate', false, Object.freeze),
+   /sparse array or unsupported array property/],
+  ['sealed array symbol extra', makeLockedInvalidProperty(true, Symbol('policy'), true, Object.seal),
+   /sparse array or unsupported array property/],
+];
+for (const [label, invalidValue, failurePattern] of lockedExtraPropertyCases) {
+  assert.throws(() => canonicalBytes(invalidValue), failurePattern,
+                label + ' must not be canonicalized at the root');
+  assert.throws(() => digest(invalidValue), failurePattern,
+                label + ' must not produce a framed digest');
+  for (const outermostArray of [true, false]) {
+    const deepInvalid = buildMixedDepthBoundary(
+      MAX_DEPTH - 1, outermostArray, invalidValue
+    );
+    assert.throws(() => canonicalBytes(deepInvalid), failurePattern,
+                  label + ' must remain invalid beneath deep alternating containers');
+    assert.throws(() => digest(deepInvalid), failurePattern,
+                  label + ' must remain undigestible beneath deep alternating containers');
+  }
+}
+
 const negativeCorpus = JSON.parse(
   readFileSync(new URL('../verification/contract-digest-v0-negative.json', import.meta.url), 'utf8')
 );
