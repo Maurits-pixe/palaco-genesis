@@ -101,7 +101,7 @@ class ReconstructionTests(unittest.TestCase):
         self.assertFalse(Path(self.dest).exists())
 
     def test_quarantined_recovery_stays_quarantined(self):
-        f=self.f.f.f.f
+        f=self.f.f.f.f.f
         f.path+=".fork"
         rival=f.append(f.event(f.gen,nonce="9"*64))
         self.assertTrue(rival["succession_ledger_valid"],rival["reason"])
