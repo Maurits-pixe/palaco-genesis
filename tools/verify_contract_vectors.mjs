@@ -4352,6 +4352,32 @@ for (const suffix of ['aaaa', 'aaab', '🚀', '𝄞']) {
 }
 assert.equal(exactMutationDigests.size, 4);
 
+// v279: equal-width object key mutations must bind content and canonical order.
+const exactKeyDigests = new Set();
+for (const key of ['aaaa', 'zzzz', '🚀', '𝄞']) {
+  const z = ['x'.repeat(exactMutationPadding - 3), ...exactMutationTail];
+  const sharedPair = [exactMutationShared, exactMutationShared];
+  const candidate = { z, deep: exactMutationDeep, [key]: sharedPair };
+  // Explicit reference ordering: aaaa < deep < z < zzzz < astral keys.
+  const expandedPair = [Array.from(exactMutationShared), Array.from(exactMutationShared)];
+  const ordered = key === 'aaaa'
+    ? { [key]: expandedPair, deep: exactMutationDeep, z }
+    : { deep: exactMutationDeep, z, [key]: expandedPair };
+  const expected = Buffer.from(JSON.stringify(ordered), 'utf8');
+  assert.deepEqual(auditResourceFixture(expected), {
+    nodes: MAX_CANONICAL_NODES, maxDepth: MAX_DEPTH, bytes: MAX_CANONICAL_BYTES,
+  });
+  const length = Buffer.from('0000000000100000', 'hex');
+  const referenceDigest = frameDigest(DOMAIN, length, expected);
+  for (const value of [candidate, ordered]) {
+    assert.deepEqual(canonicalBytes(value), expected);
+    assert.equal(digest(value), referenceDigest);
+  }
+  assert.ok(!exactKeyDigests.has(referenceDigest));
+  exactKeyDigests.add(referenceDigest);
+}
+assert.equal(exactKeyDigests.size, 4);
+
 const negativeCorpus = JSON.parse(
   readFileSync(new URL('../verification/contract-digest-v0-negative.json', import.meta.url), 'utf8')
 );
