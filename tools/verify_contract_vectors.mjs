@@ -3559,6 +3559,48 @@ for (const [label, lockedFixture] of lockedJsonFixtures) {
   }
 }
 
+// A locked-down object shape does not launder invalid JSON descriptors.
+// Freezing, sealing or preventing extension never fills a sparse slot or
+// turns an accessor into a serializable own data property.
+let lockedInvalidGetterCalls = 0;
+function makeLockedInvalidAccessor(asArray, lock) {
+  const value = asArray ? [] : {};
+  intrinsicDefineProperty(value, asArray ? '0' : 'gate', {
+    configurable: true, enumerable: true,
+    get() {
+      lockedInvalidGetterCalls += 1;
+      throw new Error('locked invalid accessor unexpectedly executed');
+    },
+  });
+  return lock(value);
+}
+const lockedInvalidCases = [
+  ['frozen sparse array', Object.freeze(new Array(1)), /sparse array/],
+  ['sealed sparse array', Object.seal(new Array(1)), /sparse array/],
+  ['non-extensible sparse array', Object.preventExtensions(new Array(1)), /sparse array/],
+  ['frozen object accessor', makeLockedInvalidAccessor(false, Object.freeze), /object accessor/],
+  ['sealed object accessor', makeLockedInvalidAccessor(false, Object.seal), /object accessor/],
+  ['frozen array accessor', makeLockedInvalidAccessor(true, Object.freeze), /array accessor/],
+  ['sealed array accessor', makeLockedInvalidAccessor(true, Object.seal), /array accessor/],
+];
+for (const [label, invalidValue, failurePattern] of lockedInvalidCases) {
+  assert.throws(() => canonicalBytes(invalidValue), failurePattern,
+                label + ' must remain invalid at the root');
+  assert.throws(() => digest(invalidValue), failurePattern,
+                label + ' must never yield a framed digest');
+  for (const outermostArray of [true, false]) {
+    const deepInvalid = buildMixedDepthBoundary(
+      MAX_DEPTH - 1, outermostArray, invalidValue
+    );
+    assert.throws(() => canonicalBytes(deepInvalid), failurePattern,
+                  label + ' must remain invalid at maximum JSON depth');
+    assert.throws(() => digest(deepInvalid), failurePattern,
+                  label + ' must not be digestible at maximum JSON depth');
+  }
+}
+assert.equal(lockedInvalidGetterCalls, 0,
+             'locked accessor getters must never execute during canonicalization');
+
 const negativeCorpus = JSON.parse(
   readFileSync(new URL('../verification/contract-digest-v0-negative.json', import.meta.url), 'utf8')
 );
