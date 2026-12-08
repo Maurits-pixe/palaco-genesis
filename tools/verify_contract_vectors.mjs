@@ -5090,6 +5090,66 @@ for (const [target, key] of [[typeRoot, 'keys'], [typeTail, typeTail.length - 1]
   }
 }
 
+// v298: mutations of a shared array must be accounted for at every occurrence.
+const sharedMutableBoundary = recoveryFixture('legal');
+const sharedMutableRoot = sharedMutableBoundary.candidate;
+const sharedMutableArray = Array.from(mixedScalarShared);
+sharedMutableRoot.a = [sharedMutableArray, sharedMutableArray];
+const sharedMutableTail = sharedMutableRoot.z;
+const sharedMutablePadding = sharedMutableTail[0];
+const sharedMutableOriginalDigest = frameDigest(DOMAIN, numericKeyLength, sharedMutableBoundary.expected);
+const sharedMutableReference = () => Buffer.from(
+  '{"a":' + JSON.stringify([Array.from(sharedMutableArray), Array.from(sharedMutableArray)]) +
+  ',"deep":' + recoveryDeepWire + ',"keys":0,"z":' + JSON.stringify(sharedMutableTail) + '}', 'utf8');
+const checkSharedMutable = (wire, expectedDigest) => {
+  assert.equal(sharedMutableRoot.a[0], sharedMutableArray);
+  assert.equal(sharedMutableRoot.a[1], sharedMutableArray);
+  assert.equal(sharedMutableRoot.z, sharedMutableTail);
+  assert.deepEqual(auditResourceFixture(wire), {
+    nodes: MAX_CANONICAL_NODES, maxDepth: MAX_DEPTH, bytes: MAX_CANONICAL_BYTES,
+  });
+  assert.deepEqual(canonicalBytes(sharedMutableRoot), wire);
+  assert.equal(digest(sharedMutableRoot), expectedDigest);
+};
+checkSharedMutable(sharedMutableBoundary.expected, sharedMutableOriginalDigest);
+try {
+  sharedMutableArray[0] = 1;
+  const wire = sharedMutableReference();
+  const changedDigest = frameDigest(DOMAIN, numericKeyLength, wire);
+  assert.notEqual(changedDigest, sharedMutableOriginalDigest);
+  const expanded = JSON.parse(wire.toString('utf8'));
+  assert.equal(expanded.a[0][0], 1);
+  assert.equal(expanded.a[1][0], 1);
+  checkSharedMutable(wire, changedDigest);
+  sharedMutableArray[0] = 10;
+  assert.deepEqual(auditResourceFixture(sharedMutableReference()), {
+    nodes: MAX_CANONICAL_NODES, maxDepth: MAX_DEPTH, bytes: MAX_CANONICAL_BYTES + 2,
+  });
+  assert.throws(() => canonicalBytes(sharedMutableRoot), /byte budget/);
+  assert.throws(() => digest(sharedMutableRoot), /byte budget/);
+  // Compensate both occurrences' additional byte, not just the first.
+  sharedMutableTail[0] = sharedMutablePadding.slice(0, -2);
+  const compensated = sharedMutableReference();
+  checkSharedMutable(compensated, frameDigest(DOMAIN, numericKeyLength, compensated));
+} finally {
+  sharedMutableArray[0] = 0;
+  sharedMutableTail[0] = sharedMutablePadding;
+}
+checkSharedMutable(sharedMutableBoundary.expected, sharedMutableOriginalDigest);
+try {
+  sharedMutableArray.push(0);
+  sharedMutableTail[0] = sharedMutablePadding.slice(0, -4);
+  assert.deepEqual(auditResourceFixture(sharedMutableReference()), {
+    nodes: MAX_CANONICAL_NODES + 2, maxDepth: MAX_DEPTH, bytes: MAX_CANONICAL_BYTES,
+  });
+  assert.throws(() => canonicalBytes(sharedMutableRoot), /node budget/);
+  assert.throws(() => digest(sharedMutableRoot), /node budget/);
+} finally {
+  sharedMutableArray.pop();
+  sharedMutableTail[0] = sharedMutablePadding;
+}
+checkSharedMutable(sharedMutableBoundary.expected, sharedMutableOriginalDigest);
+
 const negativeCorpus = JSON.parse(
   readFileSync(new URL('../verification/contract-digest-v0-negative.json', import.meta.url), 'utf8')
 );
