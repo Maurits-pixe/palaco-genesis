@@ -5738,13 +5738,19 @@ for (const reverse of [false, true]) {
     // transitions and repeated verification without any intervening change.
     const replayStates = new Set();
     const histories = new Set();
+    // v316: record completed replay checks, never planned coverage.
+    const replayWitnesses = [];
+    const witnessedReplay = (prior, target) => {
+      check(...prior.split('').map(Number));
+      check(...target.split('').map(Number));
+      check(...target.split('').map(Number));
+      replayWitnesses.push(prior + '>' + target);
+    };
     const states = ['000', '001', '010', '011', '100', '101', '110', '111'];
     for (const target of states) {
       const opposite = target.split('').map(bit => bit === '0' ? '1' : '0').join('');
       for (const prior of ['000', '111', opposite]) {
-        check(...prior.split('').map(Number));
-        check(...target.split('').map(Number));
-        check(...target.split('').map(Number));
+        witnessedReplay(prior, target);
         replayStates.add(target);
         histories.add(prior + '>' + target);
       }
@@ -5761,9 +5767,7 @@ for (const reverse of [false, true]) {
       for (const target of states) {
         const pair = prior + '>' + target;
         if (!allPairs.has(pair)) {
-          check(...prior.split('').map(Number));
-          check(...target.split('').map(Number));
-          check(...target.split('').map(Number));
+          witnessedReplay(prior, target);
           allPairs.add(pair);
           addedPairs += 1;
         }
@@ -5776,7 +5780,24 @@ for (const reverse of [false, true]) {
     assert.deepEqual([...allPairs].sort(), states.flatMap(prior =>
       states.map(target => prior + '>' + target)).sort());
     assert.deepEqual(distanceCounts, [8, 24, 24, 8]);
+    // Cross-check execution evidence against an independently enumerated matrix.
+    const expectedWitnesses = [];
+    for (let source = 0; source < 8; source += 1) {
+      for (let target = 0; target < 8; target += 1) {
+        expectedWitnesses.push(source.toString(2).padStart(3, '0') + '>' +
+          target.toString(2).padStart(3, '0'));
+      }
+    }
+    assert.equal(replayWitnesses.length, 66);
+    assert.deepEqual([...new Set(replayWitnesses)].sort(), expectedWitnesses);
+    const duplicates = replayWitnesses.filter((pair, index) =>
+      replayWitnesses.indexOf(pair) !== index).sort();
+    assert.deepEqual(duplicates, ['000>111', '111>000']);
     check(0, 0, 0);
+    // This is an unsigned local execution witness, not release authorization.
+    const witnessBytes = Buffer.from(replayWitnesses.join('\n'), 'utf8');
+    const witnessDigest = createHash('sha256').update(witnessBytes).digest('hex');
+    console.log('RESOURCE-REPLAY-WITNESS v316 completed=66 unique=64 sha256=' + witnessDigest);
 
 
   } finally {
