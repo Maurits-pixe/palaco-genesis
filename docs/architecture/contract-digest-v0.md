@@ -304,6 +304,8 @@ The v251 regression explicitly distinguishes **Unicode scalar order** from JavaS
 
 The v252 regression pins canonical **Unicode scalar order before JSON escaping** for object keys containing U+0000 NUL, U+0009 tab, U+000A newline, ASCII `A`, and astral U+1F680. The expected UTF-8 bytes contain JSON escapes for the control keys, but the canonical member order follows the original code points: NUL, tab, newline, `A`, rocket. Reversed insertion histories must yield byte-identical canonical JSON and equal domain-framed SHA-256 digests, including beneath 63 alternating containers with either outer orientation. It tests review-only canonicalization; GO-13 remains DRAFT/HOLD/DENY.
 
+The v253 regression pins the exact canonical UTF-8 bytes for object keys and string values containing quotation marks, backslashes, unescaped solidus (`/`), U+2028 line separators, and U+2029 paragraph separators. In this profile, quotations and backslashes must use their JSON escapes; solidus and U+2028/U+2029 retain their literal UTF-8 representation. Insertion histories are reversed to test ordering independence, and both forms are nested under 63 alternating containers with each outer orientation. Byte-for-byte canonical representation and domain-framed SHA-256 digest equality must hold. The change adds review-only tests, not runtime authority. GO-13 remains DRAFT/HOLD/DENY.
+
 ## Shared negative interoperability corpus
 
 `verification/contract-digest-v0-negative.json` defines ten invalid
