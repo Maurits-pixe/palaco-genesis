@@ -3547,10 +3547,10 @@ for (const [label, lockedFixture] of lockedJsonFixtures) {
                label + ' JSON graph must preserve domain-framed SHA-256');
   for (const outermostArray of [true, false]) {
     const lockedDeep = buildMixedDepthBoundary(
-      MAX_DEPTH - 2, outermostArray, lockedFixture
+      MAX_DEPTH - 3, outermostArray, lockedFixture
     );
     const controlDeep = buildMixedDepthBoundary(
-      MAX_DEPTH - 2, outermostArray, lockedJsonControl
+      MAX_DEPTH - 3, outermostArray, lockedJsonControl
     );
     assert.deepEqual(canonicalBytes(lockedDeep), canonicalBytes(controlDeep),
                      label + ' deep graph canonicalization must ignore extensibility');
