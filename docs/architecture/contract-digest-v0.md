@@ -370,6 +370,8 @@ The v283 review-only regression combines eight numeric-looking member names, inc
 
 The v284 review-only regression nests two occurrences of an eight-member numeric-key map under numeric outer keys at all three exact resource limits. Mutable and frozen shared maps and independently expanded copies must match explicitly ordered wire bytes and independently framed SHA-256. Three deliberately misordered references isolate outer ordering and each inner occurrence independently, preserving resource coordinates while changing bytes and digest. No production code, limits or authority change. GO-13 remains DRAFT/HOLD/DENY.
 
+The v285 review-only regression places the eight-member numeric-key map at the 64th container level, alternating array and object wrappers in both orientations. Four candidate fixtures must match independently assembled scalar-ordered wire bytes and length-framed SHA-256 at all three exact resource limits. Native integer-index enumeration at the deepest object preserves resource coordinates but must change the reference digest. No production code, limits or authority change. GO-13 remains DRAFT/HOLD/DENY.
+
 ## Shared negative interoperability corpus
 
 `verification/contract-digest-v0-negative.json` defines ten invalid
