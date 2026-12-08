@@ -72,6 +72,7 @@ on:
       - "tools/rfc3161_bilateral_sender_finalization.py"
       - "tools/rfc3161_sender_succession_archive.py"
       - "tools/rfc3161_unique_sender_successor_registry.py"
+      - "tools/rfc3161_successor_cross_registry_checkpoint.py"
       - "tools/sampling_handoff_receipt_ledger.py"
       - "tests/test_review_session_ledger_succession.py"
       - "tests/test_review_session_succession_evidence.py"
@@ -140,6 +141,7 @@ on:
       - "tests/test_rfc3161_bilateral_sender_finalization.py"
       - "tests/test_rfc3161_sender_succession_archive.py"
       - "tests/test_rfc3161_unique_sender_successor_registry.py"
+      - "tests/test_rfc3161_successor_cross_registry_checkpoint.py"
       - ".github/workflows/session-ledger-security.yml"
   workflow_dispatch:
 
@@ -159,7 +161,7 @@ jobs:
           python-version: "3.12"
       - name: Install verifier cryptography dependency
         run: python -m pip install "cryptography>=43,<47"
-      - name: Run v1.7–v8.3 security regressions
+      - name: Run v1.7–v8.4 security regressions
         run: |
           python -m unittest discover -s tests -p 'test_review_session_ledger_succession.py' -v
           python -m unittest discover -s tests -p 'test_review_session_succession_evidence.py' -v
@@ -228,3 +230,4 @@ jobs:
           python -m unittest discover -s tests -p 'test_rfc3161_bilateral_sender_finalization.py' -v
           python -m unittest discover -s tests -p 'test_rfc3161_sender_succession_archive.py' -v
           python -m unittest discover -s tests -p 'test_rfc3161_unique_sender_successor_registry.py' -v
+          python -m unittest discover -s tests -p 'test_rfc3161_successor_cross_registry_checkpoint.py' -v
