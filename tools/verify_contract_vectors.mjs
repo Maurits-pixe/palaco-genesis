@@ -4054,6 +4054,36 @@ for (const lock of [x => x, Object.freeze]) {
   }
 }
 
+// v270: recursively shared acyclic subgraphs expand per occurrence.
+for (const lock of [x => x, Object.freeze]) {
+  const leaf = lock({ text: '🚀'.repeat(4096) + '\n'.repeat(4096) });
+  const pair = lock([leaf, leaf]);
+  const branch = lock({ a: pair, z: pair });
+  const graph = lock([branch, branch]);
+  const expanded = JSON.parse(JSON.stringify(graph));
+  const overhead = Buffer.byteLength(JSON.stringify({ graph: expanded, tail: '' }), 'utf8');
+  const remaining = MAX_CANONICAL_BYTES - overhead;
+  assert.ok(remaining > 0);
+  for (const delta of [-1, 0, 1]) {
+    const tail = 'x'.repeat(remaining + delta);
+    const candidate = { tail, graph };
+    const independent = { graph: expanded, tail };
+    const expected = Buffer.from(JSON.stringify(independent), 'utf8');
+    assert.equal(expected.length, MAX_CANONICAL_BYTES + delta);
+    for (const value of [candidate, independent]) {
+      if (delta > 0) {
+        assert.throws(() => canonicalBytes(value), /byte budget/);
+        assert.throws(() => digest(value), /byte budget/);
+      } else {
+        const length = Buffer.alloc(8);
+        length.writeBigUInt64BE(BigInt(expected.length));
+        assert.deepEqual(canonicalBytes(value), expected);
+        assert.equal(digest(value), frameDigest(DOMAIN, length, expected));
+      }
+    }
+  }
+}
+
 const negativeCorpus = JSON.parse(
   readFileSync(new URL('../verification/contract-digest-v0-negative.json', import.meta.url), 'utf8')
 );
