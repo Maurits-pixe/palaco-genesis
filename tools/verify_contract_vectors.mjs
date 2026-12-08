@@ -5665,13 +5665,43 @@ for (const reverse of [false, true]) {
   };
   check(0, 0, 0);
   try {
-    for (const sequence of [
-      [[1,1,1], [0,1,1], [0,0,1], [0,0,0]],
-      [[1,1,1], [1,0,1], [1,0,0], [0,0,0]],
-      [[1,1,1], [1,1,0], [0,1,0], [0,0,0]],
-    ]) {
-      for (const state of sequence) check(...state);
+    // v312: exhaust all six permutations and certify coverage of all 12
+    // directed single-resource recovery edges in the three-bit state cube.
+    const orders = [
+      [0, 1, 2], [0, 2, 1], [1, 0, 2],
+      [1, 2, 0], [2, 0, 1], [2, 1, 0],
+    ];
+    const visited = new Set();
+    const edges = new Set();
+    const paths = new Set();
+    for (const order of orders) {
+      assert.deepEqual([...order].sort((a, b) => a - b), [0, 1, 2]);
+      const state = [1, 1, 1];
+      const path = [state.join('')];
+      visited.add(path[0]);
+      check(...state);
+      for (const index of order) {
+        const before = state.join('');
+        assert.equal(state[index], 1);
+        state[index] = 0;
+        const after = state.join('');
+        edges.add(before + '>' + after);
+        visited.add(after);
+        path.push(after);
+        check(...state);
+      }
+      assert.equal(state.join(''), '000');
+      paths.add(path.join('>'));
     }
+    assert.equal(paths.size, 6);
+    assert.deepEqual([...visited].sort(), [
+      '000', '001', '010', '011', '100', '101', '110', '111',
+    ]);
+    assert.deepEqual([...edges].sort(), [
+      '001>000', '010>000', '011>001', '011>010',
+      '100>000', '101>001', '101>100', '110>010',
+      '110>100', '111>011', '111>101', '111>110',
+    ]);
   } finally {
     leaf[0] = 'x';
     large.length = tailCount + 2;
