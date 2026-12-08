@@ -284,6 +284,8 @@ The v241 regression extends v240's exact 64-container mixed object/array depth b
 
 The v242 regression extends the exact 64-container mixed object/array boundary to **non-JSON leaf types**, using both outer-container orientations. Undefined, bigint, symbol, function and Date leaves must be rejected for unsupported canonical JSON types. Both an active Proxy and a revoked Proxy must be rejected as noncanonical before inspecting the Proxy; traps for property reads, own keys, descriptors and prototypes must remain uninvoked. These tests complement v241's invalid scalar-value cases and do not imply safety against a runtime compromised before intrinsic capture. GO-13 remains DRAFT/HOLD/DENY.
 
+The v243 correction addresses a regression-helper defect uncovered by the v242 CJSON CI review: the `buildMixedDepthBoundary(..., leaf = 0)` default parameter silently replaced an **explicit** `undefined` test leaf with `0`, creating a false negative in the test itself. The helper now defaults to `0` only when its third argument is omitted (`arguments.length < 3`), preserving explicit `undefined` for the expected fail-closed validation at the maximum nesting depth. The v242 failure was in test fixture construction; the correction does not change the canonical encoder or authorize release. Require independent CI success on the repaired commit before considering the regression validated. GO-13 remains DRAFT/HOLD/DENY.
+
 ## Shared negative interoperability corpus
 
 `verification/contract-digest-v0-negative.json` defines ten invalid
