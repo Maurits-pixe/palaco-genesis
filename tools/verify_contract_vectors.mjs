@@ -3832,6 +3832,51 @@ for (const [label, invalidKey] of lockedKeyBudgetCases) {
 assert.equal(lockedKeyBudgetGetterCalls, 0,
              'locked object key budgets must be enforced before accessors execute');
 
+// Each key can fit the canonical UTF-8 byte limit while their combined
+// JSON-escaped bytes exceed the shared budget. Preflight *all* keys before
+// consulting any descriptors, even when the object has been locked.
+let cumulativeLockedKeyGetterCalls = 0;
+const cumulativeLockedKeyA = '\n'.repeat(300_000) + 'a';
+const cumulativeLockedKeyB = '\n'.repeat(300_000) + 'b';
+assert.ok(intrinsicBufferByteLength(intrinsicJSONStringify(cumulativeLockedKeyA), 'utf8') <
+          MAX_CANONICAL_BYTES,
+          'first escaped key must be individually below the byte budget');
+assert.ok(intrinsicBufferByteLength(intrinsicJSONStringify(cumulativeLockedKeyB), 'utf8') <
+          MAX_CANONICAL_BYTES,
+          'second escaped key must be individually below the byte budget');
+for (const [mode, lock] of lockedKeyBudgetModes) {
+  const value = {};
+  intrinsicDefineProperty(value, 'a', {
+    configurable: true, enumerable: true,
+    get() {
+      cumulativeLockedKeyGetterCalls += 1;
+      throw new Error('cumulative byte-budget accessor unexpectedly executed');
+    },
+  });
+  intrinsicDefineProperty(value, cumulativeLockedKeyA, {
+    configurable: true, enumerable: true, writable: true, value: 0,
+  });
+  intrinsicDefineProperty(value, cumulativeLockedKeyB, {
+    configurable: true, enumerable: true, writable: true, value: 0,
+  });
+  lock(value);
+  assert.throws(() => canonicalBytes(value), /byte budget/,
+                mode + ' cumulative key bytes must fail before accessor inspection');
+  assert.throws(() => digest(value), /byte budget/,
+                mode + ' cumulative key bytes must not enter framed SHA-256');
+  for (const outermostArray of [true, false]) {
+    const deepValue = buildMixedDepthBoundary(
+      MAX_DEPTH - 1, outermostArray, value
+    );
+    assert.throws(() => canonicalBytes(deepValue), /byte budget/,
+                  mode + ' cumulative key bytes must fail at maximum JSON depth');
+    assert.throws(() => digest(deepValue), /byte budget/,
+                  mode + ' cumulative key bytes must not produce a deep digest');
+  }
+}
+assert.equal(cumulativeLockedKeyGetterCalls, 0,
+             'cumulative key-budget preflight must not execute earlier accessors');
+
 const negativeCorpus = JSON.parse(
   readFileSync(new URL('../verification/contract-digest-v0-negative.json', import.meta.url), 'utf8')
 );
