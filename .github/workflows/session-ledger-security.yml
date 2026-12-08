@@ -76,6 +76,7 @@ on:
       - "tools/rfc3161_successor_checkpoint_continuity.py"
       - "tools/rfc3161_compact_successor_revocation.py"
       - "tools/rfc3161_successor_revocation_gate.py"
+      - "tools/rfc3161_runtime_denial_attestation.py"
       - "tools/sampling_handoff_receipt_ledger.py"
       - "tests/test_review_session_ledger_succession.py"
       - "tests/test_review_session_succession_evidence.py"
@@ -148,6 +149,7 @@ on:
       - "tests/test_rfc3161_successor_checkpoint_continuity.py"
       - "tests/test_rfc3161_compact_successor_revocation.py"
       - "tests/test_rfc3161_successor_revocation_gate.py"
+      - "tests/test_rfc3161_runtime_denial_attestation.py"
       - ".github/workflows/session-ledger-security.yml"
   workflow_dispatch:
 
@@ -261,6 +263,9 @@ jobs:
           - suite: rfc3161_successor_revocation_gate
             commands: |
               python -m unittest discover -s tests -p 'test_rfc3161_successor_revocation_gate.py' -v
+          - suite: rfc3161_runtime_denial_attestation
+            commands: |
+              python -m unittest discover -s tests -p 'test_rfc3161_runtime_denial_attestation.py' -v
     steps:
       - uses: actions/checkout@v4
         with:
