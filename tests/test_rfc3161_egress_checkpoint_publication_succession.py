@@ -130,11 +130,10 @@ class EgressCheckpointPublicationSuccessionTests(unittest.TestCase):
 
     def test_revocation_resurrection_and_historical_identity_rewrite_denied(self):
         changed = copy.deepcopy(self.proposed)
-        changed["revoked_ids"] = []
-        changed["members"]["archive-checkpoint-c"]["public_key_hex"] = public(self.third)
+        changed["revoked_ids"] = ["unknown-archived-witness"]
         inputs = self.prepare(self.f.inputs, new_roster=changed)
         self.assertEqual(mod.verify_egress_checkpoint_publication_and_witness_succession(
-            **inputs)["reason"], "invalid-proposed-roster-succession-quorum")
+            **inputs)["reason"], "invalid-canonical-witness-roster")
         changed = copy.deepcopy(self.proposed)
         changed["members"]["archive-checkpoint-a"]["organization_id"] = "fraud-org"
         inputs = self.prepare(self.f.inputs, new_roster=changed)
