@@ -5797,6 +5797,23 @@ for (const reverse of [false, true]) {
     // This is an unsigned local execution witness, not release authorization.
     const witnessBytes = Buffer.from(replayWitnesses.join('\n'), 'utf8');
     const witnessDigest = createHash('sha256').update(witnessBytes).digest('hex');
+    // v317: pin the independently reconstructed ordered UTF-8 witness.
+    const expectedWitnessDigest = 'e1298324a01617b410859bf76907ab6907400dec1bc5b330df7a71a9cb0c82b5';
+    assert.equal(witnessBytes.length, 527);
+    assert.equal(witnessDigest, expectedWitnessDigest);
+    const assertWitnessChanged = (records) => {
+      const altered = Buffer.from(records.join('\n'), 'utf8');
+      assert.notEqual(createHash('sha256').update(altered).digest('hex'), expectedWitnessDigest);
+    };
+    const swapped = [...replayWitnesses];
+    [swapped[0], swapped[1]] = [swapped[1], swapped[0]];
+    assertWitnessChanged(swapped);
+    assertWitnessChanged(replayWitnesses.slice(1));
+    assertWitnessChanged([...replayWitnesses, replayWitnesses[0]]);
+    assertWitnessChanged([...replayWitnesses.slice(0, -1), '111>111']);
+    assert.notEqual(createHash('sha256').update(witnessBytes).update('\n').digest('hex'),
+      expectedWitnessDigest);
+
     console.log('RESOURCE-REPLAY-WITNESS v316 completed=66 unique=64 sha256=' + witnessDigest);
 
 
