@@ -44,6 +44,7 @@ on:
       - "tools/rfc3161_durable_archive_incident_recovery.py"
       - "tools/rfc3161_incident_replica_recovery_continuity.py"
       - "tools/rfc3161_replica_retrieval_recovery_ancestry.py"
+      - "tools/rfc3161_authenticated_replica_recovery_extension.py"
       - "tools/sampling_handoff_receipt_ledger.py"
       - "tests/test_review_session_ledger_succession.py"
       - "tests/test_review_session_succession_evidence.py"
@@ -84,6 +85,7 @@ on:
       - "tests/test_rfc3161_durable_archive_incident_recovery.py"
       - "tests/test_rfc3161_incident_replica_recovery_continuity.py"
       - "tests/test_rfc3161_replica_retrieval_recovery_ancestry.py"
+      - "tests/test_rfc3161_authenticated_replica_recovery_extension.py"
       - ".github/workflows/session-ledger-security.yml"
   workflow_dispatch:
 
@@ -103,7 +105,7 @@ jobs:
           python-version: "3.12"
       - name: Install verifier cryptography dependency
         run: python -m pip install "cryptography>=43,<47"
-      - name: Run v1.7–v5.5 security regressions
+      - name: Run v1.7–v5.6 security regressions
         run: |
           python -m unittest discover -s tests -p 'test_review_session_ledger_succession.py' -v
           python -m unittest discover -s tests -p 'test_review_session_succession_evidence.py' -v
@@ -144,3 +146,4 @@ jobs:
           python -m unittest discover -s tests -p 'test_rfc3161_durable_archive_incident_recovery.py' -v
           python -m unittest discover -s tests -p 'test_rfc3161_incident_replica_recovery_continuity.py' -v
           python -m unittest discover -s tests -p 'test_rfc3161_replica_retrieval_recovery_ancestry.py' -v
+          python -m unittest discover -s tests -p 'test_rfc3161_authenticated_replica_recovery_extension.py' -v
