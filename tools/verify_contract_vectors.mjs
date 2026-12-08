@@ -4803,6 +4803,45 @@ mutableTail.pop();
 mutableTail[0] = originalPadding;
 checkMutableBoundary(mutableBoundary.expected, originalDigest);
 
+// v291: mutate and restore the same graph after depth and cycle rejection.
+const graphBoundary = recoveryFixture('legal');
+const graphRoot = graphBoundary.candidate;
+const graphTail = graphRoot.z;
+const graphDeep = graphRoot.deep;
+const graphPadding = graphTail[0];
+const graphDigest = frameDigest(DOMAIN, numericKeyLength, graphBoundary.expected);
+const checkGraphRestored = () => {
+  assert.equal(graphRoot.z, graphTail);
+  assert.equal(graphRoot.deep, graphDeep);
+  assert.deepEqual(canonicalBytes(graphRoot), graphBoundary.expected);
+  assert.equal(digest(graphRoot), graphDigest);
+};
+checkGraphRestored();
+// Move one scalar node into an extra deep array; wire width stays fixed.
+const graphRemoved = graphTail.pop();
+assert.equal(graphRemoved, 0);
+graphRoot.deep = [graphDeep];
+const graphOverflowWire = recoveryReference('[' + recoveryDeepWire + ']', graphTail);
+assert.deepEqual(auditResourceFixture(graphOverflowWire), {
+  nodes: MAX_CANONICAL_NODES, maxDepth: MAX_DEPTH + 1, bytes: MAX_CANONICAL_BYTES,
+});
+assert.throws(() => canonicalBytes(graphRoot), /nesting depth/);
+assert.throws(() => digest(graphRoot), /nesting depth/);
+graphRoot.deep = graphDeep;
+graphTail.push(graphRemoved);
+checkGraphRestored();
+// Introduce a back-edge without adding a member or increasing array length.
+graphRoot.keys = graphRoot;
+assert.throws(() => canonicalBytes(graphRoot), /cyclic JSON reference/);
+assert.throws(() => digest(graphRoot), /cyclic JSON reference/);
+graphRoot.keys = 0;
+checkGraphRestored();
+graphTail[0] = graphTail;
+assert.throws(() => canonicalBytes(graphRoot), /cyclic JSON reference/);
+assert.throws(() => digest(graphRoot), /cyclic JSON reference/);
+graphTail[0] = graphPadding;
+checkGraphRestored();
+
 const negativeCorpus = JSON.parse(
   readFileSync(new URL('../verification/contract-digest-v0-negative.json', import.meta.url), 'utf8')
 );
