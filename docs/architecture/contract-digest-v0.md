@@ -288,6 +288,8 @@ The v243 correction addresses a regression-helper defect uncovered by the v242 C
 
 The v244 regression locks down the v243 test-fixture correction across container depths **0, 1, 63 and 64** and both outer-container orientations. For each combination, omitting the helper's third argument must generate the same canonical bytes as explicitly passing the valid integer `0`. In contrast, explicitly passing `undefined` must be rejected both by canonical JSON byte serialization and by domain-framed SHA-256 digest computation. These checks ensure that fixture argument substitution cannot silently hide unsupported JSON values at shallow or maximal depth. They are review-only regressions; GO-13 remains DRAFT/HOLD/DENY.
 
+The v245 regression exercises descriptor-safe inspection of **object accessors, array accessors and sparse arrays** at the deepest permitted container layer. A fixture with 63 surrounding alternating object/array containers places the candidate leaf container at depth 63, within the 64-container limit. Both outer orientations must reject object or array accessor data and sparse arrays when generating canonical bytes and when calculating the domain-framed SHA-256 digest. Neither accessor getter may execute; getter invocation is explicitly counted and must remain zero. This verifies fail-closed data-shape inspection without conflating the result with a nesting-depth violation. The checks are review-only and retain GO-13 DRAFT/HOLD/DENY.
+
 ## Shared negative interoperability corpus
 
 `verification/contract-digest-v0-negative.json` defines ten invalid
