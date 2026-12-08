@@ -378,6 +378,8 @@ The v287 review-only regression compares 99,999, 100,000 and 100,001 nodes at ex
 
 The v288 review-only regression compares 1,048,575, 1,048,576 and 1,048,577 canonical reference bytes at exactly 100,000 nodes and 64 containers, in both alternating-wrapper orientations. Three-, four- and five-byte ASCII/supplementary-plane suffixes change wire width without changing node count. Four legal fixtures must match explicit numeric-key wire ordering and independently length-framed SHA-256; two excessive-byte fixtures must reject encoding and digest specifically for byte budget. No production code, limits or authority change. GO-13 remains DRAFT/HOLD/DENY.
 
+The v289 review-only regression interleaves independently audited depth, node and wire-byte overflow fixtures with repeated verification of the same legal triple-limit payload. After each rejected encoding and each rejected digest invocation, both canonical bytes and independently framed SHA-256 must recover to the exact reference result. Seven legal verification pairs and six expected rejection calls exercise invocation-local budget isolation with shared references. No production code, limits or authority change. GO-13 remains DRAFT/HOLD/DENY.
+
 ## Shared negative interoperability corpus
 
 `verification/contract-digest-v0-negative.json` defines ten invalid
