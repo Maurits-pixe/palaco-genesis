@@ -5374,7 +5374,13 @@ for (const reverse of [false, true]) {
     assert.equal(roots[0].a, leaf);
     assert.equal(roots[1].a, shared);
     assert.equal(shared[0], leaf);
-    assert.equal(canonicalBytes(roots[index]), expected);
+    // v306: compare byte content, not the identity of separately allocated buffers.
+    const actual = canonicalBytes(roots[index]);
+    assert.notEqual(actual, expected);
+    assert.deepEqual(actual, expected);
+    const different = Buffer.from(expected);
+    different[0] ^= 1;
+    assert.notDeepEqual(actual, different);
     assert.equal(digest(roots[index]), frameDigest(DOMAIN, length, expected));
   };
   const order = reverse ? [1, 0] : [0, 1];
