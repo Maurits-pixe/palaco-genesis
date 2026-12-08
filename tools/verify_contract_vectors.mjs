@@ -5816,6 +5816,36 @@ for (const reverse of [false, true]) {
 
     console.log('RESOURCE-REPLAY-WITNESS v316 completed=66 unique=64 sha256=' + witnessDigest);
 
+    // v318: versioned domain separation and explicit uint64 big-endian length binding.
+    const replayDomain = Buffer.from('PALACO-RESOURCE-REPLAY-WITNESS-v1\0', 'utf8');
+    const replayLength = Buffer.alloc(8);
+    replayLength.writeBigUInt64BE(BigInt(witnessBytes.length));
+    const replayFrameDigest = (domain, length, payload) =>
+      createHash('sha256').update(domain).update(length).update(payload).digest('hex');
+    const boundWitnessDigest = replayFrameDigest(replayDomain, replayLength, witnessBytes);
+    const expectedBoundWitness = '38f46813799b25aa6b7a400b351957fc0f836039bfee5f44479c7ee274584526';
+    assert.equal(replayDomain.length, 34);
+    assert.equal(replayLength.toString('hex'), '000000000000020f');
+    assert.equal(boundWitnessDigest, expectedBoundWitness);
+    assert.notEqual(boundWitnessDigest, witnessDigest);
+    const wrongLength = Buffer.alloc(8);
+    wrongLength.writeBigUInt64BE(BigInt(witnessBytes.length + 1));
+    const littleEndianLength = Buffer.alloc(8);
+    littleEndianLength.writeBigUInt64LE(BigInt(witnessBytes.length));
+    for (const [domain, length, payload] of [
+      [Buffer.from('PALACO-RESOURCE-REPLAY-WITNESS-v2\0'), replayLength, witnessBytes],
+      [replayDomain.subarray(0, -1), replayLength, witnessBytes],
+      [Buffer.alloc(0), replayLength, witnessBytes],
+      [replayDomain, wrongLength, witnessBytes],
+      [replayDomain, littleEndianLength, witnessBytes],
+      [replayDomain, Buffer.alloc(0), witnessBytes],
+      [replayDomain, replayLength, Buffer.from(swapped.join('\n'), 'utf8')],
+    ]) {
+      assert.notEqual(replayFrameDigest(domain, length, payload), expectedBoundWitness);
+    }
+    console.log('RESOURCE-REPLAY-WITNESS v318 domain=v1 bytes=527 sha256=' + boundWitnessDigest);
+
+
 
   } finally {
     leaf[0] = 'x';
