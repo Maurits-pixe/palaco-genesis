@@ -105,7 +105,7 @@ def _compare(a,b):
             "retired_organizations":orgs}
 
 
-def _proposal(path,left,right,witnesses,witness_pin,nonce):
+def _proposal(path,left,right,witnesses,witness_pin,nonce,*,include_context=False):
     _separate(path,left,right)
     p=_policy(left["source"])
     if registry._canonical(p)!=registry._canonical(_policy(right["source"])):
@@ -127,6 +127,10 @@ def _proposal(path,left,right,witnesses,witness_pin,nonce):
            "policy_sha256":hashlib.sha256(registry._canonical(p)).hexdigest(),
            "views":views,**comparison,"federation_roster_sha256":witness_pin,
            "challenge_sha256":nonce,"authorization_granted":False,"quarantine_required":True}
+    if include_context:
+        return claim,keys,orgs,{"ids":ids,"keys":keys,"orgs":orgs,"used":used,
+                               "rotation":[{i:v[0] for i,v in x[1].items()} for x in (a,b)],
+                               "review":[x[2] for x in (a,b)]}
     return claim,keys,orgs
 
 
