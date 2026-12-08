@@ -5359,6 +5359,44 @@ for (const arrayFirst of [true, false]) {
   }
 }
 
+// v305: distinct roots sharing a mutable leaf must revalidate every occurrence.
+for (const reverse of [false, true]) {
+  const leaf = { ref: 0 };
+  const shared = [leaf];
+  const roots = [{ a: leaf }, { a: shared }];
+  const verify = (index, digit) => {
+    const expected = Buffer.from(index === 0
+      ? '{"a":{"ref":' + digit + '}}'
+      : '{"a":[{"ref":' + digit + '}]}', 'utf8');
+    const length = Buffer.from(index === 0
+      ? '000000000000000f' : '0000000000000011', 'hex');
+    assert.equal(expected.length, index === 0 ? 15 : 17);
+    assert.equal(roots[0].a, leaf);
+    assert.equal(roots[1].a, shared);
+    assert.equal(shared[0], leaf);
+    assert.equal(canonicalBytes(roots[index]), expected);
+    assert.equal(digest(roots[index]), frameDigest(DOMAIN, length, expected));
+  };
+  const order = reverse ? [1, 0] : [0, 1];
+  for (const index of order) verify(index, 0);
+  try {
+    leaf.ref = 1;
+    for (const index of order) verify(index, 1);
+    for (const ancestor of [roots[0], roots[1], shared]) {
+      leaf.ref = ancestor;
+      for (const index of order) {
+        assert.throws(() => canonicalBytes(roots[index]), /cyclic JSON reference/);
+        assert.throws(() => digest(roots[index]), /cyclic JSON reference/);
+      }
+      leaf.ref = 1;
+      for (const index of order) verify(index, 1);
+    }
+  } finally {
+    leaf.ref = 0;
+  }
+  for (const index of order) verify(index, 0);
+}
+
 const negativeCorpus = JSON.parse(
   readFileSync(new URL('../verification/contract-digest-v0-negative.json', import.meta.url), 'utf8')
 );
