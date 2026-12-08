@@ -3009,8 +3009,10 @@ assert.throws(() => canonicalBytes({
 // A mixed object/array nesting chain must enforce the same depth limit
 // regardless of its outermost container. Exactly 64 nested containers are
 // valid; a 65th must fail before any node or byte budget is exhausted.
-function buildMixedDepthBoundary(containerCount, outermostArray, leaf = 0) {
-  let value = leaf;
+function buildMixedDepthBoundary(containerCount, outermostArray, leaf) {
+  // Preserve explicit undefined as an invalid leaf instead of triggering
+  // JavaScript's default-parameter substitution. Only omission defaults to 0.
+  let value = arguments.length < 3 ? 0 : leaf;
   for (let i = 0; i < containerCount; i += 1) {
     const makeArray = outermostArray ? (i % 2 === (containerCount - 1) % 2)
                                      : (i % 2 !== (containerCount - 1) % 2);
