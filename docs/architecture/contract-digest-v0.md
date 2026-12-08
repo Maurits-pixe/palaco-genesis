@@ -368,6 +368,8 @@ The v282 review-only regression combines eight member names with empty and share
 
 The v283 review-only regression combines eight numeric-looking member names, including leading-zero, negative and array-index boundary names, at all three exact resource limits. The reference wire member list is explicitly assembled in scalar order rather than relying on JavaScript object enumeration. Three insertion orders must match that reference and independently framed SHA-256; native JSON enumeration retains the same audited resource coordinates but must produce different bytes and digest. No production code, limits or authority change. GO-13 remains DRAFT/HOLD/DENY.
 
+The v284 review-only regression nests two occurrences of an eight-member numeric-key map under numeric outer keys at all three exact resource limits. Mutable and frozen shared maps and independently expanded copies must match explicitly ordered wire bytes and independently framed SHA-256. Three deliberately misordered references isolate outer ordering and each inner occurrence independently, preserving resource coordinates while changing bytes and digest. No production code, limits or authority change. GO-13 remains DRAFT/HOLD/DENY.
+
 ## Shared negative interoperability corpus
 
 `verification/contract-digest-v0-negative.json` defines ten invalid
