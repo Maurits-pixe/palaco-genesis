@@ -374,6 +374,8 @@ The v285 review-only regression places the eight-member numeric-key map at the 6
 
 The v286 review-only regression compares depth 64 and 65 with exactly 100,000 nodes and 1,048,576 canonical reference bytes in both alternating-wrapper orientations. An extra array wrapper is compensated by removing one tail scalar and independently adjusting padding. Legal fixtures must match explicit numeric-key wire ordering and framed SHA-256; excessive-depth fixtures must reject encoding and digest specifically for nesting depth. No production code, limits or authority change. GO-13 remains DRAFT/HOLD/DENY.
 
+The v287 review-only regression compares 99,999, 100,000 and 100,001 nodes at exactly 64 containers and 1,048,576 canonical reference bytes, in both alternating-wrapper orientations. Tail scalar counts and independently adjusted padding isolate the node budget. Four legal fixtures must match explicit numeric-key wire ordering and framed SHA-256; two excessive-node fixtures must reject encoding and digest specifically for node budget. No production code, limits or authority change. GO-13 remains DRAFT/HOLD/DENY.
+
 ## Shared negative interoperability corpus
 
 `verification/contract-digest-v0-negative.json` defines ten invalid
