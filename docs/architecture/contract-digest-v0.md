@@ -324,6 +324,8 @@ The v260 regression distinguishes **canonical dense array indices** from pseudo-
 
 The v261 regression targets **balanced own-key count substitution** in canonical JSON arrays. A sparse array can carry an extra pseudo-index `01` so that `Reflect.ownKeys` has exactly `length + 1` members, passing a naïve aggregate-count gate while still lacking an actual index descriptor. A second fixture combines an own accessor at index 1, an absent index 2, and an extra `-0` property to preserve the same misleading count. Both must fail closed on their specific missing-index/accessor paths, and no getter may execute. Each case is tested after freeze, seal, and preventExtensions at the root and beneath 63 alternating containers with either outer orientation. The existing per-index descriptor validation remains mandatory; the review-only test grants no execution authority. GO-13 remains DRAFT/HOLD/DENY.
 
+The v262 regression verifies **array-length node-budget preflight before indexed descriptor inspection**. A declared array length of 100,001 or the maximum valid JavaScript array length 4,294,967,295 must fail with a node-budget error before attempting to enumerate or encode array elements. Each oversized array carries an executable getter at index 0, and the getter-call counter must remain zero. The six cases (two lengths across freeze, seal and preventExtensions) are tested at the root and beneath 63 alternating containers with each outer orientation, for both canonical UTF-8 bytes and domain-framed SHA-256 digest computation. The runtime encoder and resource limits are unchanged; GO-13 remains DRAFT/HOLD/DENY.
+
 ## Shared negative interoperability corpus
 
 `verification/contract-digest-v0-negative.json` defines ten invalid
