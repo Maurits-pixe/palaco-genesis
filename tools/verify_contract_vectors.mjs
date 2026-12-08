@@ -5403,6 +5403,53 @@ for (const reverse of [false, true]) {
   for (const index of order) verify(index, 0);
 }
 
+// v307: a shared leaf must obey each root's independent depth budget.
+for (const outermostArray of [true, false]) {
+  const leaf = { ref: 0 };
+  const shallow = { a: leaf };
+  const deep = buildMixedDepthBoundary(MAX_DEPTH - 1, outermostArray, leaf);
+  const reference = (wrappers, digit, arrayRoot) => {
+    let wire = '{"ref":' + digit + '}';
+    for (let i = 0; i < wrappers; i += 1) {
+      const isArray = (i % 2 === (wrappers - 1) % 2) === arrayRoot;
+      wire = isArray ? '[' + wire + ']' : '{"child":' + wire + '}';
+    }
+    return Buffer.from(wire, 'utf8');
+  };
+  const verify = (candidate, expected, depth) => {
+    assert.equal(auditResourceFixture(expected).maxDepth, depth);
+    const length = Buffer.alloc(8);
+    length.writeBigUInt64BE(BigInt(expected.length));
+    assert.deepEqual(canonicalBytes(candidate), expected);
+    assert.equal(digest(candidate), frameDigest(DOMAIN, length, expected));
+  };
+  const shallowWire = Buffer.from('{"a":{"ref":0}}', 'utf8');
+  const deepWire = reference(MAX_DEPTH - 1, 0, outermostArray);
+  verify(shallow, shallowWire, 2);
+  verify(deep, deepWire, MAX_DEPTH);
+  const overflow = [deep];
+  const overflowWire = Buffer.concat([Buffer.from('['), deepWire, Buffer.from(']')]);
+  assert.equal(auditResourceFixture(overflowWire).maxDepth, MAX_DEPTH + 1);
+  assert.throws(() => canonicalBytes(overflow), /nesting depth/);
+  verify(shallow, shallowWire, 2);
+  assert.throws(() => digest(overflow), /nesting depth/);
+  verify(deep, deepWire, MAX_DEPTH);
+  try {
+    leaf.ref = [0];
+    const changedShallow = Buffer.from('{"a":{"ref":[0]}}', 'utf8');
+    const changedDeep = Buffer.from(deepWire.toString('utf8').replace('{"ref":0}', '{"ref":[0]}'), 'utf8');
+    assert.equal(auditResourceFixture(changedDeep).maxDepth, MAX_DEPTH + 1);
+    verify(shallow, changedShallow, 3);
+    assert.throws(() => digest(deep), /nesting depth/);
+    assert.throws(() => canonicalBytes(deep), /nesting depth/);
+    verify(shallow, changedShallow, 3);
+  } finally {
+    leaf.ref = 0;
+  }
+  verify(deep, deepWire, MAX_DEPTH);
+  verify(shallow, shallowWire, 2);
+}
+
 const negativeCorpus = JSON.parse(
   readFileSync(new URL('../verification/contract-digest-v0-negative.json', import.meta.url), 'utf8')
 );
