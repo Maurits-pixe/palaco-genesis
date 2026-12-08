@@ -306,6 +306,8 @@ The v252 regression pins canonical **Unicode scalar order before JSON escaping**
 
 The v253 regression pins the exact canonical UTF-8 bytes for object keys and string values containing quotation marks, backslashes, unescaped solidus (`/`), U+2028 line separators, and U+2029 paragraph separators. In this profile, quotations and backslashes must use their JSON escapes; solidus and U+2028/U+2029 retain their literal UTF-8 representation. Insertion histories are reversed to test ordering independence, and both forms are nested under 63 alternating containers with each outer orientation. Byte-for-byte canonical representation and domain-framed SHA-256 digest equality must hold. The change adds review-only tests, not runtime authority. GO-13 remains DRAFT/HOLD/DENY.
 
+The v254 regression extends reserved JavaScript property-name handling to the deepest supported object depth. Two independently parsed JSON objects with reversed member insertion histories contain own data fields `__proto__`, `constructor`, `prototype`, and `z`, and must yield the exact expected canonical UTF-8 bytes in Unicode key order. Embedding the objects beneath 63 alternating containers with either outer orientation must preserve byte and domain-framed SHA-256 digest equality. The parsed `__proto__` member must remain an own field, while the actual prototype stays `Object.prototype` and a `polluted` property never appears on ordinary objects. The regression does not change the encoder or grant authority; GO-13 remains DRAFT/HOLD/DENY.
+
 ## Shared negative interoperability corpus
 
 `verification/contract-digest-v0-negative.json` defines ten invalid
