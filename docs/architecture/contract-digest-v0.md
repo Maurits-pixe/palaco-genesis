@@ -356,6 +356,8 @@ The v276 review-only regression independently audits all 27 expanded v275 fixtur
 
 The v277 review-only regression calibrates the independent fixture audit against seven pinned JSON representations. ASCII, astral Unicode and escaped newline substitutions isolate wire-byte changes; additional scalar and container mutations independently vary node count and maximum depth. A same-length ASCII substitution preserves all three resource measurements but must change the independently framed SHA-256 digest. The audit measures resources, not content identity. No production code, limits or authority change. GO-13 remains DRAFT/HOLD/DENY.
 
+The v278 review-only regression constructs four distinct canonical payloads at the simultaneous limits of 100,000 nodes, 64 containers and 1,048,576 UTF-8 bytes. Four-byte suffix substitutions (two ASCII sequences and two supplementary-plane scalars) preserve all independently audited resource coordinates while changing content. Each payload must match independently serialized canonical-order bytes and SHA-256 framed with the pinned eight-byte length; all four digests must differ. No production code, limits or authority change. GO-13 remains DRAFT/HOLD/DENY.
+
 ## Shared negative interoperability corpus
 
 `verification/contract-digest-v0-negative.json` defines ten invalid
