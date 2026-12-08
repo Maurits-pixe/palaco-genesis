@@ -4489,6 +4489,42 @@ const prefixWrong = prefixReference(Object.fromEntries([
 assert.deepEqual(auditResourceFixture(prefixWrong), auditResourceFixture(prefixExpected));
 assert.notEqual(frameDigest(DOMAIN, prefixLength, prefixWrong), prefixDigest);
 
+// v283: integer-index enumeration must not override canonical scalar order.
+const numericKeyEntries = [
+  ['-1', 0], ['0', 1], ['00', 2], ['1', 3],
+  ['10', 4], ['2', 5], ['4294967294', 6], ['4294967295', 7],
+];
+// JSON.stringify(object) reorders integer-index keys. Build the reference
+// member list explicitly instead, without relying on the verifier's sorter.
+const numericKeyWire = '{' + numericKeyEntries.map(([key, value]) =>
+  JSON.stringify(key) + ':' + JSON.stringify(value)).join(',') + '}';
+const numericKeyReference = (wire, z) => Buffer.from(
+  '{"a":' + JSON.stringify([Array.from(mixedScalarShared), Array.from(mixedScalarShared)]) +
+  ',"deep":' + JSON.stringify(exactMutationDeep) +
+  ',"keys":' + wire + ',"z":' + JSON.stringify(z) + '}', 'utf8');
+const numericKeyPadding = MAX_CANONICAL_BYTES -
+  numericKeyReference(numericKeyWire, ['', ...prefixTail]).length;
+assert.ok(numericKeyPadding > 0);
+const numericKeyZ = ['x'.repeat(numericKeyPadding), ...prefixTail];
+const numericKeyExpected = numericKeyReference(numericKeyWire, numericKeyZ);
+assert.deepEqual(auditResourceFixture(numericKeyExpected), {
+  nodes: MAX_CANONICAL_NODES, maxDepth: MAX_DEPTH, bytes: MAX_CANONICAL_BYTES,
+});
+const numericKeyLength = Buffer.from('0000000000100000', 'hex');
+const numericKeyDigest = frameDigest(DOMAIN, numericKeyLength, numericKeyExpected);
+for (const entries of [numericKeyEntries, [...numericKeyEntries].reverse(),
+  [...numericKeyEntries.slice(4), ...numericKeyEntries.slice(0, 4)]]) {
+  const keys = Object.fromEntries(entries);
+  const candidate = { z: numericKeyZ, keys, deep: exactMutationDeep,
+    a: [mixedScalarShared, mixedScalarShared] };
+  assert.deepEqual(canonicalBytes(candidate), numericKeyExpected);
+  assert.equal(digest(candidate), numericKeyDigest);
+  const enumerated = numericKeyReference(JSON.stringify(keys), numericKeyZ);
+  assert.deepEqual(auditResourceFixture(enumerated), auditResourceFixture(numericKeyExpected));
+  assert.notDeepEqual(enumerated, numericKeyExpected);
+  assert.notEqual(frameDigest(DOMAIN, numericKeyLength, enumerated), numericKeyDigest);
+}
+
 const negativeCorpus = JSON.parse(
   readFileSync(new URL('../verification/contract-digest-v0-negative.json', import.meta.url), 'utf8')
 );
