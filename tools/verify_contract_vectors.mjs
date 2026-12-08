@@ -5611,6 +5611,77 @@ for (const reverse of [false, true]) {
   }
 }
 
+// v311: simultaneous resource overflow must remain rejected until every limit is restored.
+{
+  const leaf = ['x'];
+  const small = [leaf];
+  const wrappers = MAX_DEPTH - 2;
+  let deep = leaf;
+  for (let i = 0; i < wrappers; i += 1) deep = [deep];
+  const tailCount = MAX_CANONICAL_NODES - wrappers - 4;
+  const large = [deep, '', ...Array(tailCount).fill(0)];
+  const reference = (wire, padding, count) => Buffer.from(
+    '[' + '['.repeat(wrappers) + wire + ']'.repeat(wrappers) +
+    ',"' + padding + '"' + ',0'.repeat(count) + ']', 'utf8');
+  const padding = 'p'.repeat(MAX_CANONICAL_BYTES - reference('["x"]', '', tailCount).length);
+  large[1] = padding;
+  const baseline = reference('["x"]', padding, tailCount);
+  const verify = (candidate, expected) => {
+    const length = Buffer.alloc(8);
+    length.writeBigUInt64BE(BigInt(expected.length));
+    assert.deepEqual(canonicalBytes(candidate), expected);
+    assert.equal(digest(candidate), frameDigest(DOMAIN, length, expected));
+  };
+  const check = (d, n, b) => {
+    // All eight states have independently compensated resource counts.
+    leaf[0] = d ? ['x'] : 'x';
+    large.length = tailCount + 2;
+    large.fill(0, 2);
+    if (n && !d) large.push(0);
+    if (!n && d) large.pop();
+    large[1] = padding.slice(0, padding.length - 2 * n + b);
+    if (b && !n) large[1] = padding + 'p';
+    const wire = d ? '[["x"]]' : '["x"]';
+    const expected = reference(wire, large[1], large.length - 2);
+    assert.deepEqual(auditResourceFixture(expected), {
+      nodes: MAX_CANONICAL_NODES + n,
+      maxDepth: MAX_DEPTH + d,
+      bytes: MAX_CANONICAL_BYTES + b,
+    });
+    const smallWire = Buffer.from('[' + wire + ']', 'utf8');
+    verify(small, smallWire);
+    if (d || n || b) {
+      // Do not impose an error precedence for simultaneous violations.
+      const reason = new RegExp([d && 'nesting depth', n && 'node budget',
+        b && 'byte budget'].filter(Boolean).join('|'));
+      assert.throws(() => canonicalBytes(large), reason);
+      verify(small, smallWire);
+      assert.throws(() => digest(large), reason);
+      verify(small, smallWire);
+    } else {
+      assert.deepEqual(expected, baseline);
+      verify(large, baseline);
+    }
+  };
+  check(0, 0, 0);
+  try {
+    for (const sequence of [
+      [[1,1,1], [0,1,1], [0,0,1], [0,0,0]],
+      [[1,1,1], [1,0,1], [1,0,0], [0,0,0]],
+      [[1,1,1], [1,1,0], [0,1,0], [0,0,0]],
+    ]) {
+      for (const state of sequence) check(...state);
+    }
+  } finally {
+    leaf[0] = 'x';
+    large.length = tailCount + 2;
+    large.fill(0, 2);
+    large[1] = padding;
+  }
+  verify(large, baseline);
+  verify(small, Buffer.from('[["x"]]', 'utf8'));
+}
+
 const negativeCorpus = JSON.parse(
   readFileSync(new URL('../verification/contract-digest-v0-negative.json', import.meta.url), 'utf8')
 );
