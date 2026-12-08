@@ -4642,6 +4642,41 @@ for (const outermostArray of [true, false]) {
   }
 }
 
+// v287: isolate node overflow at fixed maximum depth and wire length.
+for (const outermostArray of [true, false]) {
+  const wrappers = MAX_DEPTH - 2;
+  const leaf = Object.freeze(Object.fromEntries(numericKeyEntries));
+  const deep = buildMixedDepthBoundary(wrappers, outermostArray, leaf);
+  let deepWire = numericKeyWire;
+  for (let i = 0; i < wrappers; i += 1) {
+    const array = outermostArray ? i % 2 === (wrappers - 1) % 2
+                                 : i % 2 !== (wrappers - 1) % 2;
+    deepWire = array ? '[' + deepWire + ']' : '{"child":' + deepWire + '}';
+  }
+  for (const delta of [-1, 0, 1]) {
+    const tail = [...prefixTail, ...Array(1 + delta).fill(0)];
+    const reference = z => Buffer.from(
+      '{"a":' + JSON.stringify([Array.from(mixedScalarShared), Array.from(mixedScalarShared)]) +
+      ',"deep":' + deepWire + ',"keys":0,"z":' + JSON.stringify(z) + '}', 'utf8');
+    const padding = MAX_CANONICAL_BYTES - reference(['', ...tail]).length;
+    assert.ok(padding > 0);
+    const z = ['x'.repeat(padding), ...tail];
+    const expected = reference(z);
+    assert.deepEqual(auditResourceFixture(expected), {
+      nodes: MAX_CANONICAL_NODES + delta, maxDepth: MAX_DEPTH,
+      bytes: MAX_CANONICAL_BYTES,
+    });
+    const candidate = { z, keys: 0, deep, a: [mixedScalarShared, mixedScalarShared] };
+    if (delta > 0) {
+      assert.throws(() => canonicalBytes(candidate), /node budget/);
+      assert.throws(() => digest(candidate), /node budget/);
+    } else {
+      assert.deepEqual(canonicalBytes(candidate), expected);
+      assert.equal(digest(candidate), frameDigest(DOMAIN, numericKeyLength, expected));
+    }
+  }
+}
+
 const negativeCorpus = JSON.parse(
   readFileSync(new URL('../verification/contract-digest-v0-negative.json', import.meta.url), 'utf8')
 );
