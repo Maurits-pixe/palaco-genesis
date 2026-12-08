@@ -5702,6 +5702,39 @@ for (const reverse of [false, true]) {
       '100>000', '101>001', '101>100', '110>010',
       '110>100', '111>011', '111>101', '111>110',
     ]);
+    // v313: verify every reverse edge, including renewed violations after
+    // successful recovery, without replacing the shared root identities.
+    const reverseEdges = new Set();
+    const reversePaths = new Set();
+    for (const order of orders) {
+      const state = [0, 0, 0];
+      const path = [state.join('')];
+      check(...state);
+      for (const index of order) {
+        const before = state.join('');
+        assert.equal(state[index], 0);
+        state[index] = 1;
+        const after = state.join('');
+        reverseEdges.add(before + '>' + after);
+        path.push(after);
+        check(...state);
+      }
+      assert.equal(state.join(''), '111');
+      reversePaths.add(path.join('>'));
+      // Recover through the same intermediate states in reverse order.
+      for (const index of [...order].reverse()) {
+        state[index] = 0;
+        check(...state);
+      }
+      assert.equal(state.join(''), '000');
+    }
+    assert.equal(reversePaths.size, 6);
+    assert.deepEqual([...reverseEdges].sort(), [...edges].map(edge => {
+      const [from, to] = edge.split('>');
+      return to + '>' + from;
+    }).sort());
+    assert.equal(new Set([...edges, ...reverseEdges]).size, 24);
+
   } finally {
     leaf[0] = 'x';
     large.length = tailCount + 2;
