@@ -5234,6 +5234,44 @@ for (const shallowFirst of [true, false]) {
   checkRestored();
 }
 
+// v302: mixed object-array paths must distinguish aliases from active ancestors.
+for (const arrayFirst of [true, false]) {
+  const leaf = { ref: 0 };
+  const shared = [leaf];
+  const root = arrayFirst ? { a: shared, z: leaf } : { a: leaf, z: shared };
+  const expected = Buffer.from(arrayFirst
+    ? '{"a":[{"ref":0}],"z":{"ref":0}}'
+    : '{"a":{"ref":0},"z":[{"ref":0}]}', 'utf8');
+  const expectedLength = Buffer.from('000000000000001f', 'hex');
+  assert.equal(expected.length, 31);
+  const expectedDigest = frameDigest(DOMAIN, expectedLength, expected);
+  const verifyRestored = () => {
+    assert.equal(shared[0], leaf);
+    assert.equal(leaf.ref, 0);
+    assert.deepEqual(canonicalBytes(root), expected);
+    assert.equal(digest(root), expectedDigest);
+  };
+  verifyRestored();
+  for (const ancestor of [shared, root]) {
+    try {
+      leaf.ref = ancestor;
+      assert.throws(() => canonicalBytes(root), /cyclic JSON reference/);
+      assert.throws(() => digest(root), /cyclic JSON reference/);
+    } finally {
+      leaf.ref = 0;
+    }
+    verifyRestored();
+  }
+  try {
+    shared[0] = shared;
+    assert.throws(() => canonicalBytes(root), /cyclic JSON reference/);
+    assert.throws(() => digest(root), /cyclic JSON reference/);
+  } finally {
+    shared[0] = leaf;
+  }
+  verifyRestored();
+}
+
 const negativeCorpus = JSON.parse(
   readFileSync(new URL('../verification/contract-digest-v0-negative.json', import.meta.url), 'utf8')
 );
