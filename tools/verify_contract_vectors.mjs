@@ -4378,6 +4378,36 @@ for (const key of ['aaaa', 'zzzz', '🚀', '𝄞']) {
 }
 assert.equal(exactKeyDigests.size, 4);
 
+// v280: scalar ordering precedes escaping, even at all three resource limits.
+const exactEscapedKeyDigests = new Set();
+for (const [key, beforeAscii] of [
+  ['\n\n', true], ['\t\t', true], ['🚀', false], ['\uE000a', false],
+]) {
+  assert.equal(Buffer.byteLength(JSON.stringify(key), 'utf8') - 2, 4);
+  const z = ['x'.repeat(exactMutationPadding - 3), ...exactMutationTail];
+  const sharedPair = [exactMutationShared, exactMutationShared];
+  const expandedPair = [Array.from(exactMutationShared), Array.from(exactMutationShared)];
+  const ordered = beforeAscii
+    ? { [key]: expandedPair, deep: exactMutationDeep, z }
+    : { deep: exactMutationDeep, z, [key]: expandedPair };
+  const expected = Buffer.from(JSON.stringify(ordered), 'utf8');
+  assert.deepEqual(auditResourceFixture(expected), {
+    nodes: MAX_CANONICAL_NODES, maxDepth: MAX_DEPTH, bytes: MAX_CANONICAL_BYTES,
+  });
+  const length = Buffer.from('0000000000100000', 'hex');
+  const referenceDigest = frameDigest(DOMAIN, length, expected);
+  for (const candidate of [
+    { z, deep: exactMutationDeep, [key]: sharedPair },
+    { [key]: sharedPair, deep: exactMutationDeep, z },
+  ]) {
+    assert.deepEqual(canonicalBytes(candidate), expected);
+    assert.equal(digest(candidate), referenceDigest);
+  }
+  assert.ok(!exactEscapedKeyDigests.has(referenceDigest));
+  exactEscapedKeyDigests.add(referenceDigest);
+}
+assert.equal(exactEscapedKeyDigests.size, 4);
+
 const negativeCorpus = JSON.parse(
   readFileSync(new URL('../verification/contract-digest-v0-negative.json', import.meta.url), 'utf8')
 );
