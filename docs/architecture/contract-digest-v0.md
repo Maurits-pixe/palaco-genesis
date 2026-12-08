@@ -360,6 +360,8 @@ The v278 review-only regression constructs four distinct canonical payloads at t
 
 The v279 review-only regression replaces a root member name with four distinct four-byte UTF-8 keys: two ASCII sequences and two supplementary-plane scalars. Padding compensates for the three additional key bytes relative to v278. Each fixture retains independently audited totals of 100,000 nodes, 64 containers and 1,048,576 bytes. Explicitly ordered independent copies and shared-reference candidates must match canonical bytes and independently length-framed SHA-256, with four distinct digests. No production code, limits or authority change. GO-13 remains DRAFT/HOLD/DENY.
 
+The v280 review-only regression compares double newline, double tab, supplementary-plane and private-use-plus-ASCII member names, each occupying four bytes after JSON escaping and excluding quotation marks. Explicit reference ordering places control-character keys before ASCII members and the other keys after them. Two insertion orders per variant must match independently audited triple-limit payloads and independently framed SHA-256; four distinct digests are required. No production code, limits or authority change. GO-13 remains DRAFT/HOLD/DENY.
+
 ## Shared negative interoperability corpus
 
 `verification/contract-digest-v0-negative.json` defines ten invalid
