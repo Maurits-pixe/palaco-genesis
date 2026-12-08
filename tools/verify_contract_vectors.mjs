@@ -5496,6 +5496,52 @@ for (const reverse of [false, true]) {
   for (const index of reverse ? [0, 1] : [1, 0]) verifyCrossRootNodes(...valid[index]);
 }
 
+// v309: shared references must obey independent root byte budgets.
+const crossRootByteLeaf = ['x'];
+const crossRootByteSmall = [crossRootByteLeaf];
+const crossRootBytePadding = 'p'.repeat(MAX_CANONICAL_BYTES - 10);
+const crossRootByteLarge = [crossRootByteLeaf, crossRootBytePadding];
+const crossRootByteReference = (value, large) => Buffer.from(
+  '[["' + value + '"]' +
+  (large ? ',"' + crossRootBytePadding + '"' : '') + ']', 'utf8');
+const verifyCrossRootBytes = (candidate, expected, nodes) => {
+  assert.deepEqual(auditResourceFixture(expected), {
+    nodes, maxDepth: 2, bytes: expected.length,
+  });
+  assert.ok(expected.length <= MAX_CANONICAL_BYTES);
+  const length = Buffer.alloc(8);
+  length.writeBigUInt64BE(BigInt(expected.length));
+  assert.deepEqual(canonicalBytes(candidate), expected);
+  assert.equal(digest(candidate), frameDigest(DOMAIN, length, expected));
+};
+for (const reverse of [false, true]) {
+  const valid = [
+    [crossRootByteSmall, crossRootByteReference('x', false), 3],
+    [crossRootByteLarge, crossRootByteReference('x', true), 4],
+  ];
+  assert.equal(valid[1][1].length, MAX_CANONICAL_BYTES);
+  for (const index of reverse ? [1, 0] : [0, 1]) verifyCrossRootBytes(...valid[index]);
+  assert.equal(crossRootByteSmall[0], crossRootByteLeaf);
+  assert.equal(crossRootByteLarge[0], crossRootByteLeaf);
+  try {
+    crossRootByteLeaf[0] = 'xx';
+    const overflow = crossRootByteReference('xx', true);
+    assert.deepEqual(auditResourceFixture(overflow), {
+      nodes: 4, maxDepth: 2, bytes: MAX_CANONICAL_BYTES + 1,
+    });
+    const checkSmall = () => verifyCrossRootBytes(
+      crossRootByteSmall, crossRootByteReference('xx', false), 3);
+    if (!reverse) checkSmall();
+    assert.throws(() => canonicalBytes(crossRootByteLarge), /byte budget/);
+    checkSmall();
+    assert.throws(() => digest(crossRootByteLarge), /byte budget/);
+    if (reverse) checkSmall();
+  } finally {
+    crossRootByteLeaf[0] = 'x';
+  }
+  for (const index of reverse ? [0, 1] : [1, 0]) verifyCrossRootBytes(...valid[index]);
+}
+
 const negativeCorpus = JSON.parse(
   readFileSync(new URL('../verification/contract-digest-v0-negative.json', import.meta.url), 'utf8')
 );
