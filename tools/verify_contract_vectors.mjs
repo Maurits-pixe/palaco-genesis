@@ -6596,6 +6596,122 @@ for (const reverse of [false, true]) {
     console.log('RESOURCE-REPLAY-RESTORATION v331 interruptions=24 descriptors=264' +
       ' accepted=48 rejected=144 dynamicCalls=0');
 
+    // v332: nested synchronous restoration must preserve the enclosing layer.
+    const innerInterruption = new Error('injected nested replay interruption');
+    let nestedPoisonCalls = 0;
+    const outerPoison = () => {
+      nestedPoisonCalls += 1;
+      throw new Error('unexpected outer invocation');
+    };
+    const innerPoison = () => {
+      nestedPoisonCalls += 1;
+      throw new Error('unexpected inner invocation');
+    };
+    const withRuntimeLayer = (order, count, replacement, body) => {
+      const undo = [];
+      try {
+        for (let i = 0; i < count; i += 1) {
+          const [owner, key] = order[i];
+          const descriptor = intrinsicGetOwnPropertyDescriptor(owner, key);
+          intrinsicDefineProperty(owner, key, {
+            configurable: true, writable: true,
+            enumerable: descriptor?.enumerable ?? false,
+            value: replacement,
+          });
+          undo.push([owner, key, descriptor]);
+        }
+        return body();
+      } finally {
+        for (let i = undo.length - 1; i >= 0; i -= 1) {
+          const [owner, key, descriptor] = undo[i];
+          if (descriptor) intrinsicDefineProperty(owner, key, descriptor);
+          else delete owner[key];
+        }
+      }
+    };
+    let nestedCases = 0;
+    let nestedDescriptorChecks = 0;
+    let nestedAccepted = 0;
+    let nestedRejected = 0;
+    // Record results while methods are replaced; assert only after restoration.
+    const nestedProbe = () => {
+      const accepted = [validateReplayFrame(frameGood), captureReplaySnapshot(frameGood)];
+      const rejected = [];
+      for (const verifyFrame of [validateReplayFrame, captureReplaySnapshot]) {
+        for (const invalid of frameBad) {
+          let failure;
+          try { verifyFrame(invalid); } catch (error) { failure = error; }
+          rejected.push(failure?.message);
+        }
+      }
+      return { accepted, rejected };
+    };
+    for (const innerOrder of restorationOrders) {
+      for (let outerCount = 0; outerCount <= savedCombined.length; outerCount += 1) {
+        for (let innerCount = 0; innerCount <= savedCombined.length; innerCount += 1) {
+          const observed = [];
+          const probes = [];
+          let caught;
+          withRuntimeLayer(savedCombined, outerCount, outerPoison, () => {
+            observed.push(savedCombined.map(([owner, key]) =>
+              intrinsicGetOwnPropertyDescriptor(owner, key)));
+            try {
+              withRuntimeLayer(innerOrder, innerCount, innerPoison, () => {
+                observed.push(savedCombined.map(([owner, key]) =>
+                  intrinsicGetOwnPropertyDescriptor(owner, key)));
+                probes.push(nestedProbe());
+                throw innerInterruption;
+              });
+            } catch (error) {
+              caught = error;
+            }
+            observed.push(savedCombined.map(([owner, key]) =>
+              intrinsicGetOwnPropertyDescriptor(owner, key)));
+            probes.push(nestedProbe());
+          });
+          observed.push(savedCombined.map(([owner, key]) =>
+            intrinsicGetOwnPropertyDescriptor(owner, key)));
+          probes.push(nestedProbe());
+          assert.equal(caught, innerInterruption);
+          const expectedOuter = savedCombined.map(([, , descriptor], i) =>
+            i < outerCount ? { configurable: true, writable: true,
+              enumerable: descriptor?.enumerable ?? false, value: outerPoison } : descriptor);
+          const expectedInner = savedCombined.map(([owner, key], i) => {
+            const replaced = innerOrder.slice(0, innerCount).some(
+              ([innerOwner, innerKey]) => owner === innerOwner && key === innerKey);
+            return replaced ? { configurable: true, writable: true,
+              enumerable: expectedOuter[i]?.enumerable ?? false, value: innerPoison } :
+              expectedOuter[i];
+          });
+          const expectedStates = [expectedOuter, expectedInner, expectedOuter,
+            savedCombined.map(entry => entry[2])];
+          for (let stage = 0; stage < expectedStates.length; stage += 1) {
+            for (let i = 0; i < savedCombined.length; i += 1) {
+              assert.deepEqual(observed[stage][i], expectedStates[stage][i]);
+              nestedDescriptorChecks += 1;
+            }
+          }
+          for (const probe of probes) {
+            assert.equal(probe.accepted[0], expectedBoundWitness);
+            assert.deepEqual(probe.accepted[1], snapshotReceipt);
+            assert.deepEqual(probe.rejected, [...frameReasons, ...frameReasons]);
+            nestedAccepted += 2;
+            nestedRejected += 6;
+          }
+          nestedCases += 1;
+        }
+      }
+    }
+    assert.equal(nestedCases, 288);
+    assert.equal(nestedDescriptorChecks, 12672);
+    assert.equal(nestedAccepted, 1728);
+    assert.equal(nestedRejected, 5184);
+    assert.equal(nestedPoisonCalls, 0);
+    assert.deepEqual(serializedReplay, originalReplaySnapshot);
+    console.log('RESOURCE-REPLAY-NESTED v332 cases=288 descriptors=12672' +
+      ' accepted=1728 rejected=5184 dynamicCalls=0');
+
+
 
 
 
