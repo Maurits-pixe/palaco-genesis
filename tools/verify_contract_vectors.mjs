@@ -7929,6 +7929,8 @@ for (const reverse of [false, true]) {
       historicalFrameDigest);
 
     // v347: snapshot fixed backing before validation; return primitives only.
+    const historicalBackingLengthGetter = intrinsicGetOwnPropertyDescriptor(
+      ArrayBuffer.prototype, 'byteLength').get;
     const historicalSnapshot = (source, size) => {
       if (intrinsicIsProxy(source) || !frameIsUint8Array(source)) {
         throw new Error('historical snapshot type');
@@ -7944,6 +7946,10 @@ for (const reverse of [false, true]) {
       if (frameIsShared(backing)) throw new Error('historical snapshot shared backing');
       if (frameResizableGetter && intrinsicReflectApply(frameResizableGetter, backing, [])) {
         throw new Error('historical snapshot resizable backing');
+      }
+      // v349: distinguish detached backing from an ordinary wrong-size view.
+      if (intrinsicReflectApply(historicalBackingLengthGetter, backing, []) === 0) {
+        throw new Error('historical snapshot empty or detached backing');
       }
       if (intrinsicReflectApply(frameLengthGetter, source, []) !== size) {
         throw new Error('historical snapshot size');
@@ -8125,6 +8131,70 @@ for (const reverse of [false, true]) {
     assert.deepEqual(captureHistoricalFrame(historicalFrame), historicalReceipt);
     assert.deepEqual(serializedReplay, originalReplaySnapshot);
     console.log('RESOURCE-REPLAY-HISTORICAL-TAMPER v348 targets=13 accepted=3 rejected=18 calls=0');
+
+    // v349: fail closed on invalid backing and prototype admission.
+    let historicalAdmissionDenied = 0;
+    let historicalAdmissionAccepted = 0;
+    let historicalAdmissionTraps = 0;
+    const historicalAdmissionPoison = () => {
+      historicalAdmissionTraps += 1;
+      throw new Error('unexpected historical admission trap');
+    };
+    const historicalAdmissionHandler = {
+      get: historicalAdmissionPoison, getPrototypeOf: historicalAdmissionPoison,
+      getOwnPropertyDescriptor: historicalAdmissionPoison,
+      ownKeys: historicalAdmissionPoison,
+    };
+    const denyHistoricalAdmission = (value, reason) => {
+      assert.throws(() => captureHistoricalFrame(value), reason);
+      historicalAdmissionDenied += 1;
+      assert.equal(historicalReceipt.digest, historicalFrameDigest);
+      assert.equal(historicalReceipt.historicalDigest, historicalRecoveryDigest);
+      assert.equal(historicalReceipt.bytes, 237389);
+    };
+    for (const prefix of [0,7,64]) {
+      const backing = new ArrayBuffer(prefix + 237389 + 13);
+      const view = Buffer.from(backing, prefix, 237389);
+      historicalFrame.copy(view);
+      const alias = Buffer.from(backing, prefix, 237389);
+      assert.deepEqual(captureHistoricalFrame(view), historicalReceipt);
+      historicalAdmissionAccepted += 1;
+      denyHistoricalAdmission(new Proxy(view, historicalAdmissionHandler), /historical snapshot type/);
+      const revoked = Proxy.revocable(view, historicalAdmissionHandler);
+      revoked.revoke();
+      denyHistoricalAdmission(revoked.proxy, /historical snapshot type/);
+      const forged = Object.create(Buffer.prototype);
+      denyHistoricalAdmission(forged, /historical snapshot type/);
+      const plain = new Uint8Array(backing, prefix, 237389);
+      denyHistoricalAdmission(plain, /historical snapshot type/);
+      const poisonedPrototype = Buffer.from(historicalFrame);
+      Object.setPrototypeOf(poisonedPrototype, new Proxy(Buffer.prototype, historicalAdmissionHandler));
+      denyHistoricalAdmission(poisonedPrototype, /historical snapshot type/);
+      const tooDeep = Buffer.from(historicalFrame);
+      let chain = Buffer.prototype;
+      for (let depth = 0; depth < 65; depth += 1) chain = Object.create(chain);
+      Object.setPrototypeOf(tooDeep, chain);
+      denyHistoricalAdmission(tooDeep, /historical snapshot type/);
+      const exactDepth = Buffer.from(historicalFrame);
+      chain = Buffer.prototype;
+      for (let depth = 0; depth < 64; depth += 1) chain = Object.create(chain);
+      Object.setPrototypeOf(exactDepth, chain);
+      assert.deepEqual(captureHistoricalFrame(exactDepth), historicalReceipt);
+      historicalAdmissionAccepted += 1;
+      structuredClone(backing, { transfer: [backing] });
+      assert.equal(intrinsicReflectApply(historicalBackingLengthGetter, backing, []), 0);
+      denyHistoricalAdmission(view, /historical snapshot empty or detached backing/);
+      denyHistoricalAdmission(alias, /historical snapshot empty or detached backing/);
+      assert.deepEqual(captureHistoricalFrame(historicalFrame), historicalReceipt);
+      historicalAdmissionAccepted += 1;
+    }
+    denyHistoricalAdmission(Buffer.alloc(0), /historical snapshot empty or detached backing/);
+    assert.equal(historicalAdmissionDenied, 25);
+    assert.equal(historicalAdmissionAccepted, 9);
+    assert.equal(historicalAdmissionTraps, 0);
+    assert.deepEqual(serializedReplay, originalReplaySnapshot);
+    console.log('RESOURCE-REPLAY-HISTORICAL-ADMISSION v349 denied=25 accepted=9 traps=0');
+
 
 
 
