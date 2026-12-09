@@ -7880,6 +7880,55 @@ for (const reverse of [false, true]) {
     console.log('RESOURCE-REPLAY-HISTORICAL v345 records=6144 bytes=237313 rejected=10 sha256=' +
       historicalRecoveryDigest);
 
+    // v346: preserve the historical escape bytes; bind them in a new binary domain.
+    // Python hashlib/struct independently reproduce the pinned frame digest.
+    const historicalFrameDomain = Buffer.from('PALACO-RECOVERY-EVIDENCE-FRAME-v346\0', 'utf8');
+    const historicalFrameLength = Buffer.alloc(8);
+    historicalFrameLength.writeBigUInt64BE(BigInt(historicalRecoveryPayload.length));
+    const historicalFrameAnchor = Buffer.from(historicalRecoveryDigest, 'hex');
+    const historicalFrame = Buffer.concat([historicalFrameDomain, historicalFrameLength,
+      historicalFrameAnchor, historicalRecoveryPayload]);
+    const historicalFrameDigest = 'b21cfe41f73015126ae8d221dc4e2df6b16762e071a3dbaeb4a0108058567b99';
+    assert.equal(historicalFrameDomain.length, 36);
+    assert.equal(historicalFrame.length, 237389);
+    const verifyHistoricalFrame = (candidate) => {
+      if (intrinsicIsProxy(candidate) || !Buffer.isBuffer(candidate) ||
+          candidate.length !== 237389) throw new Error('historical frame size');
+      if (!candidate.subarray(0, 36).equals(historicalFrameDomain)) {
+        throw new Error('historical frame domain');
+      }
+      if (candidate.readBigUInt64BE(36) !== 237313n) throw new Error('historical frame length');
+      if (!candidate.subarray(44, 76).equals(historicalFrameAnchor)) {
+        throw new Error('historical frame anchor');
+      }
+      verifyHistoricalRecovery(candidate.subarray(76));
+      const digest = createHash('sha256').update(candidate).digest('hex');
+      if (digest !== historicalFrameDigest) throw new Error('historical frame digest');
+      return digest;
+    };
+    assert.equal(verifyHistoricalFrame(historicalFrame), historicalFrameDigest);
+    let historicalFrameRejected = 0;
+    for (const [offset, reason] of [[0, /domain/], [35, /domain/],
+      [36, /length/], [43, /length/], [44, /anchor/], [75, /anchor/],
+      [76, /evidence digest/], [237388, /evidence digest/]]) {
+      const altered = Buffer.from(historicalFrame);
+      altered[offset] ^= 1;
+      assert.throws(() => verifyHistoricalFrame(altered), reason);
+      historicalFrameRejected += 1;
+    }
+    for (const invalid of [null, new Uint8Array(historicalFrame),
+      new Proxy(historicalFrame, {}), historicalFrame.subarray(1),
+      historicalFrame.subarray(0, -1), Buffer.concat([historicalFrame, Buffer.from([0])])]) {
+      assert.throws(() => verifyHistoricalFrame(invalid), /historical frame size/);
+      historicalFrameRejected += 1;
+    }
+    assert.equal(historicalFrameRejected, 14);
+    assert.equal(verifyHistoricalFrame(historicalFrame), historicalFrameDigest);
+    assert.equal(verifyHistoricalRecovery(historicalRecoveryPayload), historicalRecoveryDigest);
+    console.log('RESOURCE-REPLAY-HISTORICAL-FRAME v346 bytes=237389 rejected=14 sha256=' +
+      historicalFrameDigest);
+
+
     assert.deepEqual(serializedReplay, originalReplaySnapshot);
     console.log('RESOURCE-REPLAY-EXHAUSTIVE v344 cases=6144 clean=3 quarantined=6141' +
       ' failures=33792 descriptors=67584 attempts=67551 sha256=' + exhaustiveDigest);
