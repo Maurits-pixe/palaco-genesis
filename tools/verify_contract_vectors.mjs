@@ -5854,6 +5854,12 @@ for (const reverse of [false, true]) {
     const frameBufferPrototype = Buffer.prototype;
     const frameLengthGetter = intrinsicGetOwnPropertyDescriptor(
       intrinsicGetPrototypeOf(Uint8Array.prototype), 'length').get;
+    // v330: quarantine mutable backing before reading any frame bytes.
+    const frameBackingGetter = intrinsicGetOwnPropertyDescriptor(
+      intrinsicGetPrototypeOf(Uint8Array.prototype), 'buffer').get;
+    const frameIsShared = nodeTypes.isSharedArrayBuffer;
+    const frameResizableGetter = intrinsicGetOwnPropertyDescriptor(
+      ArrayBuffer.prototype, 'resizable')?.get;
     const validateReplayFrame = (frame) => {
       if (intrinsicIsProxy(frame) || !frameIsUint8Array(frame)) {
         throw new Error('replay frame type');
@@ -5865,6 +5871,11 @@ for (const reverse of [false, true]) {
         proto = intrinsicGetPrototypeOf(proto);
       }
       if (proto !== frameBufferPrototype) throw new Error('replay frame type');
+      const frameBacking = intrinsicReflectApply(frameBackingGetter, frame, []);
+      if (frameIsShared(frameBacking)) throw new Error('replay frame shared backing');
+      if (frameResizableGetter && intrinsicReflectApply(frameResizableGetter, frameBacking, [])) {
+        throw new Error('replay frame resizable backing');
+      }
       const length = intrinsicReflectApply(frameLengthGetter, frame, []);
       if (length < replayHeaderSize) throw new Error('replay frame header');
       if (length > replayHeaderSize + 527) throw new Error('replay frame size');
@@ -6443,6 +6454,85 @@ for (const reverse of [false, true]) {
     assert.equal(transitiveAccepted, 18);
     assert.equal(transitiveRejected, 36);
     console.log('RESOURCE-REPLAY-TRANSITIVE v329 accepted=18 rejected=36 dynamicCalls=0');
+
+    // v330: combined callable replacement plus direct and transitive memory quarantine.
+    const combinedTargets = [
+      ...frameMethodTargets, [Reflect, 'apply'], [nodeTypes, 'isUint8Array'],
+      [Object, 'freeze'], [Object, 'getPrototypeOf'],
+      [nodeTypes, 'isSharedArrayBuffer'],
+    ];
+    const savedCombined = combinedTargets.map(([owner, key]) =>
+      [owner, key, intrinsicGetOwnPropertyDescriptor(owner, key)]);
+    const combinedMemory = [];
+    for (const prefix of [0, 7, 64]) {
+      const shared = Buffer.from(new SharedArrayBuffer(prefix + 569), prefix, 569);
+      serializedReplay.copy(shared);
+      combinedMemory.push([shared, 'shared backing']);
+      if (frameResizableGetter) {
+        const resizable = Buffer.from(new ArrayBuffer(prefix + 569,
+          { maxByteLength: prefix + 600 }), prefix, 569);
+        serializedReplay.copy(resizable);
+        combinedMemory.push([resizable, 'resizable backing']);
+      }
+    }
+    const combinedResults = [];
+    const combinedFailures = [];
+    const combinedExpected = [];
+    let combinedPoisonCalls = 0;
+    const combinedPoison = () => {
+      combinedPoisonCalls += 1;
+      throw new Error('unexpected combined runtime invocation');
+    };
+    // Prepare all expected messages outside the mutated runtime.
+    for (const snapshotPath of [false, true]) {
+      combinedExpected.push(...frameReasons);
+      for (const [, reason] of combinedMemory) {
+        combinedExpected.push('replay ' + (snapshotPath ? 'snapshot ' : 'frame ') + reason);
+      }
+    }
+    let installedCombined = 0;
+    try {
+      for (const [owner, key, descriptor] of savedCombined) {
+        intrinsicDefineProperty(owner, key, {
+          configurable: true, writable: true, enumerable: descriptor?.enumerable ?? false,
+          value: combinedPoison,
+        });
+        installedCombined += 1;
+      }
+      for (const verifyFrame of [validateReplayFrame, captureReplaySnapshot]) {
+        combinedResults.push(verifyFrame(frameGood));
+        for (const invalid of [...frameBad, ...combinedMemory.map(entry => entry[0])]) {
+          let rejection;
+          try { verifyFrame(invalid); } catch (error) { rejection = error; }
+          combinedFailures.push(rejection?.message);
+        }
+      }
+    } finally {
+      for (let i = installedCombined - 1; i >= 0; i -= 1) {
+        const [owner, key, descriptor] = savedCombined[i];
+        if (descriptor) intrinsicDefineProperty(owner, key, descriptor);
+        else delete owner[key];
+      }
+    }
+    assert.equal(combinedResults[0], expectedBoundWitness);
+    assert.deepEqual(combinedResults[1], snapshotReceipt);
+    assert.deepEqual(combinedFailures, combinedExpected);
+    assert.equal(combinedPoisonCalls, 0);
+    for (const [owner, key, descriptor] of savedCombined) {
+      assert.deepEqual(intrinsicGetOwnPropertyDescriptor(owner, key), descriptor);
+    }
+    for (const [candidate, reason] of combinedMemory) {
+      assert.throws(() => validateReplayFrame(candidate),
+        new RegExp('replay frame ' + reason));
+      assert.throws(() => captureReplaySnapshot(candidate),
+        new RegExp('replay snapshot ' + reason));
+    }
+    assert.equal(validateReplayFrame(frameGood), expectedBoundWitness);
+    assert.deepEqual(captureReplaySnapshot(frameGood), snapshotReceipt);
+    console.log('RESOURCE-REPLAY-COMBINED v330 functions=' + savedCombined.length +
+      ' accepted=4 rejected=' + (combinedFailures.length + 2 * combinedMemory.length) +
+      ' memoryFixtures=' + combinedMemory.length + ' dynamicCalls=0');
+
 
 
 
