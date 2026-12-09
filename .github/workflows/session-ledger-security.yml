@@ -85,6 +85,7 @@ on:
       - "tools/rfc3161_authority_federation_continuity.py"
       - "tools/rfc3161_federation_evidence_receipt.py"
       - "tools/rfc3161_federation_receipt_registry.py"
+      - "tools/rfc3161_federation_shard_reconciliation.py"
       - "tools/sampling_handoff_receipt_ledger.py"
       - "tests/test_review_session_ledger_succession.py"
       - "tests/test_review_session_succession_evidence.py"
@@ -166,6 +167,7 @@ on:
       - "tests/test_rfc3161_authority_federation_continuity.py"
       - "tests/test_rfc3161_federation_evidence_receipt.py"
       - "tests/test_rfc3161_federation_receipt_registry.py"
+      - "tests/test_rfc3161_federation_shard_reconciliation.py"
       - ".github/workflows/session-ledger-security.yml"
   workflow_dispatch:
 
@@ -306,6 +308,9 @@ jobs:
           - suite: rfc3161_federation_receipt_registry
             commands: |
               python -m unittest discover -s tests -p 'test_rfc3161_federation_receipt_registry.py' -v
+          - suite: rfc3161_federation_shard_reconciliation
+            commands: |
+              python -m unittest discover -s tests -p 'test_rfc3161_federation_shard_reconciliation.py' -v
     steps:
       - uses: actions/checkout@v4
         with:
