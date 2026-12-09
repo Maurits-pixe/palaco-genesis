@@ -9013,6 +9013,130 @@ for (const reverse of [false, true]) {
     console.log('RESOURCE-REPLAY-MANIFEST-PARTIAL v358 patterns=276 states=11328' +
       ' denied=21000 restored=1656 receipts=22656 independent=11328 offsets=3 directions=2');
 
+    // v359: traverse every directed edge of an eight-bit fault hypercube.
+    // Two selected boundary bits per region, three offsets. Test-only.
+    // A continuous Euler circuit deliberately avoids resetting between edges.
+    const lattice359Bits = recovery357Bits.flatMap(bits => [bits[0], bits[3]]);
+    assert.equal(new Set(lattice359Bits.map(([offset, bit]) => offset * 8 + bit)).size, 8);
+    const lattice359Next = new Uint8Array(256);
+    const lattice359Stack = [0];
+    const lattice359Reversed = [];
+    while (lattice359Stack.length > 0) {
+      const current = lattice359Stack[lattice359Stack.length - 1];
+      if (lattice359Next[current] < 8) {
+        const bit = lattice359Next[current]++;
+        lattice359Stack.push(current ^ (1 << bit));
+      } else {
+        lattice359Reversed.push(lattice359Stack.pop());
+      }
+    }
+    const lattice359Circuit = lattice359Reversed.reverse();
+    assert.equal(lattice359Circuit.length, 2049);
+    assert.equal(lattice359Circuit[0], 0);
+    assert.equal(lattice359Circuit[2048], 0);
+    let lattice359Edges = 0;
+    let lattice359Corrupt = 0;
+    let lattice359Repair = 0;
+    let lattice359Denied = 0;
+    let lattice359Accepted = 0;
+    let lattice359Snapshots = 0;
+    let lattice359ReceiptChecks = 0;
+    let lattice359Retained = 0;
+    const lattice359Reasons = [0,0,0,0];
+    for (const prefix of [0,7,64]) {
+      const backing = Buffer.alloc(prefix + 1389 + 13, 0xa5);
+      const view = backing.subarray(prefix, prefix + 1389);
+      const alias = backing.subarray(prefix, prefix + 1389);
+      transferManifestFrame.copy(view);
+      const independent = Buffer.from(view);
+      const initial = captureTransferManifestFrame(view);
+      const receipts = [initial];
+      const seenEdges = new Set();
+      const seenStates = new Set([0]);
+      let state = 0;
+      try {
+        for (let step = 1; step < lattice359Circuit.length; step += 1) {
+          const next = lattice359Circuit[step];
+          const delta = state ^ next;
+          assert.ok(delta > 0 && (delta & (delta - 1)) === 0);
+          const bitIndex = Math.log2(delta);
+          assert.ok(Number.isInteger(bitIndex) && bitIndex >= 0 && bitIndex < 8);
+          const edge = state * 8 + bitIndex;
+          assert.equal(seenEdges.has(edge), false);
+          seenEdges.add(edge);
+          seenStates.add(next);
+          if ((next & delta) !== 0) lattice359Corrupt += 1;
+          else lattice359Repair += 1;
+          const [offset, bit] = lattice359Bits[bitIndex];
+          alias[offset] ^= 1 << bit;
+          // Rebuild an independent byte-level expectation for every arrival.
+          const expected = Buffer.from(transferManifestFrame);
+          for (let i = 0; i < 8; i += 1) {
+            if ((next & (1 << i)) !== 0) {
+              const [position, maskBit] = lattice359Bits[i];
+              expected[position] ^= 1 << maskBit;
+            }
+          }
+          assert.deepEqual(view, expected);
+          if (next !== 0) {
+            const first = Math.min(...lattice359Bits
+              .filter((_, i) => (next & (1 << i)) !== 0)
+              .map(([position]) => manifestRegionOf(position)));
+            assert.throws(() => captureTransferManifestFrame(view), manifestRegionReasons[first]);
+            lattice359Denied += 1;
+            lattice359Reasons[first] += 1;
+          } else {
+            const receipt = captureTransferManifestFrame(view);
+            assert.deepEqual(receipt, manifestFrameReceipt);
+            assert.equal(receipts.includes(receipt), false);
+            receipts.push(receipt);
+            lattice359Accepted += 1;
+          }
+          assert.deepEqual(initial, manifestFrameReceipt);
+          assert.equal(Object.isFrozen(initial), true);
+          const latest = receipts[receipts.length - 1];
+          assert.deepEqual(latest, manifestFrameReceipt);
+          assert.equal(Object.isFrozen(latest), true);
+          lattice359ReceiptChecks += 2;
+          assert.deepEqual(captureTransferManifestFrame(independent), manifestFrameReceipt);
+          lattice359Snapshots += 1;
+          assert.ok(backing.subarray(0, prefix).every(byte => byte === 0xa5));
+          assert.ok(backing.subarray(prefix + 1389).every(byte => byte === 0xa5));
+          state = next;
+          lattice359Edges += 1;
+        }
+        assert.equal(state, 0);
+        assert.equal(seenStates.size, 256);
+        assert.equal(seenEdges.size, 2048);
+        for (let mask = 0; mask < 256; mask += 1) {
+          for (let bit = 0; bit < 8; bit += 1) assert.ok(seenEdges.has(mask * 8 + bit));
+        }
+        assert.equal(receipts.length, 9);
+        assert.equal(new Set(receipts).size, 9);
+        for (const receipt of receipts) {
+          assert.deepEqual(receipt, manifestFrameReceipt);
+          assert.equal(Object.isFrozen(receipt), true);
+          lattice359Retained += 1;
+        }
+        assert.deepEqual(view, transferManifestFrame);
+      } finally { transferManifestFrame.copy(view); }
+    }
+    assert.equal(lattice359Edges, 6144);
+    assert.equal(lattice359Corrupt, 3072);
+    assert.equal(lattice359Repair, 3072);
+    assert.equal(lattice359Denied, 6120);
+    assert.equal(lattice359Accepted, 24);
+    assert.deepEqual(lattice359Reasons, [4608,1152,288,72]);
+    assert.equal(lattice359Snapshots, 6144);
+    assert.equal(lattice359ReceiptChecks, 12288);
+    assert.equal(lattice359Retained, 27);
+    assert.deepEqual(captureTransferManifestFrame(transferManifestFrame), manifestFrameReceipt);
+    assert.deepEqual(compileTransferManifest(transferChainSamples), transferManifestReceipt);
+    assert.deepEqual(serializedReplay, originalReplaySnapshot);
+    console.log('RESOURCE-REPLAY-MANIFEST-LATTICE v359 states=256 edges=6144' +
+      ' corrupt=3072 repair=3072 denied=6120 accepted=24 snapshots=6144 receipts=12288 retained=27');
+
+
 
 
 
