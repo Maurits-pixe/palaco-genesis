@@ -10,6 +10,7 @@ from pathlib import Path
 _spec=importlib.util.spec_from_file_location("continuity_v94",
     Path(__file__).with_name("rfc3161_authority_federation_continuity.py"))
 continuity=importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(continuity)
 remote,registry,evidence=continuity.remote,continuity.registry,continuity.evidence
 rotation=continuity.rotation
 ERRORS=continuity.ERRORS
