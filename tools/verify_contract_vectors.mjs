@@ -8467,6 +8467,68 @@ for (const reverse of [false, true]) {
     console.log('RESOURCE-REPLAY-TRANSFER-CHAIN v352 chains=3 records=18 accepted=6 rejected=33 getters=0 heads=' +
       transferChainHeads.join(','));
 
+    // v353: reference heads independently computed with Python hashlib and compact JSON.
+    // These are pinned test-vector anchors, not externally authenticated checkpoints.
+    const pinnedTransferHeads = Object.freeze({
+      'historical-transfer-offset-0': '907bc16e55620fb18fef53a63b981ca7111af390b031d877c158a80701a40705',
+      'historical-transfer-offset-7': 'ef123e77cb8e4148892999cc19f23d461fd1e3ceaf20f74c6dbd7b1174868012',
+      'historical-transfer-offset-64': 'a52bd3c2e0ddbdccb60df469aa1344b3c159d388c66e9c438184c8d8fed16bd1',
+    });
+    const verifyPinnedTransferChain = (records, chain) => {
+      if (typeof chain !== 'string' || !intrinsicHasOwn(pinnedTransferHeads, chain)) {
+        throw new Error('transfer pinned chain identity');
+      }
+      return verifyTransferChain(records, chain, pinnedTransferHeads[chain]);
+    };
+    let pinnedAccepted = 0;
+    let pinnedRollbackDenied = 0;
+    let pinnedCrossDenied = 0;
+    let pinnedIdentityDenied = 0;
+    let pinnedGetterCalls = 0;
+    for (let i = 0; i < transferChainSamples.length; i += 1) {
+      const records = transferChainSamples[i];
+      const chain = records[0].chain;
+      const head = pinnedTransferHeads[chain];
+      assert.equal(transferChainHeads[i], head);
+      assert.equal(verifyPinnedTransferChain(records, chain), head);
+      pinnedAccepted += 1;
+      for (let generation = 0; generation < 5; generation += 1) {
+        const prefix = records.slice(0, generation + 1);
+        assert.throws(() => verifyPinnedTransferChain(prefix, chain), /transfer chain length/);
+        pinnedRollbackDenied += 1;
+        const replay = records.slice();
+        replay[5] = records[generation];
+        assert.throws(() => verifyPinnedTransferChain(replay, chain), /transfer chain continuity/);
+        pinnedRollbackDenied += 1;
+        assert.throws(() => verifyTransferChain(records, chain, records[generation].digest),
+          /transfer chain head/);
+        pinnedRollbackDenied += 1;
+      }
+      for (let j = 0; j < transferChainSamples.length; j += 1) {
+        if (j === i) continue;
+        assert.throws(() => verifyPinnedTransferChain(transferChainSamples[j], chain),
+          /transfer chain continuity/);
+        pinnedCrossDenied += 1;
+      }
+      // Identity validation must not coerce caller-controlled objects.
+      for (const invalid of ['constructor', '__proto__', 'historical-transfer-offset-1',
+        { toString() { pinnedGetterCalls += 1; throw new Error('unexpected identity coercion'); } }]) {
+        assert.throws(() => verifyPinnedTransferChain(records, invalid), /transfer pinned chain identity/);
+        pinnedIdentityDenied += 1;
+      }
+      assert.equal(verifyPinnedTransferChain(records, chain), head);
+      pinnedAccepted += 1;
+    }
+    assert.equal(pinnedAccepted, 6);
+    assert.equal(pinnedRollbackDenied, 45);
+    assert.equal(pinnedCrossDenied, 6);
+    assert.equal(pinnedIdentityDenied, 12);
+    assert.equal(pinnedGetterCalls, 0);
+    assert.deepEqual(serializedReplay, originalReplaySnapshot);
+    console.log('RESOURCE-REPLAY-PINNED-TRANSFER v353 accepted=6 rollbackDenied=45' +
+      ' crossDenied=6 identityDenied=12 coercions=0');
+
+
 
 
 
