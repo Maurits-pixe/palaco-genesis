@@ -6807,6 +6807,164 @@ for (const reverse of [false, true]) {
     console.log('RESOURCE-REPLAY-TRIPLE v333 cases=192 descriptors=12672' +
       ' accepted=2304 rejected=6912 dynamicCalls=0');
 
+    // v334: isolated restoration failures must not erase the primary outcome.
+    // These synthetic descriptors never mutate the actual process intrinsics.
+    const makeRecoveryFixture = () => {
+      const owner = Object.create(null);
+      const originals = [];
+      for (let i = 0; i < 11; i += 1) {
+        const key = 'slot' + i;
+        if (i % 3 !== 0) intrinsicDefineProperty(owner, key, {
+          configurable: true, enumerable: i % 2 === 0, writable: true, value: i,
+        });
+        originals.push([key, intrinsicGetOwnPropertyDescriptor(owner, key)]);
+      }
+      return { owner, originals };
+    };
+    const recoveryPrimary = new Error('injected primary restoration exception');
+    const recoveryReturn = Object.freeze({ completed: true });
+    const recoveryReplacement = Object.freeze({ replaced: true });
+    const runRecoveryTransaction = (fixture, failIndices, primaryMode) => {
+      if (fixture.quarantined) throw new Error('replay restoration quarantine');
+      const undo = [];
+      const failures = [];
+      const attempts = [];
+      let primary;
+      let primaryThrown = false;
+      let returned;
+      try {
+        for (const [key, descriptor] of fixture.originals) {
+          intrinsicDefineProperty(fixture.owner, key, {
+            configurable: true, enumerable: descriptor?.enumerable ?? false,
+            writable: true, value: recoveryReplacement,
+          });
+          undo.push([key, descriptor]);
+        }
+        // Irreversible synthetic fault: lock selected descriptors in changed state.
+        for (const index of failIndices) {
+          intrinsicDefineProperty(fixture.owner, undo[index][0], {
+            configurable: false, writable: false,
+          });
+        }
+        if (primaryMode === 'throw') throw recoveryPrimary;
+        if (primaryMode === 'undefined') throw undefined;
+        returned = recoveryReturn;
+      } catch (error) {
+        primaryThrown = true;
+        primary = error;
+      } finally {
+        for (let i = undo.length - 1; i >= 0; i -= 1) {
+          const [key, descriptor] = undo[i];
+          attempts.push(i);
+          try {
+            if (descriptor) intrinsicDefineProperty(fixture.owner, key, descriptor);
+            else delete fixture.owner[key];
+          } catch (error) {
+            failures.push(Object.freeze({ index: i, key, error }));
+          }
+        }
+      }
+      if (failures.length) {
+        fixture.quarantined = true;
+        // Never expose a success result when restoration has failed.
+        const aggregate = new AggregateError(
+          primaryThrown ? [primary, ...failures.map(item => item.error)] :
+            failures.map(item => item.error), 'replay restoration failed',
+          primaryThrown ? { cause: primary } : undefined);
+        aggregate.primaryThrown = primaryThrown;
+        aggregate.restorationFailures = Object.freeze(failures);
+        aggregate.attempts = Object.freeze(attempts);
+        throw aggregate;
+      }
+      if (primaryThrown) throw primary;
+      return returned;
+    };
+    let recoveryCases = 0;
+    let recoveryQuarantines = 0;
+    let recoveryDescriptorChecks = 0;
+    let recoveryFailures = 0;
+    let recoveryAttempts = 0;
+    let recoveryAccepted = 0;
+    let recoveryRejected = 0;
+    const failurePatterns = [[], ...Array.from({ length: 11 }, (_, i) => [i]),
+      [0, 5, 10], Array.from({ length: 11 }, (_, i) => i)];
+    for (const failIndices of failurePatterns) {
+      for (const primaryMode of ['return', 'throw', 'undefined']) {
+        const fixture = makeRecoveryFixture();
+        let returned;
+        let caught;
+        let didThrow = false;
+        try {
+          returned = runRecoveryTransaction(fixture, failIndices, primaryMode);
+        } catch (error) {
+          didThrow = true;
+          caught = error;
+        }
+        if (failIndices.length) {
+          assert.equal(didThrow, true);
+          assert.equal(returned, undefined);
+          assert.ok(caught instanceof AggregateError);
+          assert.equal(caught.primaryThrown, primaryMode !== 'return');
+          assert.equal(Object.hasOwn(caught, 'cause'), primaryMode !== 'return');
+          if (primaryMode !== 'return') {
+            assert.equal(caught.cause, primaryMode === 'throw' ? recoveryPrimary : undefined);
+            assert.equal(caught.errors[0], caught.cause);
+          }
+          assert.deepEqual(caught.attempts, Array.from({ length: 11 }, (_, i) => 10 - i));
+          const expectedFailures = [...failIndices].sort((a, b) => b - a);
+          assert.deepEqual(caught.restorationFailures.map(item => item.index), expectedFailures);
+          assert.equal(caught.errors.length, failIndices.length + Number(primaryMode !== 'return'));
+          for (let i = 0; i < expectedFailures.length; i += 1) {
+            const item = caught.restorationFailures[i];
+            assert.ok(item.error instanceof TypeError);
+            assert.equal(caught.errors[i + Number(primaryMode !== 'return')], item.error);
+          }
+          assert.equal(fixture.quarantined, true);
+          assert.throws(() => runRecoveryTransaction(fixture, [], 'return'),
+            /restoration quarantine/);
+          recoveryQuarantines += 1;
+          recoveryFailures += failIndices.length;
+          recoveryAttempts += caught.attempts.length;
+        } else {
+          assert.equal(didThrow, primaryMode !== 'return');
+          assert.equal(caught, primaryMode === 'throw' ? recoveryPrimary : undefined);
+          assert.equal(returned, primaryMode === 'return' ? recoveryReturn : undefined);
+          assert.equal(Boolean(fixture.quarantined), false);
+        }
+        for (let i = 0; i < fixture.originals.length; i += 1) {
+          const [key, descriptor] = fixture.originals[i];
+          const expected = failIndices.includes(i) ? {
+            configurable: false, enumerable: descriptor?.enumerable ?? false,
+            writable: false, value: recoveryReplacement,
+          } : descriptor;
+          assert.deepEqual(intrinsicGetOwnPropertyDescriptor(fixture.owner, key), expected);
+          recoveryDescriptorChecks += 1;
+        }
+        // Independent, unaffected evidence paths retain their original contract.
+        const probe = nestedProbe();
+        assert.equal(probe.accepted[0], expectedBoundWitness);
+        assert.deepEqual(probe.accepted[1], snapshotReceipt);
+        assert.deepEqual(probe.rejected, [...frameReasons, ...frameReasons]);
+        recoveryAccepted += 2;
+        recoveryRejected += 6;
+        recoveryCases += 1;
+      }
+    }
+    assert.equal(recoveryCases, 42);
+    assert.equal(recoveryQuarantines, 39);
+    assert.equal(recoveryDescriptorChecks, 462);
+    assert.equal(recoveryFailures, 75);
+    assert.equal(recoveryAttempts, 429);
+    assert.equal(recoveryAccepted, 84);
+    assert.equal(recoveryRejected, 252);
+    for (const [owner, key, descriptor] of savedCombined) {
+      assert.deepEqual(intrinsicGetOwnPropertyDescriptor(owner, key), descriptor);
+    }
+    assert.deepEqual(serializedReplay, originalReplaySnapshot);
+    console.log('RESOURCE-REPLAY-RECOVERY-FAILURE v334 cases=42 quarantines=39' +
+      ' descriptors=462 failures=75 attempts=429 accepted=84 rejected=252');
+
+
 
 
 
