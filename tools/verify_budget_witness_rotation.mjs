@@ -2,6 +2,9 @@
 import assert from 'node:assert/strict';
 import { createHash, createPublicKey, generateKeyPairSync, sign, verify } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
+import { constants, mkdtempSync, openSync, closeSync, fstatSync, readSync, writeFileSync, fsyncSync, renameSync, unlinkSync, existsSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 const sha=b=>createHash('sha256').update(b).digest('hex');
 const enc=(kind,value)=>Buffer.from('PALACO-WITNESS-ROTATION-v371\0'+kind+'\0'+JSON.stringify(value));
 const der=k=>k.export({type:'spki',format:'der'}).toString('hex');
@@ -281,5 +284,86 @@ export function runDualTimeWitness373(){
   reject(()=>reconcile(bundles[0],{...bundles[1],bytes:Buffer.alloc(32769)},trusted),/journal size/);
   assert.equal(result.authorization,'DENY');assert.deepEqual([accepted,denied,semantic.length],[3,12,5]);
   console.log('RESOURCE-REPLAY-DUAL-TIME v373 accepted=3 denied=12 events=5 channels=2 authorization=DENY');
+  // v374: cross-signed publication of actual v373 journals, with two distinct
+  // local custody directories and a separately supplied exact publication pin.
+  const custodians=[0,1].map(()=>generateKeyPairSync('ed25519'));
+  const custodyIds=custodians.map(k=>der(k.publicKey));
+  assert.equal(new Set([...rosters.flat(),...clockIds,...anchorIds,registryId,...custodyIds]).size,13);
+  const P=(kind,v)=>Buffer.from('PALACO-TEMPORAL-CUSTODY-v374\0'+kind+'\0'+JSON.stringify(v));
+  const genesis=sha(P('root',[session,registryId,clockIds,anchorIds,custodyIds]));
+  const describe=(generation,previous,bs)=>[session,generation,previous,last.head,
+    bs.map(b=>[b.floor.count,b.floor.head,b.floor.registry,sha(b.bytes),b.proof]),clockIds,anchorIds,custodyIds];
+  const publication=(generation,previous,bs)=>{
+    const body=describe(generation,previous,bs);
+    const proofs=anchors.map(k=>sig(k.privateKey,P('publication',body)));
+    const head=sha(P('head',[body,proofs]));
+    const receipts=custodians.map((k,c)=>Buffer.from(JSON.stringify([body,proofs,c,sig(k.privateKey,P('receipt',[head,c,custodyIds[c]]))])));
+    return {head,receipts};
+  };
+  const first=publication(0,genesis,bundles);
+  const extra=sha(Buffer.from('v374 additional historical evidence'));
+  const extraProof=pairs[2].map(k=>sig(k.privateKey,g.audit(last,extra)));
+  const extended=[...semantic,['proof',2,last.head,commit(2,extra,extraProof)]];
+  const nextBundles=[0,1].map(c=>build(c,extended));
+  for(let c=0;c<2;c++)assert.deepEqual(JSON.parse(nextBundles[c].bytes).slice(0,5),JSON.parse(bundles[c].bytes));
+  const second=publication(1,first.head,nextBundles);
+  const pins=[Object.freeze({generation:0,previous:genesis,head:first.head}),Object.freeze({generation:1,previous:first.head,head:second.head})];
+  function readReceipt(bytes,c){
+    if(!Buffer.isBuffer(bytes)||bytes.length<1||bytes.length>16384)throw Error('custody size');
+    let r;try{r=JSON.parse(bytes.toString('utf8'));}catch{throw Error('custody syntax');}
+    if(!Array.isArray(r)||r.length!==4||!bytes.equals(Buffer.from(JSON.stringify(r))))throw Error('custody canonical');
+    const [body,proofs,channel,receipt]=r;
+    if(!Array.isArray(body)||body.length!==8||!Array.isArray(proofs)||proofs.length!==2||channel!==c)throw Error('custody shape');
+    if(!anchors.every((_,i)=>ok(anchorIds[i],P('publication',body),proofs[i])))throw Error('publication proof');
+    const head=sha(P('head',[body,proofs]));
+    if(!ok(custodyIds[c],P('receipt',[head,c,custodyIds[c]]),receipt))throw Error('custody proof');
+    return {body,head};
+  }
+  function restore(receipts,bs,pin){
+    const a=readReceipt(receipts[0],0),b=readReceipt(receipts[1],1);
+    if(a.head!==b.head)throw Error('custody split view');
+    if(a.head!==pin.head||a.body[1]!==pin.generation||a.body[2]!==pin.previous)throw Error('publication floor');
+    if(JSON.stringify(a.body)!==JSON.stringify(describe(pin.generation,pin.previous,bs)))throw Error('publication binding');
+    return reconcile(...bs,bs.map(x=>x.floor));
+  }
+  const dirs=[0,1].map(()=>mkdtempSync(join(tmpdir(),'palaco-temporal-v374-')));
+  function syncDir(dir){const fd=openSync(dir,'r');try{fsyncSync(fd);}finally{closeSync(fd);}}
+  function save(c,bytes,interrupt=false){const dir=dirs[c],stage=join(dir,'stage');const fd=openSync(stage,'wx',0o600);
+    try{writeFileSync(fd,bytes);fsyncSync(fd);}finally{closeSync(fd);}
+    if(!interrupt){renameSync(stage,join(dir,'receipt'));syncDir(dir);}}
+  function load(c){const dir=dirs[c];if(existsSync(join(dir,'stage')))throw Error('uncertain custody');
+    const fd=openSync(join(dir,'receipt'),constants.O_RDONLY|constants.O_NOFOLLOW|constants.O_NONBLOCK);
+    try{const st=fstatSync(fd);if(!st.isFile()||st.size<1||st.size>16384)throw Error('custody size');
+      const bytes=Buffer.alloc(st.size);let at=0;while(at<bytes.length){const n=readSync(fd,bytes,at,bytes.length-at,null);if(!n)throw Error('custody truncated');at+=n;}
+      if(readSync(fd,Buffer.alloc(1),0,1,null)!==0)throw Error('custody growth');return bytes;
+    }finally{closeSync(fd);}}
+  let published=0,custodyDenied=0,interrupted=0;
+  const refuse=(fn,reason)=>{assert.throws(fn,reason);custodyDenied++;};
+  try{
+    for(let c=0;c<2;c++)save(c,first.receipts[c]);
+    assert.equal(restore(dirs.map((_,c)=>load(c)),bundles,pins[0]).historical(0,digest,proofs[0]),'HISTORICAL_ONLY');published++;
+    save(0,second.receipts[0]);
+    refuse(()=>restore([load(0),load(1)],nextBundles,pins[1]),/custody split view/);
+    save(1,second.receipts[1],true);refuse(()=>load(1),/uncertain custody/);interrupted++;
+    unlinkSync(join(dirs[1],'stage'));syncDir(dirs[1]);save(1,second.receipts[1]);
+    const stored=[load(0),load(1)],recovered=restore(stored,nextBundles,pins[1]);
+    assert.equal(recovered.historical(2,extra,extraProof),'HISTORICAL_ONLY');assert.equal(recovered.authorization,'DENY');published++;
+    refuse(()=>restore(first.receipts,bundles,pins[1]),/publication floor/);
+    refuse(()=>restore(second.receipts,nextBundles,pins[0]),/publication floor/);
+    refuse(()=>restore(stored,bundles,pins[1]),/publication binding/);
+    refuse(()=>restore(stored.slice().reverse(),nextBundles,pins[1]),/custody shape/);
+    const damaged=JSON.parse(stored[1]);damaged[3]='00'.repeat(64);
+    refuse(()=>restore([stored[0],Buffer.from(JSON.stringify(damaged))],nextBundles,pins[1]),/custody proof/);
+    const altered=JSON.parse(stored[1]);altered[1][0]='00'.repeat(64);
+    refuse(()=>restore([stored[0],Buffer.from(JSON.stringify(altered))],nextBundles,pins[1]),/publication proof/);
+    const forkPub=publication(1,first.head,[0,1].map(c=>build(c,[...fork,extended.at(-1)])));
+    refuse(()=>restore(forkPub.receipts,nextBundles,pins[1]),/publication floor/);
+    refuse(()=>restore([stored[0],Buffer.concat([stored[1],Buffer.from(' ')])],nextBundles,pins[1]),/custody canonical/);
+    refuse(()=>restore([stored[0],Buffer.alloc(16385)],nextBundles,pins[1]),/custody size/);
+    refuse(()=>restore([stored[0],stored[1].subarray(0,-1)],nextBundles,pins[1]),/custody syntax/);
+    assert.deepEqual([load(0),load(1)],stored);
+  }finally{for(const dir of dirs)rmSync(dir,{recursive:true,force:true});}
+  assert.deepEqual([published,custodyDenied,interrupted],[2,12,1]);
+  console.log('RESOURCE-REPLAY-TEMPORAL-CUSTODY v374 published=2 denied=12 interrupted=1 custodians=2 authorization=DENY');
 }
 if(process.argv[1]===fileURLToPath(import.meta.url)){runWitnessRotation371();runHistoricalChronology372();runDualTimeWitness373();}
