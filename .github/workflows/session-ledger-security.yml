@@ -185,6 +185,9 @@ on:
       - "docs/architecture/constitutional-evidence-snapshot-v10.3.md"
       - "tests/test_constitutional_evidence_snapshot.py"
       - "tools/constitutional_evidence_snapshot.py"
+      - "docs/architecture/constitutional-evidence-vault-v10.4.md"
+      - "tests/test_constitutional_evidence_vault.py"
+      - "tools/constitutional_evidence_vault.py"
       - ".github/workflows/session-ledger-security.yml"
   workflow_dispatch:
 
@@ -351,11 +354,14 @@ jobs:
           - suite: constitutional_evidence_snapshot
             commands: |
               python -m unittest discover -s tests -p 'test_constitutional_evidence_snapshot.py' -v
+          - suite: constitutional_evidence_vault
+            commands: |
+              python -m unittest discover -s tests -p 'test_constitutional_evidence_vault.py' -v
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-          fetch-depth: 5
+          fetch-depth: 6
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
