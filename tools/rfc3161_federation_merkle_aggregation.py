@@ -115,7 +115,7 @@ def _capture(child,context):
     return c,ctx
 
 
-def _proposal(path,children,context,witnesses,witness_pin,nonce):
+def _proposal(path,children,context,witnesses,witness_pin,nonce,*,include_context=False):
     if type(children) is not list or not 1<=len(children)<=MAX_CHILDREN:
         raise ValueError("bounded child scope required")
     receipt._separate(path,context["sources"])
@@ -167,6 +167,8 @@ def _proposal(path,children,context,witnesses,witness_pin,nonce):
                registry._canonical(sorted(used))).hexdigest(),"aggregation_roster_sha256":witness_pin,
            "challenge_sha256":nonce,"selected_directory_complete":not missing,
            "global_distribution_complete":False,"authorization_granted":False,"quarantine_required":True}
+    if include_context:
+        return claim,roles,{"common":common,"local":local,"used":used,"upstream":upstream}
     return claim,roles
 
 

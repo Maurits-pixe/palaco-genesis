@@ -87,6 +87,7 @@ on:
       - "tools/rfc3161_federation_receipt_registry.py"
       - "tools/rfc3161_federation_shard_reconciliation.py"
       - "tools/rfc3161_federation_merkle_aggregation.py"
+      - "tools/rfc3161_federation_recursive_root.py"
       - "tools/sampling_handoff_receipt_ledger.py"
       - "tests/test_review_session_ledger_succession.py"
       - "tests/test_review_session_succession_evidence.py"
@@ -170,6 +171,7 @@ on:
       - "tests/test_rfc3161_federation_receipt_registry.py"
       - "tests/test_rfc3161_federation_shard_reconciliation.py"
       - "tests/test_rfc3161_federation_merkle_aggregation.py"
+      - "tests/test_rfc3161_federation_recursive_root.py"
       - ".github/workflows/session-ledger-security.yml"
   workflow_dispatch:
 
@@ -316,6 +318,9 @@ jobs:
           - suite: rfc3161_federation_merkle_aggregation
             commands: |
               python -m unittest discover -s tests -p 'test_rfc3161_federation_merkle_aggregation.py' -v
+          - suite: rfc3161_federation_recursive_root
+            commands: |
+              python -m unittest discover -s tests -p 'test_rfc3161_federation_recursive_root.py' -v
     steps:
       - uses: actions/checkout@v4
         with:
