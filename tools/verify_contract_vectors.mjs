@@ -6839,6 +6839,18 @@ for (const reverse of [false, true]) {
     const recoveryPrimary = new Error('injected primary restoration exception');
     const recoveryReturn = Object.freeze({ completed: true });
     const recoveryReplacement = Object.freeze({ replaced: true });
+    // v337: preflight enrolled descriptor inventory and exclude overlapping writers.
+    const recoveryActive = new intrinsicWeakSetConstructor();
+    const recoverySameValue = Object.is;
+    const sameRecoveryDescriptor = (actual, expected) => {
+      if (!actual || !expected) return actual === expected;
+      const keys = ['configurable', 'enumerable', 'writable', 'value', 'get', 'set'];
+      for (const key of keys) {
+        if (intrinsicHasOwn(actual, key) !== intrinsicHasOwn(expected, key) ||
+            !recoverySameValue(actual[key], expected[key])) return false;
+      }
+      return true;
+    };
     const runRecoveryTransaction = (fixture, failIndices, primaryMode) => {
       if (!fixture || typeof fixture !== 'object' || intrinsicIsProxy(fixture)) {
         throw new Error('replay restoration identity');
@@ -6853,6 +6865,21 @@ for (const reverse of [false, true]) {
         throw new Error('replay restoration identity');
       }
       const owner = enrollment.owner;
+      if (intrinsicReflectApply(intrinsicWeakSetHas, recoveryActive, [owner])) {
+        throw new Error('replay restoration active');
+      }
+      const expectedKeys = enrollment.inventory.filter(([, descriptor]) => descriptor)
+        .map(([key]) => key);
+      const actualKeys = intrinsicOwnKeys(owner);
+      if (actualKeys.length !== expectedKeys.length ||
+          actualKeys.some(key => !expectedKeys.includes(key)) ||
+          enrollment.inventory.some(([key, descriptor]) =>
+            !sameRecoveryDescriptor(intrinsicGetOwnPropertyDescriptor(owner, key), descriptor))) {
+        quarantineRecoveryOwner(owner);
+        throw new Error('replay restoration inventory');
+      }
+      intrinsicReflectApply(intrinsicWeakSetAdd, recoveryActive, [owner]);
+      try {
       const undo = [];
       const failures = [];
       const attempts = [];
@@ -6905,6 +6932,9 @@ for (const reverse of [false, true]) {
       }
       if (primaryThrown) throw primary;
       return returned;
+      } finally {
+        intrinsicReflectApply(intrinsicWeakSetDelete, recoveryActive, [owner]);
+      }
     };
     let recoveryCases = 0;
     let recoveryQuarantines = 0;
@@ -7101,6 +7131,72 @@ for (const reverse of [false, true]) {
     assert.equal(enrollmentTrapCalls, 0);
     assert.deepEqual(serializedReplay, originalReplaySnapshot);
     console.log('RESOURCE-REPLAY-ENROLLMENT v336 denied=21 accepted=3 traps=0');
+
+    // v337: descriptor drift is preserved as evidence, never silently overwritten.
+    let inventoryDenied = 0;
+    let activeDenied = 0;
+    let inventoryAccepted = 0;
+    let inventoryGetterCalls = 0;
+    const inventoryGetter = () => {
+      inventoryGetterCalls += 1;
+      throw new Error('unexpected inventory getter');
+    };
+    for (const mutate of [
+      owner => intrinsicDefineProperty(owner, 'slot1', { value: 999 }),
+      owner => intrinsicDefineProperty(owner, 'slot1', { writable: false }),
+      owner => intrinsicDefineProperty(owner, 'slot1', { enumerable: true }),
+      owner => { delete owner.slot1; },
+      owner => intrinsicDefineProperty(owner, 'slot0', { value: 0, configurable: true }),
+      owner => intrinsicDefineProperty(owner, 'extra', { value: 1 }),
+      owner => intrinsicDefineProperty(owner, Symbol('extra'), { value: 1 }),
+      owner => intrinsicDefineProperty(owner, 'slot1', { get: inventoryGetter }),
+    ]) {
+      const fixture = makeRecoveryFixture();
+      mutate(fixture.owner);
+      const before = Object.getOwnPropertyDescriptors(fixture.owner);
+      assert.throws(() => runRecoveryTransaction(fixture, [], 'return'),
+        /restoration inventory/);
+      assert.equal(isRecoveryQuarantined(fixture.owner), true);
+      assert.deepEqual(Object.getOwnPropertyDescriptors(fixture.owner), before);
+      inventoryDenied += 1;
+      assert.throws(() => runRecoveryTransaction(fixture, [], 'return'),
+        /restoration quarantine/);
+      inventoryDenied += 1;
+    }
+    // A deliberately reentrant iterable models a synchronous competing caller.
+    for (const primaryMode of ['return', 'throw', 'undefined']) {
+      const fixture = makeRecoveryFixture();
+      const unrelated = makeRecoveryFixture();
+      const reentrant = {
+        *[Symbol.iterator]() {
+          assert.throws(() => runRecoveryTransaction(fixture, [], 'return'),
+            /restoration active/);
+          activeDenied += 1;
+          assert.equal(runRecoveryTransaction(unrelated, [], 'return'), recoveryReturn);
+          inventoryAccepted += 1;
+        },
+      };
+      let escaped = false;
+      let caught;
+      try {
+        assert.equal(runRecoveryTransaction(fixture, reentrant, primaryMode), recoveryReturn);
+      } catch (error) {
+        escaped = true;
+        caught = error;
+      }
+      assert.equal(escaped, primaryMode !== 'return');
+      assert.equal(caught, primaryMode === 'throw' ? recoveryPrimary : undefined);
+      assert.equal(isRecoveryQuarantined(fixture.owner), false);
+      assert.equal(runRecoveryTransaction(fixture, [], 'return'), recoveryReturn);
+      inventoryAccepted += 1;
+    }
+    assert.equal(inventoryDenied, 16);
+    assert.equal(activeDenied, 3);
+    assert.equal(inventoryAccepted, 6);
+    assert.equal(inventoryGetterCalls, 0);
+    assert.deepEqual(serializedReplay, originalReplaySnapshot);
+    console.log('RESOURCE-REPLAY-INVENTORY v337 denied=16 reentrantDenied=3 accepted=6 getters=0');
+
 
 
 
