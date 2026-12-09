@@ -5849,18 +5849,38 @@ for (const reverse of [false, true]) {
     // v319: strict bounded validation of the serialized replay evidence frame.
     const replayHeaderSize = replayDomain.length + 8;
     const serializedReplay = Buffer.concat([replayDomain, replayLength, witnessBytes]);
+    // v329: capture frame-specific intrinsics and avoid dynamic slicing and length reads.
+    const frameIsUint8Array = nodeTypes.isUint8Array;
+    const frameBufferPrototype = Buffer.prototype;
+    const frameLengthGetter = intrinsicGetOwnPropertyDescriptor(
+      intrinsicGetPrototypeOf(Uint8Array.prototype), 'length').get;
     const validateReplayFrame = (frame) => {
-      if (!Buffer.isBuffer(frame)) throw new Error('replay frame type');
-      if (frame.length < replayHeaderSize) throw new Error('replay frame header');
-      if (frame.length > replayHeaderSize + 527) throw new Error('replay frame size');
-      if (!frame.subarray(0, replayDomain.length).equals(replayDomain)) {
-        throw new Error('replay frame domain');
+      if (intrinsicIsProxy(frame) || !frameIsUint8Array(frame)) {
+        throw new Error('replay frame type');
       }
-      const declared = frame.readBigUInt64BE(replayDomain.length);
-      if (declared !== 527n || declared !== BigInt(frame.length - replayHeaderSize)) {
+      let proto = intrinsicGetPrototypeOf(frame);
+      let depth = 0;
+      while (proto !== null && proto !== frameBufferPrototype) {
+        if (intrinsicIsProxy(proto) || ++depth > 64) throw new Error('replay frame type');
+        proto = intrinsicGetPrototypeOf(proto);
+      }
+      if (proto !== frameBufferPrototype) throw new Error('replay frame type');
+      const length = intrinsicReflectApply(frameLengthGetter, frame, []);
+      if (length < replayHeaderSize) throw new Error('replay frame header');
+      if (length > replayHeaderSize + 527) throw new Error('replay frame size');
+      for (let i = 0; i < 34; i += 1) {
+        if (frame[i] !== replayDomain[i]) throw new Error('replay frame domain');
+      }
+      let declared = 0n;
+      for (let i = 34; i < 42; i += 1) {
+        declared = (declared << 8n) | intrinsicBigIntConverter(frame[i]);
+      }
+      if (declared !== 527n || declared !== intrinsicBigIntConverter(length - replayHeaderSize)) {
         throw new Error('replay frame length');
       }
-      const actual = createHash('sha256').update(frame).digest('hex');
+      const hash = createHash('sha256');
+      intrinsicReflectApply(intrinsicHashUpdate, hash, [frame]);
+      const actual = intrinsicReflectApply(intrinsicHashDigest, hash, ['hex']);
       if (actual !== expectedBoundWitness) throw new Error('replay frame digest');
       return actual;
     };
@@ -6371,6 +6391,59 @@ for (const reverse of [false, true]) {
     assert.equal(invocationAccepted, 8);
     assert.equal(invocationRejected, 4);
     console.log('RESOURCE-REPLAY-INTRINSICS v328 accepted=8 rejected=4 dynamicCalls=0');
+
+    // v329: test direct and transitive frame validation with replaced public methods.
+    let framePoisonCalls = 0;
+    const framePoison = () => {
+      framePoisonCalls += 1;
+      throw new Error('unexpected frame dynamic invocation');
+    };
+    const hashPrototype = intrinsicGetPrototypeOf(createHash('sha256'));
+    const frameGood = Buffer.from(serializedReplay);
+    const frameBad = [changedFrame(0, 1), changedFrame(34, 1), changedFrame(42, 1)];
+    const frameReasons = ['replay frame domain', 'replay frame length', 'replay frame digest'];
+    let transitiveAccepted = 0;
+    let transitiveRejected = 0;
+    const frameMethodTargets = [
+      [Buffer, 'isBuffer'], [Buffer.prototype, 'subarray'],
+      [Buffer.prototype, 'equals'], [Buffer.prototype, 'readBigUInt64BE'],
+      [hashPrototype, 'update'], [hashPrototype, 'digest'],
+    ];
+    // Exercise both the direct validator and the defensive snapshot path.
+    for (const [owner, key] of frameMethodTargets) {
+      const descriptor = intrinsicGetOwnPropertyDescriptor(owner, key);
+      const outcomes = [];
+      const failures = [];
+      try {
+        intrinsicDefineProperty(owner, key, {
+          configurable: true, writable: true, enumerable: descriptor?.enumerable ?? false,
+          value: framePoison,
+        });
+        for (const verifyFrame of [validateReplayFrame, captureReplaySnapshot]) {
+          outcomes.push(verifyFrame(frameGood));
+          for (const invalid of frameBad) {
+            let rejection;
+            try { verifyFrame(invalid); } catch (error) { rejection = error; }
+            failures.push(rejection?.message);
+          }
+        }
+      } finally {
+        if (descriptor) intrinsicDefineProperty(owner, key, descriptor);
+        else delete owner[key];
+      }
+      assert.equal(outcomes[0], expectedBoundWitness);
+      assert.deepEqual(outcomes[1], snapshotReceipt);
+      assert.deepEqual(failures, [...frameReasons, ...frameReasons]);
+      transitiveAccepted += 2;
+      transitiveRejected += 6;
+      assert.deepEqual(captureReplaySnapshot(frameGood), snapshotReceipt);
+      transitiveAccepted += 1;
+    }
+    assert.equal(framePoisonCalls, 0);
+    assert.equal(transitiveAccepted, 18);
+    assert.equal(transitiveRejected, 36);
+    console.log('RESOURCE-REPLAY-TRANSITIVE v329 accepted=18 rejected=36 dynamicCalls=0');
+
 
 
 
