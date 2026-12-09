@@ -6533,6 +6533,70 @@ for (const reverse of [false, true]) {
       ' accepted=4 rejected=' + (combinedFailures.length + 2 * combinedMemory.length) +
       ' memoryFixtures=' + combinedMemory.length + ' dynamicCalls=0');
 
+    // v331: deterministic interruption at every installation boundary.
+    // Test both installation orders and check exact descriptor restoration.
+    const interruption = new Error('injected replay runtime interruption');
+    let restorationCases = 0;
+    let restorationDescriptorChecks = 0;
+    let restorationAccepted = 0;
+    let restorationRejected = 0;
+    const restorationOrders = [savedCombined, [...savedCombined].reverse()];
+    for (const order of restorationOrders) {
+      for (let stop = 0; stop <= order.length; stop += 1) {
+        let installed = 0;
+        let caught;
+        try {
+          try {
+            for (const [owner, key, descriptor] of order) {
+              if (installed === stop) throw interruption;
+              intrinsicDefineProperty(owner, key, {
+                configurable: true, writable: true,
+                enumerable: descriptor?.enumerable ?? false,
+                value: combinedPoison,
+              });
+              installed += 1;
+            }
+            throw interruption;
+          } finally {
+            for (let i = installed - 1; i >= 0; i -= 1) {
+              const [owner, key, descriptor] = order[i];
+              if (descriptor) intrinsicDefineProperty(owner, key, descriptor);
+              else delete owner[key];
+            }
+          }
+        } catch (error) {
+          caught = error;
+        }
+        assert.equal(caught, interruption);
+        assert.equal(installed, stop);
+        for (const [owner, key, descriptor] of savedCombined) {
+          assert.deepEqual(intrinsicGetOwnPropertyDescriptor(owner, key), descriptor);
+          restorationDescriptorChecks += 1;
+        }
+        assert.equal(validateReplayFrame(frameGood), expectedBoundWitness);
+        assert.deepEqual(captureReplaySnapshot(frameGood), snapshotReceipt);
+        restorationAccepted += 2;
+        for (const verifyFrame of [validateReplayFrame, captureReplaySnapshot]) {
+          for (let i = 0; i < frameBad.length; i += 1) {
+            assert.throws(() => verifyFrame(frameBad[i]), {
+              message: frameReasons[i],
+            });
+            restorationRejected += 1;
+          }
+        }
+        restorationCases += 1;
+      }
+    }
+    assert.equal(restorationCases, 24);
+    assert.equal(restorationDescriptorChecks, 264);
+    assert.equal(restorationAccepted, 48);
+    assert.equal(restorationRejected, 144);
+    assert.equal(combinedPoisonCalls, 0);
+    assert.deepEqual(serializedReplay, originalReplaySnapshot);
+    console.log('RESOURCE-REPLAY-RESTORATION v331 interruptions=24 descriptors=264' +
+      ' accepted=48 rejected=144 dynamicCalls=0');
+
+
 
 
 
