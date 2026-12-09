@@ -6851,6 +6851,20 @@ for (const reverse of [false, true]) {
       }
       return true;
     };
+    // v338: verify the installed state before rollback and the enrolled state after rollback.
+    const recoveryIsExtensible = Object.isExtensible;
+    const recoveryInventoryMatches = (owner, inventory) => {
+      if (intrinsicGetPrototypeOf(owner) !== null || !recoveryIsExtensible(owner)) return false;
+      const keys = intrinsicOwnKeys(owner);
+      let expectedCount = 0;
+      for (const [key, descriptor] of inventory) {
+        if (descriptor) expectedCount += 1;
+        if (!sameRecoveryDescriptor(intrinsicGetOwnPropertyDescriptor(owner, key), descriptor)) {
+          return false;
+        }
+      }
+      return keys.length === expectedCount;
+    };
     const runRecoveryTransaction = (fixture, failIndices, primaryMode) => {
       if (!fixture || typeof fixture !== 'object' || intrinsicIsProxy(fixture)) {
         throw new Error('replay restoration identity');
@@ -6868,13 +6882,7 @@ for (const reverse of [false, true]) {
       if (intrinsicReflectApply(intrinsicWeakSetHas, recoveryActive, [owner])) {
         throw new Error('replay restoration active');
       }
-      const expectedKeys = enrollment.inventory.filter(([, descriptor]) => descriptor)
-        .map(([key]) => key);
-      const actualKeys = intrinsicOwnKeys(owner);
-      if (actualKeys.length !== expectedKeys.length ||
-          actualKeys.some(key => !expectedKeys.includes(key)) ||
-          enrollment.inventory.some(([key, descriptor]) =>
-            !sameRecoveryDescriptor(intrinsicGetOwnPropertyDescriptor(owner, key), descriptor))) {
+      if (!recoveryInventoryMatches(owner, enrollment.inventory)) {
         quarantineRecoveryOwner(owner);
         throw new Error('replay restoration inventory');
       }
@@ -6886,6 +6894,8 @@ for (const reverse of [false, true]) {
       let primary;
       let primaryThrown = false;
       let returned;
+      const injectedLocks = new Set();
+      let integrityIncident;
       try {
         for (const [key, descriptor] of enrollment.inventory) {
           intrinsicDefineProperty(owner, key, {
@@ -6894,11 +6904,12 @@ for (const reverse of [false, true]) {
           });
           undo.push([key, descriptor]);
         }
-        // Irreversible synthetic fault: lock selected descriptors in changed state.
+        // Track the expected installed state, including intentional injected faults.
         for (const index of failIndices) {
           intrinsicDefineProperty(owner, undo[index][0], {
             configurable: false, writable: false,
           });
+          injectedLocks.add(index);
         }
         if (primaryMode === 'throw') throw recoveryPrimary;
         if (primaryMode === 'undefined') throw undefined;
@@ -6907,6 +6918,17 @@ for (const reverse of [false, true]) {
         primaryThrown = true;
         primary = error;
       } finally {
+        const installedInventory = undo.map(([key, descriptor], index) => [key, {
+          configurable: !injectedLocks.has(index),
+          enumerable: descriptor?.enumerable ?? false,
+          writable: !injectedLocks.has(index), value: recoveryReplacement,
+        }]);
+        // Only inspect installed state when all expected entries were installed.
+        if (undo.length === enrollment.inventory.length &&
+            !recoveryInventoryMatches(owner, installedInventory)) {
+          quarantineRecoveryOwner(owner);
+          integrityIncident = new Error('replay restoration execution integrity');
+        }
         for (let i = undo.length - 1; i >= 0; i -= 1) {
           const [key, descriptor] = undo[i];
           attempts.push(i);
@@ -6918,6 +6940,8 @@ for (const reverse of [false, true]) {
           }
         }
       }
+      const postconditionFailed = !recoveryInventoryMatches(owner, enrollment.inventory);
+      if (postconditionFailed) quarantineRecoveryOwner(owner);
       if (failures.length) {
         quarantineRecoveryOwner(owner);
         // Never expose a success result when restoration has failed.
@@ -6929,6 +6953,12 @@ for (const reverse of [false, true]) {
         aggregate.restorationFailures = Object.freeze(failures);
         aggregate.attempts = Object.freeze(attempts);
         throw aggregate;
+      }
+      if (integrityIncident || postconditionFailed) {
+        const incident = integrityIncident || new Error('replay restoration postcondition');
+        if (primaryThrown) throw new AggregateError([primary, incident],
+          incident.message, { cause: primary });
+        throw incident;
       }
       if (primaryThrown) throw primary;
       return returned;
@@ -7196,6 +7226,67 @@ for (const reverse of [false, true]) {
     assert.equal(inventoryGetterCalls, 0);
     assert.deepEqual(serializedReplay, originalReplaySnapshot);
     console.log('RESOURCE-REPLAY-INVENTORY v337 denied=16 reentrantDenied=3 accepted=6 getters=0');
+
+    // v338: detected in-flight mutation remains quarantined after successful rollback.
+    let executionDenied = 0;
+    let executionQuarantined = 0;
+    let executionRestored = 0;
+    let executionResidual = 0;
+    let executionGetterCalls = 0;
+    const executionGetter = () => {
+      executionGetterCalls += 1;
+      throw new Error('unexpected execution getter');
+    };
+    const executionMutations = [
+      [owner => intrinsicDefineProperty(owner, 'slot1', { value: 999 }), true],
+      [owner => intrinsicDefineProperty(owner, 'slot1', { enumerable: true }), true],
+      [owner => { delete owner.slot1; }, true],
+      [owner => intrinsicDefineProperty(owner, 'slot1', { get: executionGetter }), true],
+      [owner => intrinsicDefineProperty(owner, 'extra', { value: 1 }), false],
+      [owner => intrinsicDefineProperty(owner, Symbol('extra'), { value: 1 }), false],
+      [owner => Object.setPrototypeOf(owner, {}), false],
+    ];
+    for (const [mutate, restores] of executionMutations) {
+      for (const primaryMode of ['return', 'throw', 'undefined']) {
+        const fixture = makeRecoveryFixture();
+        const owner = fixture.owner;
+        const mutation = {
+          *[Symbol.iterator]() { mutate(owner); },
+        };
+        let caught;
+        let returned;
+        try {
+          returned = runRecoveryTransaction(fixture, mutation, primaryMode);
+        } catch (error) {
+          caught = error;
+        }
+        assert.equal(returned, undefined);
+        assert.equal(caught?.message, 'replay restoration execution integrity');
+        if (primaryMode !== 'return') {
+          assert.ok(caught instanceof AggregateError);
+          assert.equal(caught.cause, primaryMode === 'throw' ? recoveryPrimary : undefined);
+          assert.equal(caught.errors[0], caught.cause);
+          assert.equal(caught.errors[1].message, 'replay restoration execution integrity');
+        }
+        assert.equal(isRecoveryQuarantined(owner), true);
+        assert.equal(recoveryInventoryMatches(owner, fixture.originals), restores);
+        assert.equal(intrinsicReflectApply(intrinsicWeakSetHas, recoveryActive, [owner]), false);
+        assert.throws(() => runRecoveryTransaction(fixture, [], 'return'),
+          /restoration quarantine/);
+        executionDenied += 1;
+        executionQuarantined += 1;
+        if (restores) executionRestored += 1;
+        else executionResidual += 1;
+      }
+    }
+    assert.equal(executionDenied, 21);
+    assert.equal(executionQuarantined, 21);
+    assert.equal(executionRestored, 12);
+    assert.equal(executionResidual, 9);
+    assert.equal(executionGetterCalls, 0);
+    assert.deepEqual(serializedReplay, originalReplaySnapshot);
+    console.log('RESOURCE-REPLAY-POSTCONDITION v338 denied=21 quarantined=21 restored=12 residual=9 getters=0');
+
 
 
 
