@@ -92,4 +92,93 @@ export function runWitnessRotation371(){
   assert.deepEqual([accepted,denied,historical,current.revoked.length],[4,23,10,6]);
   console.log('RESOURCE-REPLAY-WITNESS-ROTATION v371 accepted=4 denied=23 historical=10 revoked=6 authorization=DENY');
 }
-if(process.argv[1]===fileURLToPath(import.meta.url))runWitnessRotation371();
+// v372: signed logical chronology; exact signature bytes must be committed
+// before the corresponding witness rotation. No claim of trusted UTC time.
+export function runHistoricalChronology372(){
+  const pairs=Array.from({length:4},()=>Array.from({length:2},()=>generateKeyPairSync('ed25519')));
+  const rosters=pairs.map(p=>p.map(k=>der(k.publicKey)));
+  const checkpoint=generateKeyPairSync('ed25519'),clock=generateKeyPairSync('ed25519');
+  const session='PALACO-v372-fixture',clockKey=der(clock.publicKey),cpKey=der(checkpoint.publicKey);
+  assert.equal(new Set([...rosters.flat(),clockKey,cpKey]).size,10);
+  const g=gate(session,rosters[0],cpKey),states=[g.start],rotations=[];
+  for(let i=0;i<3;i++){
+    const b=g.body(states[i],rosters[i+1]);
+    const r=[rosters[i+1],pairs[i].map(k=>sig(k.privateKey,enc('outgoing',b))),pairs[i+1].map(k=>sig(k.privateKey,enc('incoming',b)))];
+    rotations.push(r);states.push(g.advance(states[i],r));
+  }
+  const last=states[3],verified=g.recover(Buffer.from(JSON.stringify(rotations)),{epoch:3,head:last.head},sig(checkpoint.privateKey,g.cp(last)));
+  const encode=(kind,v)=>Buffer.from('PALACO-HISTORICAL-CHRONOLOGY-v372\0'+kind+'\0'+JSON.stringify(v));
+  const root=sha(encode('root',[session,clockKey,cpKey,states[0].head]));
+  const digest=sha(Buffer.from('v372-historical-evidence'));
+  const proofs=states.map((s,i)=>pairs[i].map(k=>sig(k.privateKey,g.audit(s,digest))));
+  const commitment=(e,d,p)=>sha(encode('proof',[session,e,states[e].head,d,p]));
+  const issue=(head,index,tick,kind,epoch,value)=>{
+    const body=[session,head,index,tick,kind,epoch,states[epoch].head,value];
+    return [body,sig(clock.privateKey,encode('event',body))];
+  };
+  const eventHead=r=>sha(encode('chain',r));
+  const log=[];let head=root;
+  for(let epoch=0;epoch<4;epoch++){
+    const r=issue(head,log.length,100+log.length,'proof',epoch,commitment(epoch,digest,proofs[epoch]));
+    log.push(r);head=eventHead(r);
+    if(epoch<3){const t=issue(head,log.length,100+log.length,'rotation',epoch,states[epoch+1].head);log.push(t);head=eventHead(t);}
+  }
+  // Distinct, independently supplied exact journal checkpoint. The fixture
+  // authority is local; both the anchor and trust roots must be external in production.
+  const floor=Object.freeze({count:log.length,head,epoch:3,registry:last.head});
+  const floorBody=f=>encode('checkpoint',[session,f.count,f.head,f.epoch,f.registry,clockKey]);
+  const floorSig=sig(checkpoint.privateKey,floorBody(floor));
+  function recover(bytes,f,signature){
+    if(!Buffer.isBuffer(bytes)||bytes.length<1||bytes.length>32768)throw Error('chronology size');
+    let records;try{records=JSON.parse(bytes.toString('utf8'));}catch{throw Error('chronology syntax');}
+    if(!Array.isArray(records)||records.length>32||!bytes.equals(Buffer.from(JSON.stringify(records))))throw Error('chronology canonical');
+    if(!ok(cpKey,floorBody(f),signature)||f.epoch!==verified.epoch||f.registry!==verified.head)throw Error('chronology checkpoint');
+    if(records.length!==f.count)throw Error('chronology count');
+    let previous=root,tick=-1,epoch=0;const admitted=new Set();
+    for(let i=0;i<records.length;i++){
+      const r=records[i];if(!Array.isArray(r)||r.length!==2||!Array.isArray(r[0])||r[0].length!==8)throw Error('chronology shape');
+      const [b,s]=r,[scope,prior,index,time,kind,e,registry,value]=b;
+      if(!ok(clockKey,encode('event',b),s))throw Error('chronology witness');
+      if(scope!==session||prior!==previous||index!==i||!Number.isSafeInteger(time)||time<=tick)throw Error('chronology order');
+      if(e!==epoch||registry!==states[epoch].head)throw Error('chronology epoch');
+      if(kind==='rotation'){
+        if(epoch>=3||value!==states[epoch+1].head)throw Error('chronology rotation');
+        epoch++;
+      }else if(kind==='proof'){
+        if(!hex(value,64)||admitted.has(value))throw Error('chronology proof');
+        admitted.add(value);
+      }else throw Error('chronology kind');
+      previous=eventHead(r);tick=time;
+    }
+    if(previous!==f.head||epoch!==f.epoch)throw Error('chronology anchor');
+    return Object.freeze({authorization:'DENY',historical(e,d,p){
+      const result=verified.historical(e,d,p);
+      if(!admitted.has(commitment(e,d,p)))throw Error('uncommitted historical proof');
+      return result;
+    }});
+  }
+  const bytes=Buffer.from(JSON.stringify(log)),r=recover(bytes,floor,floorSig);
+  let accepted=0,denied=0;const reject=(fn,reason)=>{assert.throws(fn,reason);denied++;};
+  for(let e=0;e<4;e++){assert.equal(r.historical(e,digest,proofs[e]),'HISTORICAL_ONLY');accepted++;}
+  const late=sha(Buffer.from('created after rotation'));
+  const lateProof=pairs[0].map(k=>sig(k.privateKey,g.audit(states[0],late)));
+  assert.equal(verified.historical(0,late,lateProof),'HISTORICAL_ONLY');
+  reject(()=>r.historical(0,late,lateProof),/uncommitted historical proof/);
+  reject(()=>r.historical(1,digest,proofs[0]),/historical proof/);
+  reject(()=>recover(Buffer.from(JSON.stringify(log.slice(0,-1))),floor,floorSig),/chronology count/);
+  reject(()=>recover(bytes,{...floor,head:root},floorSig),/chronology checkpoint/);
+  reject(()=>recover(bytes,floor,sig(clock.privateKey,floorBody(floor))),/chronology checkpoint/);
+  const rewrite=(index,change)=>{const copy=structuredClone(log);let prev=root;for(let i=0;i<copy.length;i++){const b=copy[i][0];b[1]=prev;if(i===index)change(b);copy[i]=[b,sig(clock.privateKey,encode('event',b))];prev=eventHead(copy[i]);}return Buffer.from(JSON.stringify(copy));};
+  reject(()=>recover(rewrite(0,b=>{b[7]=commitment(0,late,lateProof);}),floor,floorSig),/chronology anchor/);
+  reject(()=>recover(rewrite(2,b=>{b[3]=100;}),floor,floorSig),/chronology order/);
+  reject(()=>recover(rewrite(2,b=>{b[5]=0;b[6]=states[0].head;}),floor,floorSig),/chronology epoch/);
+  reject(()=>recover(rewrite(1,b=>{b[7]=states[3].head;}),floor,floorSig),/chronology rotation/);
+  reject(()=>recover(rewrite(0,b=>{b[0]='other';}),floor,floorSig),/chronology order/);
+  const forged=structuredClone(log);forged[0][1]='00'.repeat(64);
+  reject(()=>recover(Buffer.from(JSON.stringify(forged)),floor,floorSig),/chronology witness/);
+  reject(()=>recover(Buffer.concat([bytes,Buffer.from(' ')]),floor,floorSig),/chronology canonical/);
+  reject(()=>recover(Buffer.alloc(32769),floor,floorSig),/chronology size/);
+  assert.equal(r.authorization,'DENY');assert.deepEqual([accepted,denied,log.length],[4,13,7]);
+  console.log('RESOURCE-REPLAY-HISTORICAL-CHRONOLOGY v372 accepted=4 denied=13 events=7 lateProofDenied=1 authorization=DENY');
+}
+if(process.argv[1]===fileURLToPath(import.meta.url)){runWitnessRotation371();runHistoricalChronology372();}
