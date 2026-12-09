@@ -6815,6 +6815,10 @@ for (const reverse of [false, true]) {
       intrinsicReflectApply(intrinsicWeakSetHas, recoveryQuarantine, [owner]);
     const quarantineRecoveryOwner = (owner) =>
       intrinsicReflectApply(intrinsicWeakSetAdd, recoveryQuarantine, [owner]);
+    // v336: bind recovery authority to private enrollment.
+    const recoveryEnrollment = new WeakMap();
+    const recoveryEnrollmentGet = WeakMap.prototype.get;
+    const recoveryEnrollmentSet = WeakMap.prototype.set;
     const makeRecoveryFixture = () => {
       const owner = Object.create(null);
       const originals = [];
@@ -6825,13 +6829,30 @@ for (const reverse of [false, true]) {
         });
         originals.push([key, intrinsicGetOwnPropertyDescriptor(owner, key)]);
       }
-      return { owner, originals };
+      const fixture = { owner, originals };
+      const inventory = Object.freeze(originals.map(([key, descriptor]) =>
+        Object.freeze([key, descriptor ? Object.freeze({ ...descriptor }) : undefined])));
+      intrinsicReflectApply(recoveryEnrollmentSet, recoveryEnrollment,
+        [fixture, Object.freeze({ owner, inventory })]);
+      return fixture;
     };
     const recoveryPrimary = new Error('injected primary restoration exception');
     const recoveryReturn = Object.freeze({ completed: true });
     const recoveryReplacement = Object.freeze({ replaced: true });
     const runRecoveryTransaction = (fixture, failIndices, primaryMode) => {
-      if (isRecoveryQuarantined(fixture.owner)) throw new Error('replay restoration quarantine');
+      if (!fixture || typeof fixture !== 'object' || intrinsicIsProxy(fixture)) {
+        throw new Error('replay restoration identity');
+      }
+      const enrollment = intrinsicReflectApply(recoveryEnrollmentGet, recoveryEnrollment, [fixture]);
+      const ownerDescriptor = intrinsicGetOwnPropertyDescriptor(fixture, 'owner');
+      const offeredOwner = ownerDescriptor && intrinsicHasOwn(ownerDescriptor, 'value') ?
+        ownerDescriptor.value : undefined;
+      if ((enrollment && isRecoveryQuarantined(enrollment.owner)) ||
+          isRecoveryQuarantined(offeredOwner)) throw new Error('replay restoration quarantine');
+      if (!enrollment || offeredOwner !== enrollment.owner || intrinsicIsProxy(offeredOwner)) {
+        throw new Error('replay restoration identity');
+      }
+      const owner = enrollment.owner;
       const undo = [];
       const failures = [];
       const attempts = [];
@@ -6839,8 +6860,8 @@ for (const reverse of [false, true]) {
       let primaryThrown = false;
       let returned;
       try {
-        for (const [key, descriptor] of fixture.originals) {
-          intrinsicDefineProperty(fixture.owner, key, {
+        for (const [key, descriptor] of enrollment.inventory) {
+          intrinsicDefineProperty(owner, key, {
             configurable: true, enumerable: descriptor?.enumerable ?? false,
             writable: true, value: recoveryReplacement,
           });
@@ -6848,7 +6869,7 @@ for (const reverse of [false, true]) {
         }
         // Irreversible synthetic fault: lock selected descriptors in changed state.
         for (const index of failIndices) {
-          intrinsicDefineProperty(fixture.owner, undo[index][0], {
+          intrinsicDefineProperty(owner, undo[index][0], {
             configurable: false, writable: false,
           });
         }
@@ -6863,16 +6884,15 @@ for (const reverse of [false, true]) {
           const [key, descriptor] = undo[i];
           attempts.push(i);
           try {
-            if (descriptor) intrinsicDefineProperty(fixture.owner, key, descriptor);
-            else delete fixture.owner[key];
+            if (descriptor) intrinsicDefineProperty(owner, key, descriptor);
+            else delete owner[key];
           } catch (error) {
             failures.push(Object.freeze({ index: i, key, error }));
           }
         }
       }
       if (failures.length) {
-        quarantineRecoveryOwner(fixture.owner);
-        fixture.quarantined = true; // diagnostic only, never admission authority
+        quarantineRecoveryOwner(owner);
         // Never expose a success result when restoration has failed.
         const aggregate = new AggregateError(
           primaryThrown ? [primary, ...failures.map(item => item.error)] :
@@ -6926,7 +6946,7 @@ for (const reverse of [false, true]) {
             assert.ok(item.error instanceof TypeError);
             assert.equal(caught.errors[i + Number(primaryMode !== 'return')], item.error);
           }
-          assert.equal(fixture.quarantined, true);
+          assert.equal(isRecoveryQuarantined(fixture.owner), true);
           assert.throws(() => runRecoveryTransaction(fixture, [], 'return'),
             /restoration quarantine/);
           recoveryQuarantines += 1;
@@ -7027,6 +7047,61 @@ for (const reverse of [false, true]) {
     assert.equal(quarantineGetterCalls, 0);
     assert.deepEqual(serializedReplay, originalReplaySnapshot);
     console.log('RESOURCE-REPLAY-QUARANTINE v335 denied=18 descriptors=198 independent=3 getterCalls=0');
+
+    // v336: reject substitutions, proxy wrappers and unenrolled aliases.
+    let enrollmentDenied = 0;
+    let enrollmentAccepted = 0;
+    let enrollmentTrapCalls = 0;
+    const enrollmentTrap = () => {
+      enrollmentTrapCalls += 1;
+      throw new Error('unexpected enrollment trap');
+    };
+    const enrollmentHandler = { get: enrollmentTrap, getPrototypeOf: enrollmentTrap,
+      getOwnPropertyDescriptor: enrollmentTrap, defineProperty: enrollmentTrap };
+    for (const index of [0, 5, 10]) {
+      const damaged = makeRecoveryFixture();
+      const clean = makeRecoveryFixture();
+      const damagedOwner = damaged.owner;
+      const cleanOwner = clean.owner;
+      assert.throws(() => runRecoveryTransaction(damaged, [index], 'throw'),
+        /restoration failed/);
+      const denyEnrollment = (candidate, reason) => {
+        assert.throws(() => runRecoveryTransaction(candidate, [], 'return'), reason);
+        enrollmentDenied += 1;
+      };
+      damaged.owner = cleanOwner;
+      denyEnrollment(damaged, /restoration quarantine/);
+      clean.owner = damagedOwner;
+      denyEnrollment(clean, /restoration quarantine/);
+      clean.owner = new Proxy(cleanOwner, enrollmentHandler);
+      denyEnrollment(clean, /restoration identity/);
+      clean.owner = cleanOwner;
+      denyEnrollment({ owner: cleanOwner, originals: clean.originals }, /restoration identity/);
+      denyEnrollment(new Proxy(clean, enrollmentHandler), /restoration identity/);
+      const revoked = Proxy.revocable(clean, enrollmentHandler);
+      revoked.revoke();
+      denyEnrollment(revoked.proxy, /restoration identity/);
+      intrinsicDefineProperty(clean, 'owner', { configurable: true, get: enrollmentTrap });
+      denyEnrollment(clean, /restoration identity/);
+      intrinsicDefineProperty(clean, 'owner', {
+        configurable: true, enumerable: true, writable: true, value: cleanOwner,
+      });
+      const originalInventory = clean.originals;
+      intrinsicDefineProperty(clean, 'originals', { configurable: true, get: enrollmentTrap });
+      assert.equal(runRecoveryTransaction(clean, [], 'return'), recoveryReturn);
+      enrollmentAccepted += 1;
+      for (const [key, descriptor] of originalInventory) {
+        assert.deepEqual(intrinsicGetOwnPropertyDescriptor(cleanOwner, key), descriptor);
+      }
+      assert.equal(isRecoveryQuarantined(damagedOwner), true);
+      assert.equal(isRecoveryQuarantined(cleanOwner), false);
+    }
+    assert.equal(enrollmentDenied, 21);
+    assert.equal(enrollmentAccepted, 3);
+    assert.equal(enrollmentTrapCalls, 0);
+    assert.deepEqual(serializedReplay, originalReplaySnapshot);
+    console.log('RESOURCE-REPLAY-ENROLLMENT v336 denied=21 accepted=3 traps=0');
+
 
 
 
