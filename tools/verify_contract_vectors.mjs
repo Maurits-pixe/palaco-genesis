@@ -9873,6 +9873,11 @@ for (const reverse of [false, true]) {
       return Object.freeze({state,resumable:state.phase==='OPEN' && state.pending==='',
         quarantined:state.phase==='QUARANTINE' || state.pending!==''});
     };
+    // The recovery entry point cannot use an uncertain reservation as a resume token.
+    const ledger365Resume = (recovery,event) => {
+      if (!recovery.resumable || recovery.quarantined) throw new Error('v365 resume denied');
+      return ledger365Advance(recovery.state,event);
+    };
     const ledger365Events = Object.freeze(['reserve:0','commit:0','reserve:1','commit:1',
       'reserve:2','commit:2','reserve:3','commit:3','hash:reserve','hash:commit']);
     const ledger365States = [ledger365Initial()];
@@ -9926,6 +9931,7 @@ for (const reverse of [false, true]) {
       if (original.pending!=='') {
         assert.equal(recovered.resumable,false);
         assert.equal(recovered.quarantined,true);
+        ledger365Deny(()=>ledger365Resume(recovered,ledger365Events[cut]),/v365 resume denied/);
         const aborted=ledger365Advance(recovered.state,'abort');
         assert.equal(aborted.phase,'QUARANTINE');
         assert.deepEqual(aborted.used,original.used);
@@ -9936,8 +9942,8 @@ for (const reverse of [false, true]) {
         ledger365Interrupted+=1;
       } else if (original.phase==='OPEN') {
         assert.equal(recovered.resumable,true);
-        let resumed=recovered.state;
-        for (const event of ledger365Events.slice(cut)) resumed=ledger365Advance(resumed,event);
+        let resumed=ledger365Resume(recovered,ledger365Events[cut]);
+        for (const event of ledger365Events.slice(cut+1)) resumed=ledger365Advance(resumed,event);
         assert.deepEqual(resumed,ledger365Final);
         ledger365Boundaries+=1;
       } else {
@@ -9955,7 +9961,8 @@ for (const reverse of [false, true]) {
     for (let i=0;i<10;i+=1) {
       const altered=ledger365Events.slice();
       altered[i]='abort';
-      ledger365Deny(()=>ledger365Recover(altered,ledger365Final.head,10),/v365 ledger transition/);
+      ledger365Deny(()=>ledger365Recover(altered,ledger365Final.head,10),
+        i===9 ? /v365 recovery head/ : /v365 ledger transition/);
     }
     ledger365Deny(()=>ledger365Recover(ledger365Events.slice(0,9),ledger365Final.head,10),/v365 recovery length/);
     ledger365Deny(()=>ledger365Recover([...ledger365Events,'abort'],ledger365Final.head,10),/v365 recovery length/);
@@ -9969,7 +9976,7 @@ for (const reverse of [false, true]) {
     ledger365Deny(()=>ledger365Recover(new Proxy(ledger365Events,{get(){
       ledger365GetterCalls+=1;throw new Error('unexpected v365 proxy');
     }}),ledger365Final.head,10),/v365 recovery shape/);
-    assert.equal(ledger365Denied,27);
+    assert.equal(ledger365Denied,32);
     assert.equal(ledger365Boundaries,5);
     assert.equal(ledger365Interrupted,5);
     assert.equal(ledger365Historical,66);
@@ -9980,7 +9987,7 @@ for (const reverse of [false, true]) {
     assert.deepEqual(compileTransferManifest(transferChainSamples),transferManifestReceipt);
     assert.deepEqual(serializedReplay,originalReplaySnapshot);
     console.log('RESOURCE-REPLAY-MANIFEST-BUDGET-LEDGER v365 events=10 prefixes=11' +
-      ' resumed=5 quarantined=5 denied=27 historical=66 chunks=4 hashes=1 getters=0');
+      ' resumed=5 quarantined=5 denied=32 historical=66 chunks=4 hashes=1 getters=0');
 
 
 
