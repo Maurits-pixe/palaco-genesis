@@ -8293,6 +8293,69 @@ for (const reverse of [false, true]) {
     console.log('RESOURCE-REPLAY-HISTORICAL-REALM v350 accepted=18 rejected=' +
       historicalRealmDenied + ' resizable=' + historicalRealmResizable + ' getterCalls=0');
 
+    // v351: repeated ownership transfer with cumulative stale-reference rejection.
+    // Receipt equality proves content continuity, not authenticated custody lineage.
+    let transferStages = 0;
+    let transferAccepted = 0;
+    let transferStaleDenied = 0;
+    let transferCorruptDenied = 0;
+    let transferReceiptChecks = 0;
+    for (const prefix of [0,7,64]) {
+      let backing = runReplayInContext(
+        'new ArrayBuffer(' + (prefix + 237389 + 13) + ')', historicalForeignRealm);
+      const initialView = Buffer.from(backing, prefix, 237389);
+      historicalFrame.copy(initialView);
+      const stale = [];
+      const receipts = [captureHistoricalFrame(initialView)];
+      transferAccepted += 1;
+      for (let generation = 1; generation <= 5; generation += 1) {
+        const previous = backing;
+        const previousView = Buffer.from(previous, prefix, 237389);
+        const previousAlias = Buffer.from(previous, prefix, 237389);
+        stale.push(previousView, previousAlias);
+        backing = structuredClone(previous, { transfer: [previous] });
+        assert.notEqual(backing, previous);
+        assert.equal(intrinsicReflectApply(historicalBackingLengthGetter, previous, []), 0);
+        const current = Buffer.from(backing, prefix, 237389);
+        const currentAlias = Buffer.from(backing, prefix, 237389);
+        const receipt = captureHistoricalFrame(current);
+        assert.deepEqual(receipt, historicalReceipt);
+        assert.notEqual(receipt, receipts[receipts.length - 1]);
+        receipts.push(receipt);
+        transferAccepted += 1;
+        for (const invalid of stale) {
+          assert.throws(() => captureHistoricalFrame(invalid), /empty or detached backing/);
+          transferStaleDenied += 1;
+        }
+        // Corruption of the current generation cannot alter historical receipts.
+        const offset = 76 + generation * 101;
+        currentAlias[offset] ^= 1;
+        try {
+          assert.throws(() => captureHistoricalFrame(current), /historical recovery evidence digest/);
+          transferCorruptDenied += 1;
+          for (const recorded of receipts) {
+            assert.deepEqual(recorded, historicalReceipt);
+            assert.equal(Object.isFrozen(recorded), true);
+            transferReceiptChecks += 1;
+          }
+        } finally { currentAlias[offset] ^= 1; }
+        assert.deepEqual(captureHistoricalFrame(current), historicalReceipt);
+        transferAccepted += 1;
+        transferStages += 1;
+      }
+      assert.equal(receipts.length, 6);
+      assert.equal(new Set(receipts).size, 6);
+    }
+    assert.equal(transferStages, 15);
+    assert.equal(transferAccepted, 33);
+    assert.equal(transferStaleDenied, 90);
+    assert.equal(transferCorruptDenied, 15);
+    assert.equal(transferReceiptChecks, 60);
+    assert.deepEqual(serializedReplay, originalReplaySnapshot);
+    console.log('RESOURCE-REPLAY-HISTORICAL-TRANSFER v351 stages=15 accepted=33' +
+      ' staleDenied=90 corruptDenied=15 receiptChecks=60');
+
+
 
 
 
