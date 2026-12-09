@@ -197,6 +197,9 @@ on:
       - "docs/architecture/constitutional-emergency-custody-handoff-v10.7.md"
       - "tests/test_constitutional_emergency_custody_handoff.py"
       - "tools/constitutional_emergency_custody_handoff.py"
+      - "docs/architecture/constitutional-recovery-ledger-v10.8.md"
+      - "tests/test_constitutional_recovery_ledger.py"
+      - "tools/constitutional_recovery_ledger.py"
       - ".github/workflows/session-ledger-security.yml"
   workflow_dispatch:
 
@@ -375,11 +378,14 @@ jobs:
           - suite: constitutional_emergency_custody_handoff
             commands: |
               python -m unittest discover -s tests -p 'test_constitutional_emergency_custody_handoff.py' -v
+          - suite: constitutional_recovery_ledger
+            commands: |
+              python -m unittest discover -s tests -p 'test_constitutional_recovery_ledger.py' -v
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-          fetch-depth: 9
+          fetch-depth: 10
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
