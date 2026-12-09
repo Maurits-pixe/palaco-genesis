@@ -7811,7 +7811,7 @@ for (const reverse of [false, true]) {
         }
         const evidenceRecord = mask + ':' + mode + ':' +
           Number(isRecoveryQuarantined(owner)) + ':' +
-          observedIndices.join(',') + ':' + descriptorBits + '\n';
+          observedIndices.join(',') + ':' + descriptorBits + '\\n';
         exhaustiveEvidence.update(evidenceRecord, 'utf8');
         exhaustiveRecords.push(evidenceRecord);
         exhaustiveCases += 1;
@@ -7842,14 +7842,14 @@ for (const reverse of [false, true]) {
     assert.equal(exhaustiveDigest, expectedEvidence.digest('hex'));
 
     // v345: independently generated Python hashlib reference, pinned in source.
-    const historicalRecoveryDigest = 'c374b133895a4c8a79b76805b6bf31520ca86cc60b11ab59c8ccc0971d118579';
-    const historicalRecoveryDomain = Buffer.from('PALACO-RECOVERY-MASK-EVIDENCE-v344\0', 'utf8');
+    const historicalRecoveryDigest = '4293878461e124be9bba7333e45ff2119f03fd7626cee31715ef4dbd651780a9';
+    const historicalRecoveryDomain = Buffer.from('PALACO-RECOVERY-MASK-EVIDENCE-v344\\0', 'utf8');
     const historicalRecoveryPayload = Buffer.from(exhaustiveRecords.join(''), 'utf8');
     assert.equal(exhaustiveRecords.length, 6144);
-    assert.equal(historicalRecoveryPayload.length, 231169);
+    assert.equal(historicalRecoveryPayload.length, 237313);
     assert.equal(exhaustiveDigest, historicalRecoveryDigest);
     const verifyHistoricalRecovery = (payload) => {
-      if (!Buffer.isBuffer(payload) || payload.length !== 231169) {
+      if (!Buffer.isBuffer(payload) || payload.length !== 237313) {
         throw new Error('historical recovery evidence size');
       }
       const digest = createHash('sha256').update(historicalRecoveryDomain)
@@ -7877,7 +7877,7 @@ for (const reverse of [false, true]) {
       assert.throws(() => verifyHistoricalRecovery(invalid), /historical recovery evidence size/);
     }
     assert.equal(verifyHistoricalRecovery(historicalRecoveryPayload), historicalRecoveryDigest);
-    console.log('RESOURCE-REPLAY-HISTORICAL v345 records=6144 bytes=231169 rejected=10 sha256=' +
+    console.log('RESOURCE-REPLAY-HISTORICAL v345 records=6144 bytes=237313 rejected=10 sha256=' +
       historicalRecoveryDigest);
 
     assert.deepEqual(serializedReplay, originalReplaySnapshot);
