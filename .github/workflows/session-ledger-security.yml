@@ -176,6 +176,9 @@ on:
       - "tests/test_constitutional_evidence_foundation.py"
       - "docs/architecture/constitutional-evidence-foundation-v10.0.md"
       - "docs/architecture/constitutional-evidence-foundation-v10.0.json"
+      - "tools/constitutional_synthetic_scale_probe.py"
+      - "tests/test_constitutional_synthetic_scale_probe.py"
+      - "docs/architecture/constitutional-verification-assurance-v10.1.md"
       - ".github/workflows/session-ledger-security.yml"
   workflow_dispatch:
 
@@ -328,12 +331,19 @@ jobs:
           - suite: constitutional_evidence_foundation
             commands: |
               python -m unittest discover -s tests -p 'test_constitutional_evidence_foundation.py' -v
-              python tools/verify_constitutional_evidence_foundation.py --base-commit 3ca5993093ce4191a25f9b578d8f38ba7fbb9f0b --base-tree ddcf139402a9098b986970204f5f94d04b3a1808
+              git worktree add --detach "$RUNNER_TEMP/palaco-foundation-v100" 3d97a84d7ec79cff0ed00b54b76bb4f47996e712
+              python "$RUNNER_TEMP/palaco-foundation-v100/tools/verify_constitutional_evidence_foundation.py" --root "$RUNNER_TEMP/palaco-foundation-v100" --base-commit 3ca5993093ce4191a25f9b578d8f38ba7fbb9f0b --base-tree ddcf139402a9098b986970204f5f94d04b3a1808
+          - suite: constitutional_synthetic_scale_probe
+            commands: |
+              python -m unittest discover -s tests -p 'test_constitutional_synthetic_scale_probe.py' -v
+              python tools/constitutional_synthetic_scale_probe.py > "$RUNNER_TEMP/palaco-scale.json"
+              cat "$RUNNER_TEMP/palaco-scale.json"
+              python -c 'import json,sys; r=json.load(open(sys.argv[1])); assert r["verified_receipts"]==22220 and r["verified_signatures"]==44440 and r["tree_widths"]==[1389,174,22,3,1] and r["fixture_root_sha256"]=="200d66ba0d72eda53afe999a07f4825a9b1eef6cf5fb013a4bc80a43dc44db3b" and r["full_synthetic_namespace"] is True and r["production_chain_verified"] is False and r["authorization_granted"] is False and r["release"]=="HOLD"' "$RUNNER_TEMP/palaco-scale.json"
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-          fetch-depth: 2
+          fetch-depth: 3
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
