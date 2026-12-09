@@ -194,6 +194,9 @@ on:
       - "docs/architecture/constitutional-custodian-succession-v10.6.md"
       - "tests/test_constitutional_custodian_succession.py"
       - "tools/constitutional_custodian_succession.py"
+      - "docs/architecture/constitutional-emergency-custody-handoff-v10.7.md"
+      - "tests/test_constitutional_emergency_custody_handoff.py"
+      - "tools/constitutional_emergency_custody_handoff.py"
       - ".github/workflows/session-ledger-security.yml"
   workflow_dispatch:
 
@@ -369,11 +372,14 @@ jobs:
           - suite: constitutional_custodian_succession
             commands: |
               python -m unittest discover -s tests -p 'test_constitutional_custodian_succession.py' -v
+          - suite: constitutional_emergency_custody_handoff
+            commands: |
+              python -m unittest discover -s tests -p 'test_constitutional_emergency_custody_handoff.py' -v
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-          fetch-depth: 8
+          fetch-depth: 9
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
