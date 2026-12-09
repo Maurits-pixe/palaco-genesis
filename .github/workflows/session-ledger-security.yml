@@ -172,6 +172,10 @@ on:
       - "tests/test_rfc3161_federation_shard_reconciliation.py"
       - "tests/test_rfc3161_federation_merkle_aggregation.py"
       - "tests/test_rfc3161_federation_recursive_root.py"
+      - "tools/verify_constitutional_evidence_foundation.py"
+      - "tests/test_constitutional_evidence_foundation.py"
+      - "docs/architecture/constitutional-evidence-foundation-v10.0.md"
+      - "docs/architecture/constitutional-evidence-foundation-v10.0.json"
       - ".github/workflows/session-ledger-security.yml"
   workflow_dispatch:
 
@@ -321,10 +325,15 @@ jobs:
           - suite: rfc3161_federation_recursive_root
             commands: |
               python -m unittest discover -s tests -p 'test_rfc3161_federation_recursive_root.py' -v
+          - suite: constitutional_evidence_foundation
+            commands: |
+              python -m unittest discover -s tests -p 'test_constitutional_evidence_foundation.py' -v
+              python tools/verify_constitutional_evidence_foundation.py --base-commit 3ca5993093ce4191a25f9b578d8f38ba7fbb9f0b --base-tree ddcf139402a9098b986970204f5f94d04b3a1808
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+          fetch-depth: 2
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
