@@ -179,6 +179,9 @@ on:
       - "tools/constitutional_synthetic_scale_probe.py"
       - "tests/test_constitutional_synthetic_scale_probe.py"
       - "docs/architecture/constitutional-verification-assurance-v10.1.md"
+      - "docs/architecture/constitutional-full-chain-assurance-v10.2.md"
+      - "tests/test_constitutional_full_chain_assurance.py"
+      - "tools/constitutional_full_chain_assurance.py"
       - ".github/workflows/session-ledger-security.yml"
   workflow_dispatch:
 
@@ -339,11 +342,14 @@ jobs:
               python tools/constitutional_synthetic_scale_probe.py > "$RUNNER_TEMP/palaco-scale.json"
               cat "$RUNNER_TEMP/palaco-scale.json"
               python -c 'import json,sys; r=json.load(open(sys.argv[1])); assert r["verified_receipts"]==22220 and r["verified_signatures"]==44440 and r["tree_widths"]==[1389,174,22,3,1] and r["fixture_root_sha256"]=="200d66ba0d72eda53afe999a07f4825a9b1eef6cf5fb013a4bc80a43dc44db3b" and r["full_synthetic_namespace"] is True and r["production_chain_verified"] is False and r["authorization_granted"] is False and r["release"]=="HOLD"' "$RUNNER_TEMP/palaco-scale.json"
+          - suite: constitutional_full_chain_assurance
+            commands: |
+              python -m unittest discover -s tests -p 'test_constitutional_full_chain_assurance.py' -v
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-          fetch-depth: 3
+          fetch-depth: 4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
