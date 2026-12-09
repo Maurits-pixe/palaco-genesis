@@ -9736,9 +9736,9 @@ for (const reverse of [false, true]) {
           schedule364Mutable[index] ^= 1 << bit;
           try { schedule364Reject(schedule364Mutable, /v364 schedule order/); }
           finally { schedule364Mutable[index] ^= 1 << bit; }
+          assert.deepEqual(verifySchedule364(schedule364Mutable), schedule364Receipt);
+          schedule364Recovered += 1;
         }
-        assert.deepEqual(verifySchedule364(schedule364Mutable), schedule364Receipt);
-        schedule364Recovered += 1;
       }
     }
     const duplicate364 = Buffer.from(schedule364Reference);
