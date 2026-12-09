@@ -6711,6 +6711,103 @@ for (const reverse of [false, true]) {
     console.log('RESOURCE-REPLAY-NESTED v332 cases=288 descriptors=12672' +
       ' accepted=1728 rejected=5184 dynamicCalls=0');
 
+    // v333: three synchronous layers, normal return and exception propagation.
+    const tripleException = new Error('injected triple replay interruption');
+    const tripleToken = Object.freeze({ completed: true });
+    const thirdPoison = () => {
+      nestedPoisonCalls += 1;
+      throw new Error('unexpected third-layer invocation');
+    };
+    const tripleOrders = [savedCombined, restorationOrders[1], savedCombined];
+    const tripleReplacements = [outerPoison, innerPoison, thirdPoison];
+    const tripleCounts = [0, 1, 5, 11];
+    let tripleCases = 0;
+    let tripleDescriptors = 0;
+    let tripleAccepted = 0;
+    let tripleRejected = 0;
+    for (const outerCount of tripleCounts) {
+      for (const middleCount of tripleCounts) {
+        for (const deepestCount of tripleCounts) {
+          for (const mode of ['return', 'local', 'propagate']) {
+            const counts = [outerCount, middleCount, deepestCount];
+            const observed = [];
+            const probes = [];
+            const catches = [];
+            const record = (depth) => {
+              observed.push({ depth, descriptors: savedCombined.map(([owner, key]) =>
+                intrinsicGetOwnPropertyDescriptor(owner, key)) });
+              probes.push(nestedProbe());
+            };
+            const enter = (depth) => withRuntimeLayer(
+              tripleOrders[depth], counts[depth], tripleReplacements[depth], () => {
+                record(depth + 1);
+                if (depth === 2) {
+                  if (mode === 'return') return tripleToken;
+                  throw tripleException;
+                }
+                try {
+                  return enter(depth + 1);
+                } catch (error) {
+                  catches.push(error);
+                  if (mode === 'local' && depth === 1 && error === tripleException) {
+                    return tripleToken;
+                  }
+                  throw error;
+                } finally {
+                  record(depth + 1);
+                }
+              });
+            let returned;
+            let escaped;
+            try {
+              returned = enter(0);
+            } catch (error) {
+              escaped = error;
+            }
+            record(0);
+            assert.deepEqual(observed.map(stage => stage.depth), [1, 2, 3, 2, 1, 0]);
+            assert.equal(escaped, mode === 'propagate' ? tripleException : undefined);
+            assert.equal(returned, mode === 'propagate' ? undefined : tripleToken);
+            assert.equal(catches.length, mode === 'return' ? 0 : mode === 'local' ? 1 : 2);
+            for (const error of catches) assert.equal(error, tripleException);
+            for (const stage of observed) {
+              for (let i = 0; i < savedCombined.length; i += 1) {
+                const [owner, key, original] = savedCombined[i];
+                let expected = original;
+                for (let layer = 0; layer < stage.depth; layer += 1) {
+                  if (tripleOrders[layer].slice(0, counts[layer]).some(
+                    ([candidateOwner, candidateKey]) => owner === candidateOwner && key === candidateKey)) {
+                    expected = { configurable: true, writable: true,
+                      enumerable: expected?.enumerable ?? false,
+                      value: tripleReplacements[layer] };
+                  }
+                }
+                assert.deepEqual(stage.descriptors[i], expected);
+                tripleDescriptors += 1;
+              }
+            }
+            for (const probe of probes) {
+              assert.equal(probe.accepted[0], expectedBoundWitness);
+              assert.deepEqual(probe.accepted[1], snapshotReceipt);
+              assert.deepEqual(probe.rejected, [...frameReasons, ...frameReasons]);
+              tripleAccepted += 2;
+              tripleRejected += 6;
+            }
+            tripleCases += 1;
+          }
+        }
+      }
+    }
+    assert.equal(tripleCases, 192);
+    assert.equal(tripleDescriptors, 12672);
+    assert.equal(tripleAccepted, 2304);
+    assert.equal(tripleRejected, 6912);
+    assert.equal(nestedPoisonCalls, 0);
+    assert.deepEqual(serializedReplay, originalReplaySnapshot);
+    console.log('RESOURCE-REPLAY-TRIPLE v333 cases=192 descriptors=12672' +
+      ' accepted=2304 rejected=6912 dynamicCalls=0');
+
+
 
 
 
