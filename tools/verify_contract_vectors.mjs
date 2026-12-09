@@ -9268,6 +9268,148 @@ for (const reverse of [false, true]) {
     console.log('RESOURCE-REPLAY-MANIFEST-CONFLUENCE v360 faces=1792 transitions=28672' +
       ' denied=28560 accepted=112 meetings=7168 snapshots=3584 receipts=57344 retained=118');
 
+    // v361: all three-dimensional subcubes of the bounded eight-bit corpus.
+    // Six independent paths per cube, all permutation orders and reverse repair.
+    // All historical receipts of the assigned offset are rechecked at both meetings.
+    const cube361Orders = [[0,1,2],[0,2,1],[1,0,2],[1,2,0],[2,0,1],[2,1,0]];
+    assert.equal(new Set(cube361Orders.map(order => order.join(','))).size, 6);
+    const cube361Stores = [0,7,64].map(prefix => ({
+      prefix, independent: Buffer.from(transferManifestFrame),
+      paths: cube361Orders.map(() => {
+        const storage = Buffer.alloc(prefix + 1389 + 13, 0xa5);
+        const view = storage.subarray(prefix, prefix + 1389);
+        const alias = storage.subarray(prefix, prefix + 1389);
+        transferManifestFrame.copy(view);
+        return { storage, view, alias, receipts: [captureTransferManifestFrame(view)] };
+      })
+    }));
+    let cube361Cubes = 0;
+    let cube361Transitions = 0;
+    let cube361Denied = 0;
+    let cube361Accepted = 0;
+    let cube361Meetings = 0;
+    let cube361Snapshots = 0;
+    let cube361Cumulative = 0;
+    const cube361Reasons = [0,0,0,0];
+    const cube361Offsets = [0,0,0];
+    const cube361Seen = new Set();
+    for (let base = 0; base < 256; base += 1) {
+      for (let i = 0; i < 8; i += 1) {
+        for (let j = i + 1; j < 8; j += 1) {
+          for (let k = j + 1; k < 8; k += 1) {
+            const dimensions = [i,j,k];
+            const selectedMask = (1 << i) | (1 << j) | (1 << k);
+            if ((base & selectedMask) !== 0) continue;
+            const key = base + ':' + dimensions.join(':');
+            assert.equal(cube361Seen.has(key), false);
+            cube361Seen.add(key);
+            const slot = cube361Cubes % 3;
+            const { prefix, independent, paths } = cube361Stores[slot];
+            cube361Cubes += 1;
+            cube361Offsets[slot] += 1;
+            const states = Array(6).fill(base);
+            const baseline = confluence360Expected(base);
+            for (const { view } of paths) baseline.copy(view);
+            try {
+              for (let step = 0; step < 6; step += 1) {
+                for (let p = 0; p < paths.length; p += 1) {
+                  const { view, alias, storage, receipts } = paths[p];
+                  const index = dimensions[cube361Orders[p][step < 3 ? step : 5 - step]];
+                  const [offset, bit] = lattice359Bits[index];
+                  alias[offset] ^= 1 << bit;
+                  states[p] ^= 1 << index;
+                  const state = states[p];
+                  assert.deepEqual(view, confluence360Expected(state));
+                  if (state !== 0) {
+                    const first = Math.min(...lattice359Bits
+                      .filter((_, b) => (state & (1 << b)) !== 0)
+                      .map(([position]) => manifestRegionOf(position)));
+                    assert.throws(() => captureTransferManifestFrame(view), manifestRegionReasons[first]);
+                    cube361Denied += 1;
+                    cube361Reasons[first] += 1;
+                  } else {
+                    const receipt = captureTransferManifestFrame(view);
+                    assert.deepEqual(receipt, manifestFrameReceipt);
+                    assert.equal(Object.isFrozen(receipt), true);
+                    assert.equal(receipts.includes(receipt), false);
+                    receipts.push(receipt);
+                    cube361Accepted += 1;
+                  }
+                  assert.ok(storage.subarray(0, prefix).every(byte => byte === 0xa5));
+                  assert.ok(storage.subarray(prefix + 1389).every(byte => byte === 0xa5));
+                  cube361Transitions += 1;
+                }
+                if (step === 2 || step === 5) {
+                  const target = step === 2 ? base | selectedMask : base;
+                  assert.deepEqual(states, Array(6).fill(target));
+                  for (const { view } of paths) assert.deepEqual(view, paths[0].view);
+                  for (const { receipts } of paths) {
+                    for (const receipt of receipts) {
+                      assert.deepEqual(receipt, manifestFrameReceipt);
+                      assert.equal(Object.isFrozen(receipt), true);
+                      cube361Cumulative += 1;
+                    }
+                  }
+                  assert.deepEqual(captureTransferManifestFrame(independent), manifestFrameReceipt);
+                  cube361Snapshots += 1;
+                  cube361Meetings += 1;
+                } else {
+                  // Intermediate layers contain three different states, each reached twice.
+                  const counts = new Map();
+                  for (const state of states) counts.set(state, (counts.get(state) || 0) + 1);
+                  assert.equal(counts.size, 3);
+                  assert.deepEqual([...counts.values()], [2,2,2]);
+                  for (let a = 0; a < 6; a += 1) {
+                    for (let b = a + 1; b < 6; b += 1) {
+                      assert.equal(paths[a].view.equals(paths[b].view), states[a] === states[b]);
+                    }
+                  }
+                }
+              }
+              assert.deepEqual(states, Array(6).fill(base));
+            } finally {
+              for (const { view } of paths) transferManifestFrame.copy(view);
+            }
+          }
+        }
+      }
+    }
+    const cube361Retained = new Set();
+    const cube361ReceiptCounts = [];
+    for (const { paths, independent } of cube361Stores) {
+      let count = 0;
+      assert.deepEqual(captureTransferManifestFrame(independent), manifestFrameReceipt);
+      for (const { view, receipts } of paths) {
+        assert.deepEqual(view, transferManifestFrame);
+        for (const receipt of receipts) {
+          assert.deepEqual(receipt, manifestFrameReceipt);
+          assert.equal(Object.isFrozen(receipt), true);
+          assert.equal(cube361Retained.has(receipt), false);
+          cube361Retained.add(receipt);
+          count += 1;
+        }
+      }
+      cube361ReceiptCounts.push(count);
+    }
+    assert.equal(cube361Cubes, 1792);
+    assert.equal(cube361Seen.size, 1792);
+    assert.deepEqual(cube361Offsets, [598,597,597]);
+    assert.equal(cube361Transitions, 64512);
+    assert.equal(cube361Denied, 64176);
+    assert.equal(cube361Accepted, 336);
+    assert.deepEqual(cube361Reasons, [48192,12000,3132,852]);
+    assert.equal(cube361Meetings, 3584);
+    assert.equal(cube361Snapshots, 3584);
+    assert.equal(cube361Cumulative, 416640);
+    assert.deepEqual(cube361ReceiptCounts, [120,120,114]);
+    assert.equal(cube361Retained.size, 354);
+    assert.deepEqual(captureTransferManifestFrame(transferManifestFrame), manifestFrameReceipt);
+    assert.deepEqual(compileTransferManifest(transferChainSamples), transferManifestReceipt);
+    assert.deepEqual(serializedReplay, originalReplaySnapshot);
+    console.log('RESOURCE-REPLAY-MANIFEST-CUBE v361 cubes=1792 transitions=64512' +
+      ' denied=64176 accepted=336 meetings=3584 snapshots=3584 cumulative=416640 retained=354');
+
+
 
 
 
