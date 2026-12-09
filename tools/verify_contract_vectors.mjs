@@ -6839,13 +6839,24 @@ for (const reverse of [false, true]) {
     const recoveryPrimary = new Error('injected primary restoration exception');
     const recoveryReturn = Object.freeze({ completed: true });
     const recoveryReplacement = Object.freeze({ replaced: true });
+    // v342: internal error transport must not consult the shared array iterator.
+    const recoveryErrorIterable = (errors) => ({
+      [Symbol.iterator]() {
+        let index = 0;
+        return { next() {
+          return index < errors.length ?
+            { done: false, value: errors[index++] } : { done: true, value: undefined };
+        } };
+      },
+    });
     // v337: preflight enrolled descriptor inventory and exclude overlapping writers.
     const recoveryActive = new intrinsicWeakSetConstructor();
     const recoverySameValue = Object.is;
     const sameRecoveryDescriptor = (actual, expected) => {
       if (!actual || !expected) return actual === expected;
       const keys = ['configurable', 'enumerable', 'writable', 'value', 'get', 'set'];
-      for (const key of keys) {
+      for (let i = 0; i < keys.length; i += 1) {
+        const key = keys[i];
         if (intrinsicHasOwn(actual, key) !== intrinsicHasOwn(expected, key) ||
             !recoverySameValue(actual[key], expected[key])) return false;
       }
@@ -6857,7 +6868,9 @@ for (const reverse of [false, true]) {
       if (intrinsicGetPrototypeOf(owner) !== null || !recoveryIsExtensible(owner)) return false;
       const keys = intrinsicOwnKeys(owner);
       let expectedCount = 0;
-      for (const [key, descriptor] of inventory) {
+      for (let i = 0; i < inventory.length; i += 1) {
+        const key = inventory[i][0];
+        const descriptor = inventory[i][1];
         if (descriptor) expectedCount += 1;
         if (!sameRecoveryDescriptor(intrinsicGetOwnPropertyDescriptor(owner, key), descriptor)) {
           return false;
@@ -6899,11 +6912,16 @@ for (const reverse of [false, true]) {
       // v339: latch observed integrity violations at every yielded iterator boundary.
       const inspectInstalledRecovery = () => {
         if (undo.length !== enrollment.inventory.length) return;
-        const expected = undo.map(([key, descriptor], index) => [key, {
-          configurable: !injectedLocks.has(index),
-          enumerable: descriptor?.enumerable ?? false,
-          writable: !injectedLocks.has(index), value: recoveryReplacement,
-        }]);
+        const expected = [];
+        for (let index = 0; index < undo.length; index += 1) {
+          const key = undo[index][0];
+          const descriptor = undo[index][1];
+          appendSnapshotEntry(expected, [key, {
+            configurable: !injectedLocks.has(index),
+            enumerable: descriptor?.enumerable ?? false,
+            writable: !injectedLocks.has(index), value: recoveryReplacement,
+          }]);
+        }
         if (!recoveryInventoryMatches(owner, expected)) {
           quarantineRecoveryOwner(owner);
           if (!integrityIncident) {
@@ -6912,12 +6930,14 @@ for (const reverse of [false, true]) {
         }
       };
       try {
-        for (const [key, descriptor] of enrollment.inventory) {
+        for (let i = 0; i < enrollment.inventory.length; i += 1) {
+          const key = enrollment.inventory[i][0];
+          const descriptor = enrollment.inventory[i][1];
           intrinsicDefineProperty(owner, key, {
             configurable: true, enumerable: descriptor?.enumerable ?? false,
             writable: true, value: recoveryReplacement,
           });
-          undo.push([key, descriptor]);
+          appendSnapshotEntry(undo, [key, descriptor]);
         }
         // Track the expected installed state, including intentional injected faults.
         for (const index of failIndices) {
@@ -6936,13 +6956,14 @@ for (const reverse of [false, true]) {
       } finally {
         inspectInstalledRecovery();
         for (let i = undo.length - 1; i >= 0; i -= 1) {
-          const [key, descriptor] = undo[i];
-          attempts.push(i);
+          const key = undo[i][0];
+          const descriptor = undo[i][1];
+          appendSnapshotEntry(attempts, i);
           try {
             if (descriptor) intrinsicDefineProperty(owner, key, descriptor);
             else delete owner[key];
           } catch (error) {
-            failures.push(Object.freeze({ index: i, key, error }));
+            appendSnapshotEntry(failures, Object.freeze({ index: i, key, error }));
           }
         }
       }
@@ -6951,9 +6972,13 @@ for (const reverse of [false, true]) {
       if (failures.length) {
         quarantineRecoveryOwner(owner);
         // Never expose a success result when restoration has failed.
+        const errors = [];
+        if (primaryThrown) appendSnapshotEntry(errors, primary);
+        for (let i = 0; i < failures.length; i += 1) {
+          appendSnapshotEntry(errors, failures[i].error);
+        }
         const aggregate = new AggregateError(
-          primaryThrown ? [primary, ...failures.map(item => item.error)] :
-            failures.map(item => item.error), 'replay restoration failed',
+          recoveryErrorIterable(errors), 'replay restoration failed',
           primaryThrown ? { cause: primary } : undefined);
         aggregate.primaryThrown = primaryThrown;
         if (integrityIncident) aggregate.integrityIncident = integrityIncident;
@@ -6963,7 +6988,7 @@ for (const reverse of [false, true]) {
       }
       if (integrityIncident || postconditionFailed) {
         const incident = integrityIncident || new Error('replay restoration postcondition');
-        if (primaryThrown) throw new AggregateError([primary, incident],
+        if (primaryThrown) throw new AggregateError(recoveryErrorIterable([primary, incident]),
           incident.message, { cause: primary });
         throw incident;
       }
@@ -7538,6 +7563,73 @@ for (const reverse of [false, true]) {
     assert.equal(isRecoveryQuarantined(iteratorFixture.owner), true);
     assert.deepEqual(serializedReplay, originalReplaySnapshot);
     console.log('RESOURCE-REPLAY-FAULT-ITERATOR v341 results=9 independent=2 sharedCalls=0 integration=1');
+
+    // v342: full compiled route under poisoned shared ArrayIteratorPrototype.next.
+    // Fixtures are enrolled before poisoning; no assertion library calls during poisoning.
+    const routeCases = [];
+    for (const mode of ['return', 'throw', 'undefined']) {
+      for (const plan of [[], [0, 5, 10]]) {
+        routeCases.push({ fixture: makeRecoveryFixture(), mode, plan });
+      }
+    }
+    const routeOutcomes = [];
+    let routePoisonCalls = 0;
+    const routePoison = () => {
+      routePoisonCalls += 1;
+      throw new Error('unexpected shared recovery iterator');
+    };
+    try {
+      intrinsicDefineProperty(faultPlanIteratorPrototype, 'next', {
+        configurable: true, writable: true,
+        enumerable: iteratorPrototypeDescriptor.enumerable, value: routePoison,
+      });
+      for (let i = 0; i < routeCases.length; i += 1) {
+        const item = routeCases[i];
+        let result;
+        let caught;
+        let threw = false;
+        try { result = runCompiledRecovery(item.fixture, item.plan, item.mode); }
+        catch (error) { threw = true; caught = error; }
+        routeOutcomes[i] = { result, caught, threw };
+      }
+    } finally {
+      intrinsicDefineProperty(faultPlanIteratorPrototype, 'next', iteratorPrototypeDescriptor);
+    }
+    assert.equal(routePoisonCalls, 0);
+    assert.deepEqual(intrinsicGetOwnPropertyDescriptor(faultPlanIteratorPrototype, 'next'),
+      iteratorPrototypeDescriptor);
+    let routeClean = 0;
+    let routeQuarantined = 0;
+    for (let i = 0; i < routeCases.length; i += 1) {
+      const item = routeCases[i];
+      const outcome = routeOutcomes[i];
+      const owner = item.fixture.owner;
+      assert.equal(intrinsicReflectApply(intrinsicWeakSetHas, recoveryActive, [owner]), false);
+      if (item.plan.length === 0) {
+        assert.equal(outcome.threw, item.mode !== 'return');
+        assert.equal(outcome.result, item.mode === 'return' ? recoveryReturn : undefined);
+        assert.equal(outcome.caught, item.mode === 'throw' ? recoveryPrimary : undefined);
+        assert.equal(recoveryInventoryMatches(owner, item.fixture.originals), true);
+        assert.equal(isRecoveryQuarantined(owner), false);
+        routeClean += 1;
+      } else {
+        assert.equal(outcome.threw, true);
+        assert.ok(outcome.caught instanceof AggregateError);
+        assert.equal(outcome.caught.primaryThrown, item.mode !== 'return');
+        assert.equal(outcome.caught.cause, item.mode === 'throw' ? recoveryPrimary : undefined);
+        assert.deepEqual(outcome.caught.restorationFailures.map(entry => entry.index), [10, 5, 0]);
+        assert.deepEqual(outcome.caught.attempts, [10,9,8,7,6,5,4,3,2,1,0]);
+        assert.equal(isRecoveryQuarantined(owner), true);
+        assert.throws(() => runCompiledRecovery(item.fixture, [], 'return'),
+          /restoration quarantine/);
+        routeQuarantined += 1;
+      }
+    }
+    assert.equal(routeClean, 3);
+    assert.equal(routeQuarantined, 3);
+    assert.deepEqual(serializedReplay, originalReplaySnapshot);
+    console.log('RESOURCE-REPLAY-INTRINSIC-ROUTE v342 clean=3 quarantined=3 sharedCalls=0');
+
 
 
 
