@@ -6896,6 +6896,21 @@ for (const reverse of [false, true]) {
       let returned;
       const injectedLocks = new Set();
       let integrityIncident;
+      // v339: latch observed integrity violations at every yielded iterator boundary.
+      const inspectInstalledRecovery = () => {
+        if (undo.length !== enrollment.inventory.length) return;
+        const expected = undo.map(([key, descriptor], index) => [key, {
+          configurable: !injectedLocks.has(index),
+          enumerable: descriptor?.enumerable ?? false,
+          writable: !injectedLocks.has(index), value: recoveryReplacement,
+        }]);
+        if (!recoveryInventoryMatches(owner, expected)) {
+          quarantineRecoveryOwner(owner);
+          if (!integrityIncident) {
+            integrityIncident = new Error('replay restoration execution integrity');
+          }
+        }
+      };
       try {
         for (const [key, descriptor] of enrollment.inventory) {
           intrinsicDefineProperty(owner, key, {
@@ -6906,6 +6921,7 @@ for (const reverse of [false, true]) {
         }
         // Track the expected installed state, including intentional injected faults.
         for (const index of failIndices) {
+          inspectInstalledRecovery();
           intrinsicDefineProperty(owner, undo[index][0], {
             configurable: false, writable: false,
           });
@@ -6918,17 +6934,7 @@ for (const reverse of [false, true]) {
         primaryThrown = true;
         primary = error;
       } finally {
-        const installedInventory = undo.map(([key, descriptor], index) => [key, {
-          configurable: !injectedLocks.has(index),
-          enumerable: descriptor?.enumerable ?? false,
-          writable: !injectedLocks.has(index), value: recoveryReplacement,
-        }]);
-        // Only inspect installed state when all expected entries were installed.
-        if (undo.length === enrollment.inventory.length &&
-            !recoveryInventoryMatches(owner, installedInventory)) {
-          quarantineRecoveryOwner(owner);
-          integrityIncident = new Error('replay restoration execution integrity');
-        }
+        inspectInstalledRecovery();
         for (let i = undo.length - 1; i >= 0; i -= 1) {
           const [key, descriptor] = undo[i];
           attempts.push(i);
@@ -6950,6 +6956,7 @@ for (const reverse of [false, true]) {
             failures.map(item => item.error), 'replay restoration failed',
           primaryThrown ? { cause: primary } : undefined);
         aggregate.primaryThrown = primaryThrown;
+        if (integrityIncident) aggregate.integrityIncident = integrityIncident;
         aggregate.restorationFailures = Object.freeze(failures);
         aggregate.attempts = Object.freeze(attempts);
         throw aggregate;
@@ -7286,6 +7293,61 @@ for (const reverse of [false, true]) {
     assert.equal(executionGetterCalls, 0);
     assert.deepEqual(serializedReplay, originalReplaySnapshot);
     console.log('RESOURCE-REPLAY-POSTCONDITION v338 denied=21 quarantined=21 restored=12 residual=9 getters=0');
+
+    // v339: a mutation visible at a yield must remain latched after later repair.
+    let transientCases = 0;
+    let transientDenied = 0;
+    let transientGetterCalls = 0;
+    const transientGetter = () => {
+      transientGetterCalls += 1;
+      throw new Error('unexpected transient getter');
+    };
+    for (const mutate of [
+      owner => intrinsicDefineProperty(owner, 'slot1', { value: 123 }),
+      owner => intrinsicDefineProperty(owner, 'slot1', { get: transientGetter }),
+      owner => intrinsicDefineProperty(owner, 'extra', { value: 1, configurable: true }),
+      owner => Object.setPrototypeOf(owner, {}),
+    ]) {
+      for (const primaryMode of ['return', 'throw', 'undefined']) {
+        const fixture = makeRecoveryFixture();
+        const owner = fixture.owner;
+        const source = {
+          *[Symbol.iterator]() {
+            const installed = intrinsicGetOwnPropertyDescriptor(owner, 'slot1');
+            mutate(owner);
+            // Yield an intentional lock on a different slot, then undo the transient change.
+            yield 5;
+            intrinsicDefineProperty(owner, 'slot1', installed);
+            delete owner.extra;
+            Object.setPrototypeOf(owner, null);
+          },
+        };
+        let caught;
+        try { runRecoveryTransaction(fixture, source, primaryMode); }
+        catch (error) { caught = error; }
+        assert.ok(caught instanceof AggregateError);
+        assert.equal(caught.message, 'replay restoration failed');
+        assert.equal(caught.integrityIncident?.message, 'replay restoration execution integrity');
+        assert.equal(caught.primaryThrown, primaryMode !== 'return');
+        assert.equal(caught.cause, primaryMode === 'throw' ? recoveryPrimary : undefined);
+        assert.equal(caught.restorationFailures.length, 1);
+        assert.equal(caught.restorationFailures[0].index, 5);
+        assert.equal(isRecoveryQuarantined(owner), true);
+        assert.equal(intrinsicGetOwnPropertyDescriptor(owner, 'extra'), undefined);
+        assert.equal(intrinsicGetPrototypeOf(owner), null);
+        assert.equal(intrinsicReflectApply(intrinsicWeakSetHas, recoveryActive, [owner]), false);
+        assert.throws(() => runRecoveryTransaction(fixture, [], 'return'),
+          /restoration quarantine/);
+        transientDenied += 1;
+        transientCases += 1;
+      }
+    }
+    assert.equal(transientCases, 12);
+    assert.equal(transientDenied, 12);
+    assert.equal(transientGetterCalls, 0);
+    assert.deepEqual(serializedReplay, originalReplaySnapshot);
+    console.log('RESOURCE-REPLAY-TRANSIENT v339 cases=12 denied=12 getters=0');
+
 
 
 
