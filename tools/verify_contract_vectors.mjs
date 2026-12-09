@@ -6809,6 +6809,12 @@ for (const reverse of [false, true]) {
 
     // v334: isolated restoration failures must not erase the primary outcome.
     // These synthetic descriptors never mutate the actual process intrinsics.
+    // v335: private, monotonic quarantine keyed by the affected owner identity.
+    const recoveryQuarantine = new intrinsicWeakSetConstructor();
+    const isRecoveryQuarantined = (owner) =>
+      intrinsicReflectApply(intrinsicWeakSetHas, recoveryQuarantine, [owner]);
+    const quarantineRecoveryOwner = (owner) =>
+      intrinsicReflectApply(intrinsicWeakSetAdd, recoveryQuarantine, [owner]);
     const makeRecoveryFixture = () => {
       const owner = Object.create(null);
       const originals = [];
@@ -6825,7 +6831,7 @@ for (const reverse of [false, true]) {
     const recoveryReturn = Object.freeze({ completed: true });
     const recoveryReplacement = Object.freeze({ replaced: true });
     const runRecoveryTransaction = (fixture, failIndices, primaryMode) => {
-      if (fixture.quarantined) throw new Error('replay restoration quarantine');
+      if (isRecoveryQuarantined(fixture.owner)) throw new Error('replay restoration quarantine');
       const undo = [];
       const failures = [];
       const attempts = [];
@@ -6865,7 +6871,8 @@ for (const reverse of [false, true]) {
         }
       }
       if (failures.length) {
-        fixture.quarantined = true;
+        quarantineRecoveryOwner(fixture.owner);
+        fixture.quarantined = true; // diagnostic only, never admission authority
         // Never expose a success result when restoration has failed.
         const aggregate = new AggregateError(
           primaryThrown ? [primary, ...failures.map(item => item.error)] :
@@ -6963,6 +6970,64 @@ for (const reverse of [false, true]) {
     assert.deepEqual(serializedReplay, originalReplaySnapshot);
     console.log('RESOURCE-REPLAY-RECOVERY-FAILURE v334 cases=42 quarantines=39' +
       ' descriptors=462 failures=75 attempts=429 accepted=84 rejected=252');
+
+    // v335: public status changes and alternate wrappers cannot clear quarantine.
+    let quarantineDenied = 0;
+    let quarantineIndependent = 0;
+    let quarantineDescriptors = 0;
+    let quarantineGetterCalls = 0;
+    for (const index of [0, 5, 10]) {
+      const fixture = makeRecoveryFixture();
+      assert.throws(() => runRecoveryTransaction(fixture, [index], 'throw'),
+        /replay restoration failed/);
+      const owner = fixture.owner;
+      assert.equal(isRecoveryQuarantined(owner), true);
+      const afterFailure = fixture.originals.map(([key]) =>
+        intrinsicGetOwnPropertyDescriptor(owner, key));
+      const deny = (candidate) => {
+        assert.throws(() => runRecoveryTransaction(candidate, [], 'return'),
+          /restoration quarantine/);
+        quarantineDenied += 1;
+        assert.equal(isRecoveryQuarantined(owner), true);
+        for (let i = 0; i < fixture.originals.length; i += 1) {
+          assert.deepEqual(intrinsicGetOwnPropertyDescriptor(owner, fixture.originals[i][0]),
+            afterFailure[i]);
+          quarantineDescriptors += 1;
+        }
+      };
+      fixture.quarantined = false;
+      deny(fixture);
+      delete fixture.quarantined;
+      deny(fixture);
+      intrinsicDefineProperty(fixture, 'quarantined', {
+        configurable: true, get() {
+          quarantineGetterCalls += 1;
+          throw new Error('public quarantine getter must not run');
+        },
+      });
+      deny(fixture);
+      deny({ owner, originals: fixture.originals, quarantined: false });
+      deny({ owner, originals: [] });
+      // Reusing the same identity with another descriptor inventory is still denied.
+      deny({ owner, originals: [['unrelated', undefined]] });
+      assert.equal(intrinsicGetOwnPropertyDescriptor(owner, 'unrelated'), undefined);
+      const clean = makeRecoveryFixture();
+      assert.equal(isRecoveryQuarantined(clean.owner), false);
+      clean.quarantined = true; // public flag cannot grant or revoke private authority
+      assert.equal(runRecoveryTransaction(clean, [], 'return'), recoveryReturn);
+      quarantineIndependent += 1;
+      const probe = nestedProbe();
+      assert.equal(probe.accepted[0], expectedBoundWitness);
+      assert.deepEqual(probe.accepted[1], snapshotReceipt);
+      assert.deepEqual(probe.rejected, [...frameReasons, ...frameReasons]);
+    }
+    assert.equal(quarantineDenied, 18);
+    assert.equal(quarantineDescriptors, 198);
+    assert.equal(quarantineIndependent, 3);
+    assert.equal(quarantineGetterCalls, 0);
+    assert.deepEqual(serializedReplay, originalReplaySnapshot);
+    console.log('RESOURCE-REPLAY-QUARANTINE v335 denied=18 descriptors=198 independent=3 getterCalls=0');
+
 
 
 
