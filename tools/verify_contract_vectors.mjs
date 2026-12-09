@@ -9815,6 +9815,174 @@ for (const reverse of [false, true]) {
     console.log('RESOURCE-REPLAY-MANIFEST-SCHEDULE-GUARD v364 denied=181 recovered=168' +
       ' aliasAccepted=12 budgetDenied=12 getters=0 records=26880 bytes=188160');
 
+    // v365: immutable, test-only reservation ledger; charge before work.
+    // Recovery may resume only at a committed boundary. An uncertain charge
+    // remains spent; it cannot be retried, refunded or converted to a receipt.
+    const ledger365Domain = Buffer.from('PALACO-SCHEDULE-BUDGET-LEDGER-v365\0','utf8');
+    const ledger365Root = historicalSnapshotHash(Buffer.from(schedule364Digest,'hex'),ledger365Domain);
+    const ledger365Initial = () => Object.freeze({
+      next:0, pending:'', phase:'OPEN', used:Object.freeze([0,0,0]),
+      head:ledger365Root, count:0
+    });
+    const ledger365Advance = (state,event) => {
+      if (typeof event !== 'string' || state.phase !== 'OPEN' || state.count >= 10) {
+        throw new Error('v365 ledger transition');
+      }
+      let {next,pending,phase,used} = state;
+      if (next < 4 && pending === '' && event === 'reserve:' + next) {
+        used = schedule364Reserve(used,[6720,47040,0]);
+        pending = 'chunk';
+      } else if (pending === 'chunk' && event === 'commit:' + next) {
+        next += 1;
+        pending = '';
+      } else if (next === 4 && pending === '' && event === 'hash:reserve') {
+        used = schedule364Reserve(used,[0,0,1]);
+        pending = 'hash';
+      } else if (pending === 'hash' && event === 'hash:commit') {
+        pending = '';
+        phase = 'COMPLETE';
+      } else if (pending !== '' && event === 'abort') {
+        pending = '';
+        phase = 'QUARANTINE';
+      } else throw new Error('v365 ledger transition');
+      const head = historicalSnapshotHash(Buffer.from(
+        intrinsicJSONStringify([state.head,state.count,event]),'utf8'),ledger365Domain);
+      return Object.freeze({next,pending,phase,used,head,count:state.count+1});
+    };
+    const ledger365Checkpoint = state => Object.freeze({head:state.head,count:state.count});
+    // A trusted head/count must be supplied independently of the candidate log.
+    // The pinned checkpoint below is a local test fixture, not an external witness.
+    const ledger365Recover = (events,head,count) => {
+      if (intrinsicIsProxy(events) || !intrinsicArrayIsArray(events) ||
+          intrinsicGetPrototypeOf(events) !== intrinsicArrayPrototype ||
+          !Number.isInteger(count) || count < 0 || count > 10 ||
+          typeof head !== 'string' || !/^[0-9a-f]{64}$/.test(head)) {
+        throw new Error('v365 recovery shape');
+      }
+      if (intrinsicGetOwnPropertyDescriptor(events,'length').value !== count ||
+          intrinsicOwnKeys(events).length !== count+1) throw new Error('v365 recovery length');
+      let state = ledger365Initial();
+      for (let i=0;i<count;i+=1) {
+        const d=intrinsicGetOwnPropertyDescriptor(events,String(i));
+        if (!d || !intrinsicHasOwn(d,'value') || typeof d.value !== 'string') {
+          throw new Error('v365 recovery entry');
+        }
+        state=ledger365Advance(state,d.value);
+      }
+      if (state.head !== head) throw new Error('v365 recovery head');
+      return Object.freeze({state,resumable:state.phase==='OPEN' && state.pending==='',
+        quarantined:state.phase==='QUARANTINE' || state.pending!==''});
+    };
+    const ledger365Events = Object.freeze(['reserve:0','commit:0','reserve:1','commit:1',
+      'reserve:2','commit:2','reserve:3','commit:3','hash:reserve','hash:commit']);
+    const ledger365States = [ledger365Initial()];
+    let ledger365Denied=0;
+    let ledger365Boundaries=0;
+    let ledger365Interrupted=0;
+    let ledger365Historical=0;
+    let ledger365GetterCalls=0;
+    let ledger365Chunks=0;
+    let ledger365Hashes=0;
+    const ledger365Deny = (operation,reason) => {
+      assert.throws(operation,reason);
+      ledger365Denied+=1;
+    };
+    // Exercise actual schedule bytes only after the corresponding charge.
+    let ledger365Receipt;
+    for (const event of ledger365Events) {
+      const prior=ledger365States[ledger365States.length-1];
+      const next=ledger365Advance(prior,event);
+      if (event.startsWith('reserve:')) {
+        const start=prior.next*47040;
+        const chunk=Buffer.from(schedule364Reference.subarray(start,start+47040));
+        assert.equal(chunk.length,47040);
+        assert.equal(next.used[1],start+47040);
+        assert.deepEqual(chunk,schedule364Reference.subarray(start,start+47040));
+        ledger365Chunks+=1;
+      } else if (event==='hash:reserve') {
+        assert.equal(next.used[2],1);
+        // Chunk scanning is separate from the final full verification call.
+        // This is a logical schedule budget, not an aggregate CPU/byte-read limit.
+        ledger365Receipt=verifySchedule364(schedule364Reference);
+        ledger365Hashes+=1;
+      } else if (event==='hash:commit') {
+        assert.deepEqual(ledger365Receipt,schedule364Receipt);
+      }
+      assert.equal(Object.isFrozen(prior),true);
+      assert.equal(Object.isFrozen(prior.used),true);
+      ledger365States.push(next);
+    }
+    const ledger365Final=ledger365States[10];
+    assert.equal(ledger365Final.phase,'COMPLETE');
+    assert.deepEqual(ledger365Final.used,[26880,188160,1]);
+    // Inject interruption at every prefix, including before any charge and
+    // after completion. Recovery never replays expensive verification work.
+    for (let cut=0;cut<=10;cut+=1) {
+      const original=ledger365States[cut];
+      const checkpoint=ledger365Checkpoint(original);
+      const prefix=ledger365Events.slice(0,cut);
+      const recovered=ledger365Recover(prefix,checkpoint.head,checkpoint.count);
+      assert.deepEqual(recovered.state,original);
+      if (original.pending!=='') {
+        assert.equal(recovered.resumable,false);
+        assert.equal(recovered.quarantined,true);
+        const aborted=ledger365Advance(recovered.state,'abort');
+        assert.equal(aborted.phase,'QUARANTINE');
+        assert.deepEqual(aborted.used,original.used);
+        const abortLog=[...prefix,'abort'];
+        assert.deepEqual(ledger365Recover(abortLog,aborted.head,aborted.count).state,aborted);
+        ledger365Deny(()=>ledger365Advance(aborted,ledger365Events[cut]),/v365 ledger transition/);
+        ledger365Deny(()=>ledger365Advance(original,ledger365Events[cut-1]),/v365 ledger transition/);
+        ledger365Interrupted+=1;
+      } else if (original.phase==='OPEN') {
+        assert.equal(recovered.resumable,true);
+        let resumed=recovered.state;
+        for (const event of ledger365Events.slice(cut)) resumed=ledger365Advance(resumed,event);
+        assert.deepEqual(resumed,ledger365Final);
+        ledger365Boundaries+=1;
+      } else {
+        assert.equal(recovered.resumable,false);
+        ledger365Deny(()=>ledger365Advance(original,'hash:reserve'),/v365 ledger transition/);
+      }
+      for (let i=0;i<=cut;i+=1) {
+        const saved=ledger365States[i];
+        assert.equal(Object.isFrozen(saved),true);
+        assert.equal(Object.isFrozen(saved.used),true);
+        assert.deepEqual(ledger365Recover(ledger365Events.slice(0,i),saved.head,saved.count).state,saved);
+        ledger365Historical+=1;
+      }
+    }
+    for (let i=0;i<10;i+=1) {
+      const altered=ledger365Events.slice();
+      altered[i]='abort';
+      ledger365Deny(()=>ledger365Recover(altered,ledger365Final.head,10),/v365 ledger transition/);
+    }
+    ledger365Deny(()=>ledger365Recover(ledger365Events.slice(0,9),ledger365Final.head,10),/v365 recovery length/);
+    ledger365Deny(()=>ledger365Recover([...ledger365Events,'abort'],ledger365Final.head,10),/v365 recovery length/);
+    ledger365Deny(()=>ledger365Recover(ledger365Events,ledger365Root,10),/v365 recovery head/);
+    ledger365Deny(()=>ledger365Recover(ledger365Events,ledger365Final.head,11),/v365 recovery shape/);
+    const getter365=ledger365Events.slice();
+    intrinsicDefineProperty(getter365,'0',{get(){
+      ledger365GetterCalls+=1;throw new Error('unexpected v365 getter');
+    }});
+    ledger365Deny(()=>ledger365Recover(getter365,ledger365Final.head,10),/v365 recovery entry/);
+    ledger365Deny(()=>ledger365Recover(new Proxy(ledger365Events,{get(){
+      ledger365GetterCalls+=1;throw new Error('unexpected v365 proxy');
+    }}),ledger365Final.head,10),/v365 recovery shape/);
+    assert.equal(ledger365Denied,27);
+    assert.equal(ledger365Boundaries,5);
+    assert.equal(ledger365Interrupted,5);
+    assert.equal(ledger365Historical,66);
+    assert.equal(ledger365Chunks,4);
+    assert.equal(ledger365Hashes,1);
+    assert.equal(ledger365GetterCalls,0);
+    assert.deepEqual(verifySchedule364(schedule364Reference),schedule364Receipt);
+    assert.deepEqual(compileTransferManifest(transferChainSamples),transferManifestReceipt);
+    assert.deepEqual(serializedReplay,originalReplaySnapshot);
+    console.log('RESOURCE-REPLAY-MANIFEST-BUDGET-LEDGER v365 events=10 prefixes=11' +
+      ' resumed=5 quarantined=5 denied=27 historical=66 chunks=4 hashes=1 getters=0');
+
+
 
 
 
