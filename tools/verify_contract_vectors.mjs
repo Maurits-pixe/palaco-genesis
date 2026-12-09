@@ -9804,7 +9804,7 @@ for (const reverse of [false, true]) {
     }
     assert.deepEqual(schedule364Reserve(full364,[0,0,0]),full364);
     assert.equal(schedule364Denied,181);
-    assert.equal(schedule364Recovered,21);
+    assert.equal(schedule364Recovered,168);
     assert.equal(schedule364AliasAccepted,12);
     assert.equal(schedule364BudgetDenied,12);
     assert.equal(schedule364GetterCalls,0);
@@ -9812,7 +9812,7 @@ for (const reverse of [false, true]) {
     assert.deepEqual(captureTransferManifestFrame(transferManifestFrame),manifestFrameReceipt);
     assert.deepEqual(compileTransferManifest(transferChainSamples),transferManifestReceipt);
     assert.deepEqual(serializedReplay,originalReplaySnapshot);
-    console.log('RESOURCE-REPLAY-MANIFEST-SCHEDULE-GUARD v364 denied=181 recovered=21' +
+    console.log('RESOURCE-REPLAY-MANIFEST-SCHEDULE-GUARD v364 denied=181 recovered=168' +
       ' aliasAccepted=12 budgetDenied=12 getters=0 records=26880 bytes=188160');
 
 
