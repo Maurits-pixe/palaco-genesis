@@ -8029,6 +8029,104 @@ for (const reverse of [false, true]) {
     assert.equal(verifyHistoricalFrame(historicalFrame), historicalFrameDigest);
     console.log('RESOURCE-REPLAY-HISTORICAL-SNAPSHOT v347 denied=27 accepted=27 shadowCalls=0');
 
+    // v348: simultaneous late replacements during historical snapshot verification.
+    const historicalTamperTargets = [
+      [Buffer, 'isBuffer'], [Buffer, 'alloc'],
+      [Buffer.prototype, 'subarray'], [Buffer.prototype, 'equals'],
+      [Buffer.prototype, 'readBigUInt64BE'], [Object, 'freeze'],
+      [Object, 'getPrototypeOf'], [Object, 'getOwnPropertyDescriptor'],
+      [Reflect, 'apply'], [nodeTypes, 'isUint8Array'],
+      [nodeTypes, 'isSharedArrayBuffer'],
+      [intrinsicGetPrototypeOf(hashMethodProbe), 'update'],
+      [intrinsicGetPrototypeOf(hashMethodProbe), 'digest'],
+    ];
+    // Hash methods can be inherited: resolve the actual owning descriptor.
+    const historicalTamperSaved = historicalTamperTargets.map(([target, key]) => {
+      let owner = target;
+      while (owner !== null && !intrinsicGetOwnPropertyDescriptor(owner, key)) {
+        owner = intrinsicGetPrototypeOf(owner);
+      }
+      if (!owner) throw new Error('historical tamper target missing');
+      return [owner, key, intrinsicGetOwnPropertyDescriptor(owner, key)];
+    });
+    const historicalTamperCases = [];
+    for (const prefix of [0,7,64]) {
+      const storage = Buffer.alloc(prefix + 237389 + 13, 0xa5);
+      historicalFrame.copy(storage, prefix);
+      const view = storage.subarray(prefix, prefix + 237389);
+      historicalTamperCases.push({ view, offset: -1, reason: null });
+      for (const [offset, reason] of [[0,'historical frame domain'],
+        [36,'historical frame length'], [44,'historical frame anchor'],
+        [76,'historical recovery evidence digest'], [237388,'historical recovery evidence digest']]) {
+        historicalTamperCases.push({ view, offset, reason });
+      }
+      const shared = Buffer.from(new SharedArrayBuffer(prefix + 237389), prefix, 237389);
+      historicalFrame.copy(shared);
+      historicalTamperCases.push({ view: shared, offset: -1,
+        reason: 'historical snapshot shared backing' });
+    }
+    let historicalTamperCalls = 0;
+    const historicalTamperPoison = () => {
+      historicalTamperCalls += 1;
+      throw new Error('unexpected historical runtime call');
+    };
+    const historicalTamperOutcomes = [];
+    let historicalTamperInstalled = 0;
+    try {
+      for (let i = 0; i < historicalTamperSaved.length; i += 1) {
+        const [owner, key, descriptor] = historicalTamperSaved[i];
+        intrinsicDefineProperty(owner, key, {
+          configurable: descriptor.configurable, enumerable: descriptor.enumerable,
+          writable: descriptor.writable, value: historicalTamperPoison,
+        });
+        historicalTamperInstalled += 1;
+      }
+      for (let i = 0; i < historicalTamperCases.length; i += 1) {
+        const item = historicalTamperCases[i];
+        let result;
+        let error;
+        if (item.offset >= 0) item.view[item.offset] ^= 1;
+        try { result = captureHistoricalFrame(item.view); }
+        catch (caught) { error = caught; }
+        finally { if (item.offset >= 0) item.view[item.offset] ^= 1; }
+        appendSnapshotEntry(historicalTamperOutcomes, { result, error });
+      }
+    } finally {
+      for (let i = historicalTamperInstalled - 1; i >= 0; i -= 1) {
+        intrinsicDefineProperty(historicalTamperSaved[i][0], historicalTamperSaved[i][1],
+          historicalTamperSaved[i][2]);
+      }
+    }
+    assert.equal(historicalTamperCalls, 0);
+    for (const [owner,key,descriptor] of historicalTamperSaved) {
+      assert.deepEqual(intrinsicGetOwnPropertyDescriptor(owner,key), descriptor);
+    }
+    let historicalTamperAccepted = 0;
+    let historicalTamperRejected = 0;
+    for (let i = 0; i < historicalTamperCases.length; i += 1) {
+      const item = historicalTamperCases[i];
+      const outcome = historicalTamperOutcomes[i];
+      if (item.reason === null) {
+        assert.equal(outcome.error, undefined);
+        assert.deepEqual(outcome.result, historicalReceipt);
+        assert.notEqual(outcome.result, historicalReceipt);
+        assert.equal(Object.isFrozen(outcome.result), true);
+        historicalTamperAccepted += 1;
+      } else {
+        assert.equal(outcome.result, undefined);
+        assert.equal(outcome.error?.message, item.reason);
+        historicalTamperRejected += 1;
+      }
+      assert.equal(historicalReceipt.digest, historicalFrameDigest);
+      assert.equal(historicalReceipt.historicalDigest, historicalRecoveryDigest);
+    }
+    assert.equal(historicalTamperAccepted, 3);
+    assert.equal(historicalTamperRejected, 18);
+    assert.deepEqual(captureHistoricalFrame(historicalFrame), historicalReceipt);
+    assert.deepEqual(serializedReplay, originalReplaySnapshot);
+    console.log('RESOURCE-REPLAY-HISTORICAL-TAMPER v348 targets=13 accepted=3 rejected=18 calls=0');
+
+
 
 
     assert.deepEqual(serializedReplay, originalReplaySnapshot);
