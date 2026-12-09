@@ -9409,6 +9409,154 @@ for (const reverse of [false, true]) {
     console.log('RESOURCE-REPLAY-MANIFEST-CUBE v361 cubes=1792 transitions=64512' +
       ' denied=64176 accepted=336 meetings=3584 snapshots=3584 cumulative=416640 retained=354');
 
+    // v362: every four-dimensional subcube of the bounded eight-bit corpus.
+    // All 24 permutation paths, eight per offset, and reverse-order repairs.
+    // Test-only; compare full bytes and independently verify each arrival.
+    const tesseract362Orders = [...recovery357Permutations([0,1,2,3])];
+    assert.equal(tesseract362Orders.length, 24);
+    assert.equal(new Set(tesseract362Orders.map(order => order.join(','))).size, 24);
+    const tesseract362Prefixes = [0,7,64];
+    const tesseract362Independent = tesseract362Prefixes.map(prefix => {
+      const storage = Buffer.alloc(prefix + 1389 + 13, 0x5a);
+      const view = storage.subarray(prefix, prefix + 1389);
+      transferManifestFrame.copy(view);
+      return view;
+    });
+    const tesseract362Paths = tesseract362Orders.map((order, p) => {
+      const slot = p % 3;
+      const prefix = tesseract362Prefixes[slot];
+      const storage = Buffer.alloc(prefix + 1389 + 13, 0xa5);
+      const view = storage.subarray(prefix, prefix + 1389);
+      const alias = storage.subarray(prefix, prefix + 1389);
+      transferManifestFrame.copy(view);
+      return { order, slot, prefix, storage, view, alias,
+        receipts: [captureTransferManifestFrame(view)] };
+    });
+    let tesseract362Cubes = 0;
+    let tesseract362Transitions = 0;
+    let tesseract362Denied = 0;
+    let tesseract362Accepted = 0;
+    let tesseract362Meetings = 0;
+    let tesseract362Snapshots = 0;
+    let tesseract362Representative = 0;
+    let tesseract362FullAudit = 0;
+    const tesseract362Reasons = [0,0,0,0];
+    const tesseract362OffsetTransitions = [0,0,0];
+    const tesseract362Seen = new Set();
+    const tesseract362Audit = receipts => {
+      for (const receipt of receipts) {
+        assert.deepEqual(receipt, manifestFrameReceipt);
+        assert.equal(Object.isFrozen(receipt), true);
+      }
+    };
+    for (let base = 0; base < 256; base += 1) {
+      for (let selected = 1; selected < 256; selected += 1) {
+        if ((base & selected) !== 0) continue;
+        const dimensions = [0,1,2,3,4,5,6,7].filter(i => (selected & (1 << i)) !== 0);
+        if (dimensions.length !== 4) continue;
+        const key = base * 256 + selected;
+        assert.equal(tesseract362Seen.has(key), false);
+        tesseract362Seen.add(key);
+        tesseract362Cubes += 1;
+        const states = Array(24).fill(base);
+        const baseline = confluence360Expected(base);
+        for (const { view } of tesseract362Paths) baseline.copy(view);
+        try {
+          for (let step = 0; step < 8; step += 1) {
+            const groups = new Map();
+            for (let p = 0; p < 24; p += 1) {
+              const { order, slot, prefix, view, alias, storage, receipts } = tesseract362Paths[p];
+              const index = dimensions[order[step < 4 ? step : 7 - step]];
+              const [offset, bit] = lattice359Bits[index];
+              alias[offset] ^= 1 << bit;
+              states[p] ^= 1 << index;
+              const state = states[p];
+              assert.deepEqual(view, confluence360Expected(state));
+              if (state !== 0) {
+                const first = Math.min(...lattice359Bits
+                  .filter((_, b) => (state & (1 << b)) !== 0)
+                  .map(([position]) => manifestRegionOf(position)));
+                assert.throws(() => captureTransferManifestFrame(view), manifestRegionReasons[first]);
+                tesseract362Denied += 1;
+                tesseract362Reasons[first] += 1;
+              } else {
+                const receipt = captureTransferManifestFrame(view);
+                tesseract362Audit([receipt]);
+                assert.equal(receipts.includes(receipt), false);
+                receipts.push(receipt);
+                tesseract362Accepted += 1;
+              }
+              const group = groups.get(state);
+              if (group) {
+                assert.deepEqual(view, group.view);
+                group.count += 1;
+              } else groups.set(state, { view, count: 1 });
+              assert.ok(storage.subarray(0, prefix).every(byte => byte === 0xa5));
+              assert.ok(storage.subarray(prefix + 1389).every(byte => byte === 0xa5));
+              tesseract362Transitions += 1;
+              tesseract362OffsetTransitions[slot] += 1;
+            }
+            const groupCount = [4,6,4,1,4,6,4,1][step];
+            assert.equal(groups.size, groupCount);
+            for (const group of groups.values()) assert.equal(group.count, 24 / groupCount);
+            if (step === 3 || step === 7) {
+              const target = step === 3 ? base | selected : base;
+              assert.deepEqual(states, Array(24).fill(target));
+              for (const { receipts } of tesseract362Paths) {
+                // Both oldest and latest receipt from all offsets, even while
+                // the live buffers are corrupted; a full audit for zero-base cubes.
+                tesseract362Audit([receipts[0], receipts[receipts.length - 1]]);
+                tesseract362Representative += 2;
+                if (base === 0) {
+                  tesseract362Audit(receipts);
+                  tesseract362FullAudit += receipts.length;
+                }
+              }
+              for (const independent of tesseract362Independent) {
+                assert.deepEqual(captureTransferManifestFrame(independent), manifestFrameReceipt);
+                tesseract362Snapshots += 1;
+              }
+              tesseract362Meetings += 1;
+            }
+          }
+          assert.deepEqual(states, Array(24).fill(base));
+        } finally {
+          for (const { view } of tesseract362Paths) transferManifestFrame.copy(view);
+        }
+      }
+    }
+    const tesseract362Retained = new Set();
+    const tesseract362ReceiptCounts = [0,0,0];
+    for (const { slot, receipts, view } of tesseract362Paths) {
+      assert.deepEqual(view, transferManifestFrame);
+      tesseract362Audit(receipts);
+      for (const receipt of receipts) {
+        assert.equal(tesseract362Retained.has(receipt), false);
+        tesseract362Retained.add(receipt);
+        tesseract362ReceiptCounts[slot] += 1;
+      }
+    }
+    assert.equal(tesseract362Cubes, 1120);
+    assert.equal(tesseract362Seen.size, 1120);
+    assert.equal(tesseract362Transitions, 215040);
+    assert.equal(tesseract362Denied, 213360);
+    assert.equal(tesseract362Accepted, 1680);
+    assert.deepEqual(tesseract362Reasons, [159360,39360,11160,3480]);
+    assert.deepEqual(tesseract362OffsetTransitions, [71680,71680,71680]);
+    assert.equal(tesseract362Meetings, 2240);
+    assert.equal(tesseract362Snapshots, 6720);
+    assert.equal(tesseract362Representative, 107520);
+    assert.equal(tesseract362FullAudit, 120960);
+    assert.deepEqual(tesseract362ReceiptCounts, [568,568,568]);
+    assert.equal(tesseract362Retained.size, 1704);
+    assert.deepEqual(captureTransferManifestFrame(transferManifestFrame), manifestFrameReceipt);
+    assert.deepEqual(compileTransferManifest(transferChainSamples), transferManifestReceipt);
+    assert.deepEqual(serializedReplay, originalReplaySnapshot);
+    console.log('RESOURCE-REPLAY-MANIFEST-TESSERACT v362 cubes=1120 transitions=215040' +
+      ' denied=213360 accepted=1680 meetings=2240 snapshots=6720 representative=107520' +
+      ' fullAudit=120960 retained=1704 offsets=3 paths=24');
+
+
 
 
 
