@@ -7730,6 +7730,118 @@ for (const reverse of [false, true]) {
     assert.deepEqual(serializedReplay, originalReplaySnapshot);
     console.log('RESOURCE-REPLAY-COMBINED-ROUTE v343 targets=13 clean=3 quarantined=9 failures=45 dynamicCalls=0');
 
+    // v344: exhaustive coverage of the eleven-bit fault space and all primary modes.
+    // Generate the independent oracle from arithmetic division, not the core bitmask.
+    let exhaustiveCases = 0;
+    let exhaustiveClean = 0;
+    let exhaustiveQuarantined = 0;
+    let exhaustiveFailures = 0;
+    let exhaustiveDescriptors = 0;
+    let exhaustiveAttempts = 0;
+    const exhaustiveHistogram = Array(12).fill(0);
+    const exhaustiveEvidence = createHash('sha256');
+    exhaustiveEvidence.update('PALACO-RECOVERY-MASK-EVIDENCE-v344\\0', 'utf8');
+    for (let mask = 0; mask < 2048; mask += 1) {
+      const expectedIndices = [];
+      let remainder = mask;
+      for (let index = 0; index < 11; index += 1) {
+        if (remainder % 2 === 1) expectedIndices.push(index);
+        remainder = Math.floor(remainder / 2);
+      }
+      exhaustiveHistogram[expectedIndices.length] += 1;
+      const expectedReverse = expectedIndices.slice().reverse();
+      for (const mode of ['return', 'throw', 'undefined']) {
+        const fixture = makeRecoveryFixture();
+        const owner = fixture.owner;
+        // Alternate input ordering to check canonical reverse restoration ordering.
+        const plan = mode === 'throw' ? expectedReverse.slice() : expectedIndices.slice();
+        let returned;
+        let caught;
+        let threw = false;
+        try { returned = runCompiledRecovery(fixture, plan, mode); }
+        catch (error) { threw = true; caught = error; }
+        assert.equal(intrinsicReflectApply(intrinsicWeakSetHas, recoveryActive, [owner]), false);
+        assert.equal(isRecoveryQuarantined(owner), mask !== 0);
+        let observedIndices = [];
+        if (mask === 0) {
+          assert.equal(threw, mode !== 'return');
+          assert.equal(caught, mode === 'throw' ? recoveryPrimary : undefined);
+          assert.equal(returned, mode === 'return' ? recoveryReturn : undefined);
+          assert.equal(recoveryInventoryMatches(owner, fixture.originals), true);
+          exhaustiveClean += 1;
+        } else {
+          assert.equal(threw, true);
+          assert.equal(returned, undefined);
+          assert.ok(caught instanceof AggregateError);
+          assert.equal(caught.message, 'replay restoration failed');
+          assert.equal(caught.primaryThrown, mode !== 'return');
+          assert.equal(Object.hasOwn(caught, 'cause'), mode !== 'return');
+          assert.equal(caught.cause, mode === 'throw' ? recoveryPrimary : undefined);
+          assert.equal(caught.integrityIncident, undefined);
+          assert.equal(caught.errors.length, expectedReverse.length + Number(mode !== 'return'));
+          if (mode !== 'return') assert.equal(caught.errors[0], caught.cause);
+          observedIndices = caught.restorationFailures.map(entry => entry.index);
+          assert.deepEqual(observedIndices, expectedReverse);
+          assert.deepEqual(caught.attempts, [10,9,8,7,6,5,4,3,2,1,0]);
+          for (let j = 0; j < observedIndices.length; j += 1) {
+            const failure = caught.restorationFailures[j];
+            assert.ok(failure.error instanceof TypeError);
+            assert.equal(failure.key, 'slot' + expectedReverse[j]);
+            assert.equal(caught.errors[j + Number(mode !== 'return')], failure.error);
+          }
+          assert.throws(() => runCompiledRecovery(fixture, [], 'return'),
+            /restoration quarantine/);
+          exhaustiveQuarantined += 1;
+          exhaustiveFailures += observedIndices.length;
+          exhaustiveAttempts += caught.attempts.length;
+        }
+        let descriptorBits = '';
+        for (let index = 0; index < 11; index += 1) {
+          const [key, original] = fixture.originals[index];
+          const locked = expectedIndices.includes(index);
+          const actual = intrinsicGetOwnPropertyDescriptor(owner, key);
+          const expected = locked ? {
+            configurable: false, enumerable: original?.enumerable ?? false,
+            writable: false, value: recoveryReplacement,
+          } : original;
+          assert.deepEqual(actual, expected);
+          descriptorBits += actual && actual.value === recoveryReplacement ? '1' : '0';
+          exhaustiveDescriptors += 1;
+        }
+        exhaustiveEvidence.update(mask + ':' + mode + ':' +
+          Number(isRecoveryQuarantined(owner)) + ':' +
+          observedIndices.join(',') + ':' + descriptorBits + '\\n', 'utf8');
+        exhaustiveCases += 1;
+      }
+    }
+    assert.equal(exhaustiveCases, 6144);
+    assert.equal(exhaustiveClean, 3);
+    assert.equal(exhaustiveQuarantined, 6141);
+    assert.equal(exhaustiveFailures, 33792);
+    assert.equal(exhaustiveDescriptors, 67584);
+    assert.equal(exhaustiveAttempts, 67551);
+    assert.deepEqual(exhaustiveHistogram, [1,11,55,165,330,462,462,330,165,55,11,1]);
+    const exhaustiveDigest = exhaustiveEvidence.digest('hex');
+    // Independent serialization oracle, with no transaction-result dependency.
+    const expectedEvidence = createHash('sha256');
+    expectedEvidence.update('PALACO-RECOVERY-MASK-EVIDENCE-v344\\0', 'utf8');
+    for (let mask = 0; mask < 2048; mask += 1) {
+      const bits = mask.toString(2).padStart(11, '0').split('').reverse().join('');
+      const descending = [];
+      for (let index = 10; index >= 0; index -= 1) {
+        if (bits[index] === '1') descending.push(index);
+      }
+      for (const mode of ['return', 'throw', 'undefined']) {
+        expectedEvidence.update(mask + ':' + mode + ':' + Number(mask !== 0) +
+          ':' + descending.join(',') + ':' + bits + '\\n', 'utf8');
+      }
+    }
+    assert.equal(exhaustiveDigest, expectedEvidence.digest('hex'));
+    assert.deepEqual(serializedReplay, originalReplaySnapshot);
+    console.log('RESOURCE-REPLAY-EXHAUSTIVE v344 cases=6144 clean=3 quarantined=6141' +
+      ' failures=33792 descriptors=67584 attempts=67551 sha256=' + exhaustiveDigest);
+
+
 
 
 
