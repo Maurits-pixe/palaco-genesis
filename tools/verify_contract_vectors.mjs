@@ -8528,6 +8528,86 @@ for (const reverse of [false, true]) {
     console.log('RESOURCE-REPLAY-PINNED-TRANSFER v353 accepted=6 rollbackDenied=45' +
       ' crossDenied=6 identityDenied=12 coercions=0');
 
+    // v354: aggregate all eighteen checkpoints, independently pinned with Python.
+    const transferManifestDomain = Buffer.from('PALACO-TRANSFER-MANIFEST-v354\0', 'utf8');
+    const transferManifestDigest = '9051af3bd1bdc7272b26efb9f70467ce760bb657641c326fc7c3a7fc52bfa6ce';
+    const transferManifestIds = Object.freeze(['historical-transfer-offset-0',
+      'historical-transfer-offset-7', 'historical-transfer-offset-64']);
+    const compileTransferManifest = (chains) => {
+      if (intrinsicIsProxy(chains) || !intrinsicArrayIsArray(chains) ||
+          intrinsicGetPrototypeOf(chains) !== intrinsicArrayPrototype ||
+          intrinsicGetOwnPropertyDescriptor(chains, 'length').value !== 3 ||
+          intrinsicOwnKeys(chains).length !== 4) throw new Error('transfer manifest shape');
+      const rows = [];
+      for (let i = 0; i < 3; i += 1) {
+        const entry = intrinsicGetOwnPropertyDescriptor(chains, String(i));
+        if (!entry || !intrinsicHasOwn(entry, 'value')) throw new Error('transfer manifest entry');
+        const records = entry.value;
+        verifyPinnedTransferChain(records, transferManifestIds[i]);
+        const digests = [];
+        for (let j = 0; j < 6; j += 1) {
+          const record = intrinsicGetOwnPropertyDescriptor(records, String(j)).value;
+          appendSnapshotEntry(digests, intrinsicGetOwnPropertyDescriptor(record, 'digest').value);
+        }
+        appendSnapshotEntry(rows, [transferManifestIds[i], digests]);
+      }
+      const payload = Buffer.from(intrinsicJSONStringify(rows), 'utf8');
+      if (payload.length !== 1313) throw new Error('transfer manifest size');
+      if (historicalSnapshotHash(payload, transferManifestDomain) !== transferManifestDigest) {
+        throw new Error('transfer manifest digest');
+      }
+      return snapshotFreeze({ digest: transferManifestDigest, chains: 3, checkpoints: 18, bytes: 1313 });
+    };
+    const transferManifestReceipt = compileTransferManifest(transferChainSamples);
+    assert.deepEqual(transferManifestReceipt, { digest: transferManifestDigest,
+      chains: 3, checkpoints: 18, bytes: 1313 });
+    assert.equal(Object.isFrozen(transferManifestReceipt), true);
+    let manifestDenied = 0;
+    let manifestCalls = 0;
+    const manifestDeny = (candidate) => {
+      assert.throws(() => compileTransferManifest(candidate), /transfer (manifest|chain)/);
+      manifestDenied += 1;
+    };
+    for (let i = 0; i < 3; i += 1) {
+      const dropped = transferChainSamples.slice();
+      dropped.splice(i, 1);
+      manifestDeny(dropped);
+      const duplicated = transferChainSamples.slice();
+      duplicated[i] = duplicated[(i + 1) % 3];
+      manifestDeny(duplicated);
+      const swapped = transferChainSamples.slice();
+      [swapped[i], swapped[(i + 1) % 3]] = [swapped[(i + 1) % 3], swapped[i]];
+      manifestDeny(swapped);
+      for (let j = 0; j < 6; j += 1) {
+        const changed = transferChainSamples.slice();
+        changed[i] = changed[i].slice();
+        changed[i][j] = { ...changed[i][j], digest: transferChainZero };
+        manifestDeny(changed);
+      }
+    }
+    const getterManifest = transferChainSamples.slice();
+    intrinsicDefineProperty(getterManifest, '1', { get() {
+      manifestCalls += 1;
+      throw new Error('unexpected manifest getter');
+    } });
+    manifestDeny(getterManifest);
+    manifestDeny(new Proxy(transferChainSamples, { get() {
+      manifestCalls += 1;
+      throw new Error('unexpected manifest proxy');
+    } }));
+    const extraManifest = transferChainSamples.slice();
+    extraManifest.extra = true;
+    manifestDeny(extraManifest);
+    assert.equal(manifestDenied, 30);
+    assert.equal(manifestCalls, 0);
+    const rebuiltManifestReceipt = compileTransferManifest(transferChainSamples);
+    assert.deepEqual(rebuiltManifestReceipt, transferManifestReceipt);
+    assert.notEqual(rebuiltManifestReceipt, transferManifestReceipt);
+    assert.deepEqual(serializedReplay, originalReplaySnapshot);
+    console.log('RESOURCE-REPLAY-TRANSFER-MANIFEST v354 chains=3 checkpoints=18 bytes=1313' +
+      ' accepted=2 rejected=30 callbacks=0 sha256=' + transferManifestDigest);
+
+
 
 
 
