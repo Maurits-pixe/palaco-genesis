@@ -8902,6 +8902,118 @@ for (const reverse of [false, true]) {
     console.log('RESOURCE-REPLAY-MANIFEST-RECOVERY v357 corpus=608 paths=7872' +
       ' denied=29568 restored=7872 independent=3 receiptChecks=29568 offsets=3');
 
+    // v358: exhaust all residual subsets of a bounded intra-/inter-region fault corpus.
+    // Four boundary bits per region; every nonempty intra-region mask and every
+    // two-plus-two bit pattern spanning two different regions. Test-only.
+    const partial358Patterns = [];
+    const partial358Pairs = [];
+    for (let region = 0; region < 4; region += 1) {
+      const bits = recovery357Bits[region];
+      const pairs = [];
+      for (let mask = 1; mask < 16; mask += 1) {
+        const selected = bits.filter((_, i) => (mask & (1 << i)) !== 0);
+        partial358Patterns.push(selected);
+        if (selected.length === 2) pairs.push(selected);
+      }
+      assert.equal(pairs.length, 6);
+      partial358Pairs.push(pairs);
+    }
+    for (let left = 0; left < 4; left += 1) {
+      for (let right = left + 1; right < 4; right += 1) {
+        for (const a of partial358Pairs[left]) {
+          for (const b of partial358Pairs[right]) partial358Patterns.push([...a, ...b]);
+        }
+      }
+    }
+    assert.equal(partial358Patterns.length, 276);
+    const partial358Keys = new Set(partial358Patterns.map(pattern =>
+      pattern.map(([offset, bit]) => offset * 8 + bit).sort((a,b) => a-b).join(',')));
+    assert.equal(partial358Keys.size, 276);
+    let partial358Denied = 0;
+    let partial358Restored = 0;
+    let partial358States = 0;
+    let partial358ReceiptChecks = 0;
+    let partial358Independent = 0;
+    const partial358Reasons = [0,0,0,0];
+    const partial358Weights = [0,0,0,0,0];
+    for (const pattern of partial358Patterns) {
+      partial358Weights[pattern.length] += 1;
+      assert.equal(new Set(pattern.map(([offset, bit]) => offset * 8 + bit)).size, pattern.length);
+    }
+    for (const prefix of [0,7,64]) {
+      const stores = [0,1].map(() => {
+        const storage = Buffer.alloc(prefix + 1389 + 13, 0xa5);
+        const view = storage.subarray(prefix, prefix + 1389);
+        const alias = storage.subarray(prefix, prefix + 1389);
+        transferManifestFrame.copy(view);
+        return { storage, view, alias, receipt: captureTransferManifestFrame(view) };
+      });
+      const independent = Buffer.from(transferManifestFrame);
+      for (const pattern of partial358Patterns) {
+        const limit = 1 << pattern.length;
+        // Every remaining fault subset, reached from the same fully corrupted
+        // pattern using both ascending and descending repair order.
+        for (let residual = 0; residual < limit; residual += 1) {
+          const repair = [];
+          const active = [];
+          for (let i = 0; i < pattern.length; i += 1) {
+            if ((residual & (1 << i)) !== 0) active.push(pattern[i]);
+            else repair.push(pattern[i]);
+          }
+          const expected = Buffer.from(transferManifestFrame);
+          for (const [offset, bit] of active) expected[offset] ^= 1 << bit;
+          try {
+            for (let direction = 0; direction < 2; direction += 1) {
+              const { view, alias, receipt } = stores[direction];
+              assert.deepEqual(view, transferManifestFrame);
+              for (const [offset, bit] of pattern) alias[offset] ^= 1 << bit;
+              const order = direction === 0 ? repair : repair.slice().reverse();
+              for (const [offset, bit] of order) alias[offset] ^= 1 << bit;
+              assert.deepEqual(view, expected);
+              if (active.length > 0) {
+                const first = Math.min(...active.map(([offset]) => manifestRegionOf(offset)));
+                assert.throws(() => captureTransferManifestFrame(view), manifestRegionReasons[first]);
+                partial358Denied += 1;
+                partial358Reasons[first] += 1;
+              } else {
+                const current = captureTransferManifestFrame(view);
+                assert.deepEqual(current, manifestFrameReceipt);
+                assert.notEqual(current, receipt);
+                assert.equal(Object.isFrozen(current), true);
+                partial358Restored += 1;
+              }
+              assert.deepEqual(receipt, manifestFrameReceipt);
+              assert.equal(Object.isFrozen(receipt), true);
+              partial358ReceiptChecks += 1;
+            }
+            assert.deepEqual(stores[0].view, stores[1].view);
+            partial358States += 1;
+            assert.deepEqual(captureTransferManifestFrame(independent), manifestFrameReceipt);
+            partial358Independent += 1;
+          } finally {
+            for (const { view } of stores) transferManifestFrame.copy(view);
+          }
+          for (const { storage } of stores) {
+            assert.ok(storage.subarray(0, prefix).every(byte => byte === 0xa5));
+            assert.ok(storage.subarray(prefix + 1389).every(byte => byte === 0xa5));
+          }
+        }
+      }
+    }
+    assert.deepEqual(partial358Weights, [0,16,24,16,220]);
+    assert.deepEqual(partial358Reasons, [8166,6222,4278,2334]);
+    assert.equal(partial358States, 11328);
+    assert.equal(partial358Denied, 21000);
+    assert.equal(partial358Restored, 1656);
+    assert.equal(partial358ReceiptChecks, 22656);
+    assert.equal(partial358Independent, 11328);
+    assert.deepEqual(captureTransferManifestFrame(transferManifestFrame), manifestFrameReceipt);
+    assert.deepEqual(compileTransferManifest(transferChainSamples), transferManifestReceipt);
+    assert.deepEqual(serializedReplay, originalReplaySnapshot);
+    console.log('RESOURCE-REPLAY-MANIFEST-PARTIAL v358 patterns=276 states=11328' +
+      ' denied=21000 restored=1656 receipts=22656 independent=11328 offsets=3 directions=2');
+
+
 
 
 
