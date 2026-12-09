@@ -7740,6 +7740,7 @@ for (const reverse of [false, true]) {
     let exhaustiveAttempts = 0;
     const exhaustiveHistogram = Array(12).fill(0);
     const exhaustiveEvidence = createHash('sha256');
+    const exhaustiveRecords = [];
     exhaustiveEvidence.update('PALACO-RECOVERY-MASK-EVIDENCE-v344\\0', 'utf8');
     for (let mask = 0; mask < 2048; mask += 1) {
       const expectedIndices = [];
@@ -7808,9 +7809,11 @@ for (const reverse of [false, true]) {
           descriptorBits += actual && actual.value === recoveryReplacement ? '1' : '0';
           exhaustiveDescriptors += 1;
         }
-        exhaustiveEvidence.update(mask + ':' + mode + ':' +
+        const evidenceRecord = mask + ':' + mode + ':' +
           Number(isRecoveryQuarantined(owner)) + ':' +
-          observedIndices.join(',') + ':' + descriptorBits + '\\n', 'utf8');
+          observedIndices.join(',') + ':' + descriptorBits + '\n';
+        exhaustiveEvidence.update(evidenceRecord, 'utf8');
+        exhaustiveRecords.push(evidenceRecord);
         exhaustiveCases += 1;
       }
     }
@@ -7837,6 +7840,46 @@ for (const reverse of [false, true]) {
       }
     }
     assert.equal(exhaustiveDigest, expectedEvidence.digest('hex'));
+
+    // v345: independently generated Python hashlib reference, pinned in source.
+    const historicalRecoveryDigest = 'c374b133895a4c8a79b76805b6bf31520ca86cc60b11ab59c8ccc0971d118579';
+    const historicalRecoveryDomain = Buffer.from('PALACO-RECOVERY-MASK-EVIDENCE-v344\0', 'utf8');
+    const historicalRecoveryPayload = Buffer.from(exhaustiveRecords.join(''), 'utf8');
+    assert.equal(exhaustiveRecords.length, 6144);
+    assert.equal(historicalRecoveryPayload.length, 231169);
+    assert.equal(exhaustiveDigest, historicalRecoveryDigest);
+    const verifyHistoricalRecovery = (payload) => {
+      if (!Buffer.isBuffer(payload) || payload.length !== 231169) {
+        throw new Error('historical recovery evidence size');
+      }
+      const digest = createHash('sha256').update(historicalRecoveryDomain)
+        .update(payload).digest('hex');
+      if (digest !== historicalRecoveryDigest) throw new Error('historical recovery evidence digest');
+      return digest;
+    };
+    assert.equal(verifyHistoricalRecovery(historicalRecoveryPayload), historicalRecoveryDigest);
+    const reordered = exhaustiveRecords.slice();
+    [reordered[0], reordered[1]] = [reordered[1], reordered[0]];
+    const substituted = exhaustiveRecords.slice();
+    substituted[1] = substituted[0];
+    const changed = Buffer.from(historicalRecoveryPayload);
+    changed[0] ^= 1;
+    const changedTail = Buffer.from(historicalRecoveryPayload);
+    changedTail[changedTail.length - 1] ^= 1;
+    for (const invalid of [Buffer.from(reordered.join('')), Buffer.from(substituted.join('')),
+      changed, changedTail]) {
+      assert.throws(() => verifyHistoricalRecovery(invalid), /historical recovery evidence digest|historical recovery evidence size/);
+    }
+    for (const invalid of [null, new Uint8Array(historicalRecoveryPayload),
+      historicalRecoveryPayload.subarray(1), historicalRecoveryPayload.subarray(0, -1),
+      Buffer.concat([historicalRecoveryPayload, Buffer.from([10])]),
+      Buffer.from(exhaustiveRecords.slice(1).join(''))]) {
+      assert.throws(() => verifyHistoricalRecovery(invalid), /historical recovery evidence size/);
+    }
+    assert.equal(verifyHistoricalRecovery(historicalRecoveryPayload), historicalRecoveryDigest);
+    console.log('RESOURCE-REPLAY-HISTORICAL v345 records=6144 bytes=231169 rejected=10 sha256=' +
+      historicalRecoveryDigest);
+
     assert.deepEqual(serializedReplay, originalReplaySnapshot);
     console.log('RESOURCE-REPLAY-EXHAUSTIVE v344 cases=6144 clean=3 quarantined=6141' +
       ' failures=33792 descriptors=67584 attempts=67551 sha256=' + exhaustiveDigest);
