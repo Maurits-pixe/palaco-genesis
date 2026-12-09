@@ -8195,6 +8195,105 @@ for (const reverse of [false, true]) {
     assert.deepEqual(serializedReplay, originalReplaySnapshot);
     console.log('RESOURCE-REPLAY-HISTORICAL-ADMISSION v349 denied=25 accepted=9 traps=0');
 
+    // v350: cross-realm backing identity, transfer continuity and receipt isolation.
+    // VM contexts exercise realm boundaries, not a security sandbox.
+    const historicalForeignRealm = createReplayContext(Object.create(null));
+    let historicalRealmAccepted = 0;
+    let historicalRealmDenied = 0;
+    let historicalRealmResizable = 0;
+    let historicalRealmGetterCalls = 0;
+    const historicalRealmAccept = (candidate) => {
+      const receipt = captureHistoricalFrame(candidate);
+      assert.deepEqual(receipt, historicalReceipt);
+      assert.notEqual(receipt, historicalReceipt);
+      assert.equal(Object.isFrozen(receipt), true);
+      historicalRealmAccepted += 1;
+    };
+    const historicalRealmReject = (candidate, reason) => {
+      assert.throws(() => captureHistoricalFrame(candidate), reason);
+      assert.equal(historicalReceipt.digest, historicalFrameDigest);
+      assert.equal(historicalReceipt.historicalDigest, historicalRecoveryDigest);
+      historicalRealmDenied += 1;
+    };
+    for (const prefix of [0,7,64]) {
+      const size = prefix + 237389 + 13;
+      const foreignBacking = runReplayInContext(
+        'new ArrayBuffer(' + size + ')', historicalForeignRealm);
+      const foreignSharedBacking = runReplayInContext(
+        'new SharedArrayBuffer(' + size + ')', historicalForeignRealm);
+      assert.equal(foreignBacking instanceof ArrayBuffer, false);
+      assert.equal(foreignSharedBacking instanceof SharedArrayBuffer, false);
+      assert.equal(frameIsShared(foreignBacking), false);
+      assert.equal(frameIsShared(foreignSharedBacking), true);
+      const foreignView = Buffer.from(foreignBacking, prefix, 237389);
+      const foreignAlias = Buffer.from(foreignBacking, prefix, 237389);
+      const foreignSharedView = Buffer.from(foreignSharedBacking, prefix, 237389);
+      historicalFrame.copy(foreignView);
+      historicalFrame.copy(foreignSharedView);
+      historicalRealmAccept(foreignView);
+      for (const key of ['buffer','length','byteLength','byteOffset']) {
+        intrinsicDefineProperty(foreignAlias, key, {
+          configurable: true, get() {
+            historicalRealmGetterCalls += 1;
+            throw new Error('unexpected foreign historical getter');
+          },
+        });
+        intrinsicDefineProperty(foreignSharedView, key, {
+          configurable: true, get() {
+            historicalRealmGetterCalls += 1;
+            throw new Error('unexpected foreign shared getter');
+          },
+        });
+      }
+      historicalRealmAccept(foreignAlias);
+      historicalRealmReject(foreignSharedView, /shared backing/);
+      const rawForeign = runReplayInContext('new Uint8Array(237389)', historicalForeignRealm);
+      historicalRealmReject(rawForeign, /historical snapshot type/);
+      const foreignProxy = runReplayInContext(
+        'new Proxy(new Uint8Array(237389), {})', historicalForeignRealm);
+      historicalRealmReject(foreignProxy, /historical snapshot type/);
+      const foreignRevoked = runReplayInContext(
+        '(() => { const p = Proxy.revocable(new Uint8Array(237389), {}); p.revoke(); return p.proxy; })()',
+        historicalForeignRealm);
+      historicalRealmReject(foreignRevoked, /historical snapshot type/);
+      foreignView[76] ^= 1;
+      try {
+        historicalRealmReject(foreignAlias, /historical recovery evidence digest/);
+        historicalRealmAccept(historicalFrame);
+      } finally { foreignView[76] ^= 1; }
+      historicalRealmAccept(foreignAlias);
+      const moved = structuredClone(foreignBacking, { transfer: [foreignBacking] });
+      historicalRealmReject(foreignView, /empty or detached backing/);
+      historicalRealmReject(foreignAlias, /empty or detached backing/);
+      const movedView = Buffer.from(moved, prefix, 237389);
+      historicalRealmAccept(movedView);
+      movedView[44] ^= 1;
+      try {
+        historicalRealmReject(movedView, /historical frame anchor/);
+      } finally { movedView[44] ^= 1; }
+      historicalRealmAccept(movedView);
+      if (frameResizableGetter) {
+        const foreignResizable = runReplayInContext(
+          'new ArrayBuffer(' + size + ', { maxByteLength: ' + (size + 1) + ' })',
+          historicalForeignRealm);
+        assert.equal(intrinsicReflectApply(frameResizableGetter, foreignResizable, []), true);
+        const resizableView = Buffer.from(foreignResizable, prefix, 237389);
+        historicalFrame.copy(resizableView);
+        historicalRealmReject(resizableView, /resizable backing/);
+        historicalRealmReject(resizableView.subarray(0), /resizable backing/);
+        historicalRealmResizable += 2;
+      }
+    }
+    assert.equal(historicalRealmAccepted, 18);
+    assert.equal(historicalRealmDenied, 24 + historicalRealmResizable);
+    assert.equal(historicalRealmResizable, frameResizableGetter ? 6 : 0);
+    assert.equal(historicalRealmGetterCalls, 0);
+    assert.deepEqual(captureHistoricalFrame(historicalFrame), historicalReceipt);
+    assert.deepEqual(serializedReplay, originalReplaySnapshot);
+    console.log('RESOURCE-REPLAY-HISTORICAL-REALM v350 accepted=18 rejected=' +
+      historicalRealmDenied + ' resizable=' + historicalRealmResizable + ' getterCalls=0');
+
+
 
 
 
