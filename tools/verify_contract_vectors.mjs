@@ -8293,6 +8293,59 @@ for (const reverse of [false, true]) {
     console.log('RESOURCE-REPLAY-HISTORICAL-REALM v350 accepted=18 rejected=' +
       historicalRealmDenied + ' resizable=' + historicalRealmResizable + ' getterCalls=0');
 
+    // v352: content-bound transfer receipts, not signatures or proof of ownership.
+    const transferChainDomain = Buffer.from('PALACO-HISTORICAL-TRANSFER-RECEIPT-v352\0', 'utf8');
+    const transferChainZero = '0'.repeat(64);
+    const transferChainFields = ['chain','generation','previous','frame','history','bytes','digest'];
+    const transferChainHash = (chain, generation, previous, frame, history, bytes) =>
+      createHash('sha256').update(transferChainDomain)
+        .update(JSON.stringify([chain,generation,previous,frame,history,bytes]), 'utf8').digest('hex');
+    const issueTransferReceipt = (chain, generation, previous, verified) => {
+      if (verified.digest !== historicalFrameDigest ||
+          verified.historicalDigest !== historicalRecoveryDigest || verified.bytes !== 237389) {
+        throw new Error('transfer receipt content');
+      }
+      const fields = { chain, generation, previous, frame: verified.digest,
+        history: verified.historicalDigest, bytes: verified.bytes };
+      return Object.freeze({ ...fields, digest: transferChainHash(chain, generation, previous,
+        fields.frame, fields.history, fields.bytes) });
+    };
+    const transferChainSamples = [];
+    const transferChainHeads = [];
+    // Test-only verifier for plain, local receipt objects. The expected head is supplied separately.
+    const verifyTransferChain = (records, chain, expectedHead) => {
+      if (intrinsicIsProxy(records) || !Array.isArray(records) || records.length !== 6) {
+        throw new Error('transfer chain length');
+      }
+      let previous = transferChainZero;
+      for (let i = 0; i < 6; i += 1) {
+        const entry = intrinsicGetOwnPropertyDescriptor(records, String(i));
+        if (!entry || !intrinsicHasOwn(entry, 'value')) throw new Error('transfer chain record');
+        const record = entry.value;
+        if (!record || typeof record !== 'object' || intrinsicIsProxy(record) ||
+            intrinsicGetPrototypeOf(record) !== Object.prototype ||
+            intrinsicOwnKeys(record).length !== transferChainFields.length) {
+          throw new Error('transfer chain record');
+        }
+        const values = Object.create(null);
+        for (const field of transferChainFields) {
+          const descriptor = intrinsicGetOwnPropertyDescriptor(record, field);
+          if (!descriptor || !intrinsicHasOwn(descriptor, 'value')) throw new Error('transfer chain record');
+          values[field] = descriptor.value;
+        }
+        if (values.chain !== chain || values.generation !== i || values.previous !== previous) {
+          throw new Error('transfer chain continuity');
+        }
+        if (values.frame !== historicalFrameDigest || values.history !== historicalRecoveryDigest ||
+            values.bytes !== 237389) throw new Error('transfer chain content');
+        const digest = transferChainHash(chain, i, previous, values.frame, values.history, values.bytes);
+        if (values.digest !== digest) throw new Error('transfer chain digest');
+        previous = digest;
+      }
+      if (previous !== expectedHead) throw new Error('transfer chain head');
+      return previous;
+    };
+
     // v351: repeated ownership transfer with cumulative stale-reference rejection.
     // Receipt equality proves content continuity, not authenticated custody lineage.
     let transferStages = 0;
@@ -8307,6 +8360,8 @@ for (const reverse of [false, true]) {
       historicalFrame.copy(initialView);
       const stale = [];
       const receipts = [captureHistoricalFrame(initialView)];
+      const chainId = 'historical-transfer-offset-' + prefix;
+      const chainRecords = [issueTransferReceipt(chainId, 0, transferChainZero, receipts[0])];
       transferAccepted += 1;
       for (let generation = 1; generation <= 5; generation += 1) {
         const previous = backing;
@@ -8322,6 +8377,8 @@ for (const reverse of [false, true]) {
         assert.deepEqual(receipt, historicalReceipt);
         assert.notEqual(receipt, receipts[receipts.length - 1]);
         receipts.push(receipt);
+        chainRecords.push(issueTransferReceipt(chainId, generation,
+          chainRecords[chainRecords.length - 1].digest, receipt));
         transferAccepted += 1;
         for (const invalid of stale) {
           assert.throws(() => captureHistoricalFrame(invalid), /empty or detached backing/);
@@ -8345,6 +8402,8 @@ for (const reverse of [false, true]) {
       }
       assert.equal(receipts.length, 6);
       assert.equal(new Set(receipts).size, 6);
+      transferChainSamples.push(Object.freeze(chainRecords));
+      transferChainHeads.push(chainRecords[5].digest);
     }
     assert.equal(transferStages, 15);
     assert.equal(transferAccepted, 33);
@@ -8354,6 +8413,60 @@ for (const reverse of [false, true]) {
     assert.deepEqual(serializedReplay, originalReplaySnapshot);
     console.log('RESOURCE-REPLAY-HISTORICAL-TRANSFER v351 stages=15 accepted=33' +
       ' staleDenied=90 corruptDenied=15 receiptChecks=60');
+
+    // v352: independently recheck the complete, observed transfer sequences.
+    let transferChainAccepted = 0;
+    let transferChainRejected = 0;
+    let transferChainGetterCalls = 0;
+    for (let i = 0; i < transferChainSamples.length; i += 1) {
+      const records = transferChainSamples[i];
+      const chain = records[0].chain;
+      const head = transferChainHeads[i];
+      assert.equal(verifyTransferChain(records, chain, head), head);
+      transferChainAccepted += 1;
+      assert.equal(new Set(records.map(record => record.digest)).size, 6);
+      for (const record of records) assert.equal(Object.isFrozen(record), true);
+      const swapped = records.slice();
+      [swapped[1], swapped[2]] = [swapped[2], swapped[1]];
+      const duplicated = records.slice();
+      duplicated[2] = duplicated[1];
+      const crossChain = records.slice();
+      crossChain[3] = transferChainSamples[(i+1)%3][3];
+      const brokenPrevious = records.slice();
+      brokenPrevious[3] = { ...brokenPrevious[3], previous: transferChainZero };
+      const brokenContent = records.slice();
+      brokenContent[3] = { ...brokenContent[3], frame: transferChainZero };
+      const brokenDigest = records.slice();
+      brokenDigest[3] = { ...brokenDigest[3], digest: transferChainZero };
+      const getterRecord = records.slice();
+      getterRecord[3] = { ...getterRecord[3] };
+      intrinsicDefineProperty(getterRecord[3], 'digest', { get() {
+        transferChainGetterCalls += 1;
+        throw new Error('unexpected transfer receipt getter');
+      } });
+      const proxyRecord = records.slice();
+      proxyRecord[3] = new Proxy(proxyRecord[3], { get() {
+        transferChainGetterCalls += 1;
+        throw new Error('unexpected transfer receipt proxy');
+      } });
+      for (const invalid of [records.slice(1), records.slice(0,5), swapped, duplicated,
+        crossChain, brokenPrevious, brokenContent, brokenDigest, getterRecord, proxyRecord]) {
+        assert.throws(() => verifyTransferChain(invalid, chain, head), /transfer chain/);
+        transferChainRejected += 1;
+      }
+      assert.throws(() => verifyTransferChain(records, chain, transferChainZero), /transfer chain head/);
+      transferChainRejected += 1;
+      assert.equal(verifyTransferChain(records, chain, head), head);
+      transferChainAccepted += 1;
+    }
+    assert.equal(transferChainAccepted, 6);
+    assert.equal(transferChainRejected, 33);
+    assert.equal(transferChainGetterCalls, 0);
+    assert.equal(new Set(transferChainHeads).size, 3);
+    assert.deepEqual(serializedReplay, originalReplaySnapshot);
+    console.log('RESOURCE-REPLAY-TRANSFER-CHAIN v352 chains=3 records=18 accepted=6 rejected=33 getters=0 heads=' +
+      transferChainHeads.join(','));
+
 
 
 
