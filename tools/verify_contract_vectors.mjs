@@ -5,7 +5,10 @@
  */
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { readFileSync, mkdtempSync, openSync, closeSync, fstatSync, readSync,
+  writeFileSync, fsyncSync, renameSync, unlinkSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { types as nodeTypes } from 'node:util';
 import { createContext as createReplayContext, runInContext as runReplayInContext } from 'node:vm';
 
@@ -9988,6 +9991,165 @@ for (const reverse of [false, true]) {
     assert.deepEqual(serializedReplay,originalReplaySnapshot);
     console.log('RESOURCE-REPLAY-MANIFEST-BUDGET-LEDGER v365 events=10 prefixes=11' +
       ' resumed=5 quarantined=5 denied=32 historical=66 chunks=4 hashes=1 getters=0');
+
+    // v366: local single-writer POSIX persistence regression. Independent
+    // Python hashlib fixture heads bind the exact event count and history.
+    // These are test anchors, not externally authenticated production witnesses.
+    const durable366Heads = Object.freeze([
+      'aff8f9f2978abcb903a4f530027e59813b4d232389d288bf7b629952150693dd',
+      'b3ddb17483baf7a16822cc2b26ec782cd1cc5cbb5416741ba015e52c0384208c',
+      '462b2c070fe5e0062312d145212ab8212dbf523efa9df509e6ee543cc64fd1ee',
+      '1b20aa05f461dce7a4426c77b44a984c2840e96252314f8d6d0aadc4052c258d',
+      '06ea039309c906acb60717c70a602655d8964e02c03d90c2059bf51780136f63',
+      'c47c9b3315135d4364e15c4436e5f5d5357e3f343da21ddb40f60aee8583601b',
+      '4e1f7081cf450741c85e933562120d404a3fff34480c52e107b6a3c8a582b5dc',
+      '28141de84f483991913d849a9f4ef284bbb78440062fa4358fc70731749dfee8',
+      'ab956193e4f17fcf4c7d1429fd87b46665643e5e6e196c7ecfcb0b4393a81782',
+      '41fb27e3993106e9ce9e1807252a25fcab91d727bed9459b0e82684800bcafc6',
+      'b31cd0262c74c933745d911d319d5e07e43b53ccbb597e873641a8b6af0dc2f8'
+    ]);
+    const durable366AbortHeads = Object.freeze([
+      '8d152da42b9b06f23a9751c50fbdd09c8159218c4a2be1f0e1802c81a78c7504',
+      '247210598c0c724fb546c6ac8ce5a6c8fa7d5511894bc2a058c98ea56fb35a7b',
+      '8480988ed8bf607f5f2aa7426cdfb2f8064c058d774af50bec08498442f25c4f',
+      '032bc6f77dd08f747bc7f2466be69d06166f9e71bcf0d635906413ac639fbd63',
+      '2bcf44930227014f5518a33658c18f1424aac6f6fa3f108d6e8f35f60dbb4d99'
+    ]);
+    assert.deepEqual(ledger365States.map(state=>state.head),durable366Heads);
+    const durable366Limit = 1024;
+    const durable366Encode = (events,state) => Buffer.from(intrinsicJSONStringify(
+      [state.count,state.head,events]),'utf8');
+    const durable366Decode = (bytes,expectedHead,expectedCount) => {
+      if (!Buffer.isBuffer(bytes) || bytes.length===0 || bytes.length>durable366Limit) {
+        throw new Error('v366 checkpoint size');
+      }
+      let parsed;
+      try { parsed=JSON.parse(bytes.toString('utf8')); }
+      catch { throw new Error('v366 checkpoint syntax'); }
+      if (!Array.isArray(parsed) || parsed.length!==3 ||
+          !Number.isInteger(parsed[0]) || typeof parsed[1]!=='string' ||
+          !Array.isArray(parsed[2])) throw new Error('v366 checkpoint shape');
+      if (parsed[0]!==expectedCount || parsed[1]!==expectedHead) {
+        throw new Error('v366 checkpoint anchor');
+      }
+      const recovered=ledger365Recover(parsed[2],expectedHead,expectedCount);
+      if (!bytes.equals(durable366Encode(parsed[2],recovered.state))) {
+        throw new Error('v366 checkpoint canonical bytes');
+      }
+      return recovered;
+    };
+    const durable366Dir = mkdtempSync(join(tmpdir(),'palaco-budget-v366-'));
+    const durable366Live = join(durable366Dir,'checkpoint.json');
+    const durable366Stage = join(durable366Dir,'checkpoint.tmp');
+    let durable366Accepted=0;
+    let durable366Interrupted=0;
+    let durable366Rollback=0;
+    let durable366Forks=0;
+    let durable366Malformed=0;
+    let durable366Pending=0;
+    const durable366Read = (path,head,count) => {
+      const fd=openSync(path,'r');
+      try {
+        const stat=fstatSync(fd);
+        if (!stat.isFile() || stat.size<1 || stat.size>durable366Limit) {
+          throw new Error('v366 checkpoint size');
+        }
+        const bytes=Buffer.alloc(stat.size);
+        let at=0;
+        while(at<bytes.length) {
+          const n=readSync(fd,bytes,at,bytes.length-at,null);
+          if(n===0) throw new Error('v366 checkpoint truncated');
+          at+=n;
+        }
+        if(readSync(fd,Buffer.alloc(1),0,1,null)!==0) throw new Error('v366 checkpoint size');
+        return durable366Decode(bytes,head,count);
+      } finally { closeSync(fd); }
+    };
+    const durable366Persist = (bytes,interrupt=false) => {
+      assert.ok(bytes.length>0 && bytes.length<=durable366Limit);
+      const fd=openSync(durable366Stage,'wx',0o600);
+      try { writeFileSync(fd,bytes); fsyncSync(fd); }
+      finally { closeSync(fd); }
+      if (interrupt) return;
+      renameSync(durable366Stage,durable366Live);
+      // POSIX directory sync is required; do not silently downgrade on failure.
+      const dirfd=openSync(durable366Dir,'r');
+      try { fsyncSync(dirfd); } finally { closeSync(dirfd); }
+    };
+    const durable366Frames=ledger365States.map((state,i)=>
+      durable366Encode(ledger365Events.slice(0,i),state));
+    try {
+      durable366Persist(durable366Frames[0]);
+      assert.deepEqual(durable366Read(durable366Live,durable366Heads[0],0).state,ledger365States[0]);
+      durable366Accepted+=1;
+      for(let cut=1;cut<=10;cut+=1) {
+        durable366Persist(durable366Frames[cut],true);
+        // Simulated interruption after file sync but before rename.
+        assert.deepEqual(durable366Read(durable366Live,durable366Heads[cut-1],cut-1).state,
+          ledger365States[cut-1]);
+        assert.throws(()=>durable366Read(durable366Live,durable366Heads[cut],cut),
+          /v366 checkpoint anchor/);
+        unlinkSync(durable366Stage);
+        durable366Interrupted+=1;
+        durable366Persist(durable366Frames[cut]);
+        const recovered=durable366Read(durable366Live,durable366Heads[cut],cut);
+        assert.deepEqual(recovered.state,ledger365States[cut]);
+        assert.equal(recovered.quarantined,cut%2===1);
+        if(recovered.quarantined) {
+          assert.throws(()=>ledger365Resume(recovered,ledger365Events[cut]),/v365 resume denied/);
+          durable366Pending+=1;
+        }
+        durable366Accepted+=1;
+        for(let older=0;older<cut;older+=1) {
+          assert.throws(()=>durable366Decode(durable366Frames[older],durable366Heads[cut],cut),
+            /v366 checkpoint anchor/);
+          durable366Rollback+=1;
+        }
+      }
+      for(let cut=1;cut<10;cut+=2) {
+        const aborted=ledger365Advance(ledger365States[cut],'abort');
+        const anchor=durable366AbortHeads[(cut-1)/2];
+        assert.equal(aborted.head,anchor);
+        const frame=durable366Encode([...ledger365Events.slice(0,cut),'abort'],aborted);
+        durable366Persist(frame);
+        const restored=durable366Read(durable366Live,anchor,cut+1);
+        assert.equal(restored.quarantined,true);
+        assert.equal(restored.resumable,false);
+        assert.deepEqual(restored.state.used,ledger365States[cut].used);
+        assert.throws(()=>durable366Read(durable366Live,durable366Heads[cut+1],cut+1),
+          /v366 checkpoint anchor/);
+        assert.throws(()=>durable366Decode(durable366Frames[cut+1],anchor,cut+1),
+          /v366 checkpoint anchor/);
+        durable366Forks+=2;
+        durable366Accepted+=1;
+      }
+      const full=durable366Frames[10];
+      for(const [bytes,reason] of [
+        [Buffer.alloc(0),/v366 checkpoint size/],
+        [Buffer.alloc(1025),/v366 checkpoint size/],
+        [full.subarray(0,-1),/v366 checkpoint syntax/],
+        [Buffer.concat([full,Buffer.from(' ')]),/v366 checkpoint canonical bytes/],
+        [Buffer.from('null'),/v366 checkpoint shape/],
+        [Buffer.from('[]'),/v366 checkpoint shape/]
+      ]) {
+        assert.throws(()=>durable366Decode(bytes,durable366Heads[10],10),reason);
+        durable366Malformed+=1;
+      }
+      durable366Persist(full);
+      assert.deepEqual(durable366Read(durable366Live,durable366Heads[10],10).state,ledger365Final);
+    } finally { rmSync(durable366Dir,{recursive:true,force:true}); }
+    assert.equal(durable366Accepted,16);
+    assert.equal(durable366Interrupted,10);
+    assert.equal(durable366Rollback,55);
+    assert.equal(durable366Forks,10);
+    assert.equal(durable366Malformed,6);
+    assert.equal(durable366Pending,5);
+    assert.deepEqual(verifySchedule364(schedule364Reference),schedule364Receipt);
+    assert.deepEqual(compileTransferManifest(transferChainSamples),transferManifestReceipt);
+    assert.deepEqual(serializedReplay,originalReplaySnapshot);
+    console.log('RESOURCE-REPLAY-MANIFEST-DURABLE-BUDGET v366 anchors=16 accepted=16' +
+      ' interrupted=10 rollbackDenied=55 forkDenied=10 malformed=6 pendingDenied=5');
+
 
 
 
