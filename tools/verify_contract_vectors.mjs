@@ -7348,6 +7348,112 @@ for (const reverse of [false, true]) {
     assert.deepEqual(serializedReplay, originalReplaySnapshot);
     console.log('RESOURCE-REPLAY-TRANSIENT v339 cases=12 denied=12 getters=0');
 
+    // v340: separate safe test entry from historical executable fault injection.
+    // Compile only own dense data indices, never call a supplied iterator.
+    const faultPlanIsArray = Array.isArray;
+    const faultPlanIsInteger = Number.isInteger;
+    const faultPlanFreeze = Object.freeze;
+    const faultPlanArrayPrototype = Array.prototype;
+    const faultPlanIterator = Array.prototype[Symbol.iterator];
+    const compileRecoveryFaultPlan = (source) => {
+      const deny = () => { throw new Error('replay restoration fault plan'); };
+      if (intrinsicIsProxy(source) || !faultPlanIsArray(source) ||
+          intrinsicGetPrototypeOf(source) !== faultPlanArrayPrototype) deny();
+      const length = intrinsicGetOwnPropertyDescriptor(source, 'length')?.value;
+      if (!faultPlanIsInteger(length) || length < 0 || length > 11) deny();
+      const keys = intrinsicOwnKeys(source);
+      if (keys.length !== length + 1) deny();
+      const plan = [];
+      let seen = 0;
+      for (let i = 0; i < length; i += 1) {
+        const descriptor = intrinsicGetOwnPropertyDescriptor(source, String(i));
+        if (!descriptor || !intrinsicHasOwn(descriptor, 'value')) deny();
+        const value = descriptor.value;
+        if (!faultPlanIsInteger(value) || value < 0 || value > 10 ||
+            Object.is(value, -0) || (seen & (1 << value))) deny();
+        seen |= 1 << value;
+        intrinsicDefineProperty(plan, String(i), {
+          value, enumerable: true, configurable: false, writable: false,
+        });
+      }
+      intrinsicDefineProperty(plan, Symbol.iterator, {
+        value: faultPlanIterator, configurable: false, writable: false,
+      });
+      return faultPlanFreeze(plan);
+    };
+    const runCompiledRecovery = (fixture, source, primaryMode) => {
+      if (primaryMode !== 'return' && primaryMode !== 'throw' &&
+          primaryMode !== 'undefined') throw new Error('replay restoration primary mode');
+      return runRecoveryTransaction(fixture, compileRecoveryFaultPlan(source), primaryMode);
+    };
+    let planCalls = 0;
+    const planTrap = () => { planCalls += 1; throw new Error('unexpected plan callback'); };
+    const planAccessor = [1];
+    intrinsicDefineProperty(planAccessor, '0', { get: planTrap });
+    const planIterator = [1];
+    intrinsicDefineProperty(planIterator, Symbol.iterator, { get: planTrap });
+    const planExtra = [1];
+    intrinsicDefineProperty(planExtra, 'extra', { value: true });
+    const planInherited = new Array(1);
+    Object.setPrototypeOf(planInherited, { 0: 1 });
+    const revokedPlan = Proxy.revocable([], { get: planTrap });
+    revokedPlan.revoke();
+    const invalidPlans = [
+      null, undefined, {}, '1', new Uint8Array([1]), new Array(1),
+      [1, 1], [-1], [11], [1.5], [NaN], [Infinity], [-0], ['1'], [1n],
+      [Symbol('index')], [{ valueOf: planTrap }], new Array(12),
+      planAccessor, planIterator, planExtra, planInherited,
+      new Proxy([1], { get: planTrap, ownKeys: planTrap,
+        getPrototypeOf: planTrap, getOwnPropertyDescriptor: planTrap }),
+      revokedPlan.proxy, { [Symbol.iterator]: planTrap },
+    ];
+    let planDenied = 0;
+    for (const invalid of invalidPlans) {
+      const fixture = makeRecoveryFixture();
+      assert.throws(() => runCompiledRecovery(fixture, invalid, 'return'),
+        /restoration fault plan/);
+      assert.equal(recoveryInventoryMatches(fixture.owner, fixture.originals), true);
+      assert.equal(isRecoveryQuarantined(fixture.owner), false);
+      assert.equal(intrinsicReflectApply(intrinsicWeakSetHas, recoveryActive, [fixture.owner]), false);
+      planDenied += 1;
+    }
+    const sourcePlan = [0, 5, 10];
+    const compiledPlan = compileRecoveryFaultPlan(sourcePlan);
+    sourcePlan[0] = 9;
+    sourcePlan.push(1);
+    assert.deepEqual([...compiledPlan], [0, 5, 10]);
+    assert.equal(Object.isFrozen(compiledPlan), true);
+    assert.throws(() => { compiledPlan[0] = 9; }, TypeError);
+    let planAccepted = 0;
+    for (const mode of ['return', 'throw', 'undefined']) {
+      const fixture = makeRecoveryFixture();
+      let threw = false;
+      let caught;
+      let result;
+      try { result = runCompiledRecovery(fixture, [], mode); }
+      catch (error) { threw = true; caught = error; }
+      assert.equal(threw, mode !== 'return');
+      assert.equal(caught, mode === 'throw' ? recoveryPrimary : undefined);
+      assert.equal(result, mode === 'return' ? recoveryReturn : undefined);
+      assert.equal(recoveryInventoryMatches(fixture.owner, fixture.originals), true);
+      planAccepted += 1;
+      const damaged = makeRecoveryFixture();
+      let aggregate;
+      try { runCompiledRecovery(damaged, [0, 5, 10], mode); }
+      catch (error) { aggregate = error; }
+      assert.ok(aggregate instanceof AggregateError);
+      assert.deepEqual(aggregate.restorationFailures.map(item => item.index), [10, 5, 0]);
+      assert.equal(aggregate.primaryThrown, mode !== 'return');
+      assert.equal(isRecoveryQuarantined(damaged.owner), true);
+      planAccepted += 1;
+    }
+    assert.equal(planDenied, 25);
+    assert.equal(planAccepted, 6);
+    assert.equal(planCalls, 0);
+    assert.deepEqual(serializedReplay, originalReplaySnapshot);
+    console.log('RESOURCE-REPLAY-FAULT-PLAN v340 denied=25 valid=6 callbacks=0');
+
+
 
 
 
