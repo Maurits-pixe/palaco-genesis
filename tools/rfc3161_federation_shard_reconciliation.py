@@ -122,7 +122,7 @@ def _capture(v,context):
         conn.close()
 
 
-def _proposal(path,views,context,manifest_pin,witnesses,witness_pin,nonce):
+def _proposal(path,views,context,manifest_pin,witnesses,witness_pin,nonce,*,include_context=False):
     m=_manifest(views,context)
     if not remote._hex(manifest_pin) or remote._digest(MANIFEST_DOMAIN,m)!=manifest_pin:
         raise ValueError("independent manifest mismatch")
@@ -158,6 +158,8 @@ def _proposal(path,views,context,manifest_pin,witnesses,witness_pin,nonce):
        "consumed_challenges_sha256":hashlib.sha256(registry._canonical(sorted(used))).hexdigest(),
        "selected_directory_complete":addresses==expected,"global_distribution_complete":False,
        "authorization_granted":False,"quarantine_required":True}
+    if include_context:
+        return c,all_roles,{"common":common,"local":roles,"used":used,"upstream":upstream}
     return c,all_roles
 
 
