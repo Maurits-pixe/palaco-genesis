@@ -181,4 +181,105 @@ export function runHistoricalChronology372(){
   assert.equal(r.authorization,'DENY');assert.deepEqual([accepted,denied,log.length],[4,13,7]);
   console.log('RESOURCE-REPLAY-HISTORICAL-CHRONOLOGY v372 accepted=4 denied=13 events=7 lateProofDenied=1 authorization=DENY');
 }
-if(process.argv[1]===fileURLToPath(import.meta.url)){runWitnessRotation371();runHistoricalChronology372();}
+// v373: independently signed logical journals and exact, separately pinned
+// checkpoint heads. Agreement is about event order, not UTC or clock accuracy.
+export function runDualTimeWitness373(){
+  const pairs=Array.from({length:3},()=>Array.from({length:2},()=>generateKeyPairSync('ed25519')));
+  const rosters=pairs.map(p=>p.map(k=>der(k.publicKey)));
+  const registryKey=generateKeyPairSync('ed25519');
+  const clocks=[0,1].map(()=>generateKeyPairSync('ed25519'));
+  const anchors=[0,1].map(()=>generateKeyPairSync('ed25519'));
+  const clockIds=clocks.map(k=>der(k.publicKey)),anchorIds=anchors.map(k=>der(k.publicKey));
+  const registryId=der(registryKey.publicKey),session='PALACO-v373-fixture';
+  assert.equal(new Set([...rosters.flat(),...clockIds,...anchorIds,registryId]).size,11);
+  const g=gate(session,rosters[0],registryId),states=[g.start],rotations=[];
+  for(let i=0;i<2;i++){
+    const b=g.body(states[i],rosters[i+1]);
+    const r=[rosters[i+1],pairs[i].map(k=>sig(k.privateKey,enc('outgoing',b))),pairs[i+1].map(k=>sig(k.privateKey,enc('incoming',b)))];
+    rotations.push(r);states.push(g.advance(states[i],r));
+  }
+  const last=states[2],registry=g.recover(Buffer.from(JSON.stringify(rotations)),{epoch:2,head:last.head},sig(registryKey.privateKey,g.cp(last)));
+  const E=(kind,v)=>Buffer.from('PALACO-DUAL-TIME-v373\0'+kind+'\0'+JSON.stringify(v));
+  const digest=sha(Buffer.from('v373-evidence'));
+  const proofs=states.map((s,i)=>pairs[i].map(k=>sig(k.privateKey,g.audit(s,digest))));
+  const commit=(e,d,p)=>sha(E('proof',[session,e,states[e].head,d,p]));
+  const semantic=[];
+  for(let e=0;e<3;e++){
+    semantic.push(['proof',e,states[e].head,commit(e,digest,proofs[e])]);
+    if(e<2)semantic.push(['rotation',e,states[e].head,states[e+1].head]);
+  }
+  const root=c=>sha(E('root',[session,c,clockIds[c],anchorIds[c],registryId,states[0].head]));
+  const recordHead=r=>sha(E('chain',r));
+  const checkpointBody=(c,f)=>E('checkpoint',[session,c,clockIds[c],anchorIds[c],f.count,f.head,f.registry]);
+  function build(c,events,ticks=events.map((_,i)=>100+c*1000+i*3)){
+    let prior=root(c);const records=events.map((event,i)=>{
+      const b=[session,c,prior,i,ticks[i],event],r=[b,sig(clocks[c].privateKey,E('event',b))];prior=recordHead(r);return r;
+    });
+    const floor=Object.freeze({count:records.length,head:prior,registry:last.head});
+    return {bytes:Buffer.from(JSON.stringify(records)),floor,proof:sig(anchors[c].privateKey,checkpointBody(c,floor))};
+  }
+  const bundles=[0,1].map(c=>build(c,semantic));
+  const trusted=Object.freeze(bundles.map(b=>b.floor));
+  function recover(c,b,f){
+    if(!Buffer.isBuffer(b.bytes)||b.bytes.length<1||b.bytes.length>32768)throw Error('journal size');
+    let records;try{records=JSON.parse(b.bytes.toString('utf8'));}catch{throw Error('journal syntax');}
+    if(!Array.isArray(records)||records.length>32||!b.bytes.equals(Buffer.from(JSON.stringify(records))))throw Error('journal canonical');
+    if(!ok(anchorIds[c],checkpointBody(c,b.floor),b.proof))throw Error('checkpoint proof');
+    if(b.floor.count!==f.count||b.floor.head!==f.head||b.floor.registry!==f.registry||f.registry!==registry.head)throw Error('independent floor');
+    if(records.length!==f.count)throw Error('journal count');
+    let prior=root(c),tick=-1,epoch=0;const out=[],seen=new Set();
+    for(let i=0;i<records.length;i++){
+      const r=records[i];if(!Array.isArray(r)||r.length!==2||!Array.isArray(r[0])||r[0].length!==6)throw Error('journal shape');
+      const [b,s]=r,[scope,channel,previous,index,time,event]=b;
+      if(!ok(clockIds[c],E('event',b),s))throw Error('time proof');
+      if(scope!==session||channel!==c||previous!==prior||index!==i||!Number.isSafeInteger(time)||time<=tick)throw Error('journal order');
+      if(!Array.isArray(event)||event.length!==4)throw Error('event shape');
+      const [kind,e,registryHead,value]=event;
+      if(e!==epoch||registryHead!==states[epoch].head)throw Error('event epoch');
+      if(kind==='rotation'){
+        if(epoch>=2||value!==states[epoch+1].head)throw Error('rotation binding');epoch++;
+      }else if(kind==='proof'){
+        if(!hex(value,64)||seen.has(value))throw Error('proof commitment');seen.add(value);
+      }else throw Error('event kind');
+      out.push(event);prior=recordHead(r);tick=time;
+    }
+    if(prior!==f.head||epoch!==2)throw Error('journal anchor');
+    return out;
+  }
+  function reconcile(a,b,floors){
+    const x=recover(0,a,floors[0]),y=recover(1,b,floors[1]);
+    if(JSON.stringify(x)!==JSON.stringify(y))throw Error('temporal split view');
+    const admitted=new Set(x.filter(e=>e[0]==='proof').map(e=>e[3]));
+    return Object.freeze({authorization:'DENY',historical(e,d,p){
+      const result=registry.historical(e,d,p);if(!admitted.has(commit(e,d,p)))throw Error('uncommitted proof');return result;
+    }});
+  }
+  let accepted=0,denied=0;const reject=(f,r)=>{assert.throws(f,r);denied++;};
+  const result=reconcile(...bundles,trusted);
+  for(let e=0;e<3;e++){assert.equal(result.historical(e,digest,proofs[e]),'HISTORICAL_ONLY');accepted++;}
+  const late=sha(Buffer.from('late v373 proof')),lateProof=pairs[0].map(k=>sig(k.privateKey,g.audit(states[0],late)));
+  reject(()=>result.historical(0,late,lateProof),/uncommitted proof/);
+  const fork=structuredClone(semantic);fork[0][3]=commit(0,late,lateProof);
+  const forkBundles=[0,1].map(c=>build(c,fork));
+  // Even individually valid signed views fail when their event orders disagree.
+  reject(()=>reconcile(bundles[0],forkBundles[1],[trusted[0],forkBundles[1].floor]),/temporal split view/);
+  reject(()=>reconcile(forkBundles[0],forkBundles[1],trusted),/independent floor/);
+  reject(()=>reconcile(bundles[1],bundles[0],trusted),/checkpoint proof/);
+  reject(()=>reconcile(bundles[0],{...bundles[1],proof:bundles[0].proof},trusted),/checkpoint proof/);
+  const badTick=build(1,semantic,[100,103,103,109,112]);
+  reject(()=>reconcile(bundles[0],badTick,[trusted[0],badTick.floor]),/journal order/);
+  const badEpoch=structuredClone(semantic);badEpoch[2][1]=0;
+  const wrongEpoch=build(1,badEpoch);
+  reject(()=>reconcile(bundles[0],wrongEpoch,[trusted[0],wrongEpoch.floor]),/event epoch/);
+  const wrongRotation=structuredClone(semantic);wrongRotation[1][3]=last.head;
+  const wrong=build(1,wrongRotation);
+  reject(()=>reconcile(bundles[0],wrong,[trusted[0],wrong.floor]),/rotation binding/);
+  const broken=JSON.parse(bundles[1].bytes);broken[0][1]='00'.repeat(64);
+  reject(()=>reconcile(bundles[0],{...bundles[1],bytes:Buffer.from(JSON.stringify(broken))},trusted),/time proof/);
+  reject(()=>reconcile(bundles[0],{...bundles[1],bytes:Buffer.from('[]')},trusted),/journal count/);
+  reject(()=>reconcile(bundles[0],{...bundles[1],bytes:Buffer.concat([bundles[1].bytes,Buffer.from(' ')])},trusted),/journal canonical/);
+  reject(()=>reconcile(bundles[0],{...bundles[1],bytes:Buffer.alloc(32769)},trusted),/journal size/);
+  assert.equal(result.authorization,'DENY');assert.deepEqual([accepted,denied,semantic.length],[3,12,5]);
+  console.log('RESOURCE-REPLAY-DUAL-TIME v373 accepted=3 denied=12 events=5 channels=2 authorization=DENY');
+}
+if(process.argv[1]===fileURLToPath(import.meta.url)){runWitnessRotation371();runHistoricalChronology372();runDualTimeWitness373();}
