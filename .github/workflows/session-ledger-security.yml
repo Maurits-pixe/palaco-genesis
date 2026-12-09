@@ -200,6 +200,9 @@ on:
       - "docs/architecture/constitutional-recovery-ledger-v10.8.md"
       - "tests/test_constitutional_recovery_ledger.py"
       - "tools/constitutional_recovery_ledger.py"
+      - "docs/architecture/constitutional-recovery-fork-checkpoint-v10.9.md"
+      - "tests/test_constitutional_recovery_fork_checkpoint.py"
+      - "tools/constitutional_recovery_fork_checkpoint.py"
       - ".github/workflows/session-ledger-security.yml"
   workflow_dispatch:
 
@@ -381,11 +384,14 @@ jobs:
           - suite: constitutional_recovery_ledger
             commands: |
               python -m unittest discover -s tests -p 'test_constitutional_recovery_ledger.py' -v
+          - suite: constitutional_recovery_fork_checkpoint
+            commands: |
+              python -m unittest discover -s tests -p 'test_constitutional_recovery_fork_checkpoint.py' -v
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-          fetch-depth: 10
+          fetch-depth: 11
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
