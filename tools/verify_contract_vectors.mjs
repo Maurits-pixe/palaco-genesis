@@ -7354,7 +7354,26 @@ for (const reverse of [false, true]) {
     const faultPlanIsInteger = Number.isInteger;
     const faultPlanFreeze = Object.freeze;
     const faultPlanArrayPrototype = Array.prototype;
-    const faultPlanIterator = Array.prototype[Symbol.iterator];
+    // v341: private iterator state and own next method, independent of shared prototypes.
+    const faultPlanCreate = Object.create;
+    const faultPlanSameValue = Object.is;
+    const faultPlanIteratorPrototype = intrinsicGetPrototypeOf([][Symbol.iterator]());
+    const makeFaultPlanIterator = (plan, length) => {
+      let position = 0;
+      const iterator = faultPlanCreate(null);
+      const next = () => {
+        const result = faultPlanCreate(null);
+        const done = position >= length;
+        intrinsicDefineProperty(result, 'done', { value: done, enumerable: true });
+        intrinsicDefineProperty(result, 'value', {
+          value: done ? undefined : plan[position++], enumerable: true,
+        });
+        return faultPlanFreeze(result);
+      };
+      intrinsicDefineProperty(iterator, 'next', { value: next });
+      intrinsicDefineProperty(iterator, Symbol.iterator, { value: () => iterator });
+      return faultPlanFreeze(iterator);
+    };
     const compileRecoveryFaultPlan = (source) => {
       const deny = () => { throw new Error('replay restoration fault plan'); };
       if (intrinsicIsProxy(source) || !faultPlanIsArray(source) ||
@@ -7370,14 +7389,14 @@ for (const reverse of [false, true]) {
         if (!descriptor || !intrinsicHasOwn(descriptor, 'value')) deny();
         const value = descriptor.value;
         if (!faultPlanIsInteger(value) || value < 0 || value > 10 ||
-            Object.is(value, -0) || (seen & (1 << value))) deny();
+            faultPlanSameValue(value, -0) || (seen & (1 << value))) deny();
         seen |= 1 << value;
         intrinsicDefineProperty(plan, String(i), {
           value, enumerable: true, configurable: false, writable: false,
         });
       }
       intrinsicDefineProperty(plan, Symbol.iterator, {
-        value: faultPlanIterator, configurable: false, writable: false,
+        value: () => makeFaultPlanIterator(plan, length), configurable: false, writable: false,
       });
       return faultPlanFreeze(plan);
     };
@@ -7452,6 +7471,74 @@ for (const reverse of [false, true]) {
     assert.equal(planCalls, 0);
     assert.deepEqual(serializedReplay, originalReplaySnapshot);
     console.log('RESOURCE-REPLAY-FAULT-PLAN v340 denied=25 valid=6 callbacks=0');
+
+    // v341: test the plan iterator in isolation while the shared next method is poisoned.
+    // The historical transaction core still has unrelated array iterations.
+    const isolatedPlan = compileRecoveryFaultPlan([0, 5, 10]);
+    const iteratorPrototypeDescriptor = intrinsicGetOwnPropertyDescriptor(
+      faultPlanIteratorPrototype, 'next');
+    let iteratorPoisonCalls = 0;
+    const iteratorPoison = () => {
+      iteratorPoisonCalls += 1;
+      throw new Error('unexpected shared iterator next');
+    };
+    const isolatedResults = [];
+    let isolatedFailure;
+    try {
+      intrinsicDefineProperty(faultPlanIteratorPrototype, 'next', {
+        configurable: true, writable: true,
+        enumerable: iteratorPrototypeDescriptor.enumerable, value: iteratorPoison,
+      });
+      const first = isolatedPlan[Symbol.iterator]();
+      const second = isolatedPlan[Symbol.iterator]();
+      // No array iteration or assertion library calls while global next is replaced.
+      isolatedResults[0] = first.next();
+      isolatedResults[1] = first.next();
+      isolatedResults[2] = second.next();
+      isolatedResults[3] = first.next();
+      isolatedResults[4] = first.next();
+      isolatedResults[5] = first.next();
+      isolatedResults[6] = second.next();
+      isolatedResults[7] = second.next();
+      isolatedResults[8] = second.next();
+      isolatedResults[9] = first;
+      isolatedResults[10] = second;
+    } catch (error) {
+      isolatedFailure = error;
+    } finally {
+      intrinsicDefineProperty(faultPlanIteratorPrototype, 'next', iteratorPrototypeDescriptor);
+    }
+    assert.equal(isolatedFailure, undefined);
+    assert.equal(iteratorPoisonCalls, 0);
+    assert.deepEqual(intrinsicGetOwnPropertyDescriptor(faultPlanIteratorPrototype, 'next'),
+      iteratorPrototypeDescriptor);
+    const expectedIteratorValues = [0, 5, 0, 10, undefined, undefined, 5, 10, undefined];
+    for (let i = 0; i < expectedIteratorValues.length; i += 1) {
+      const result = isolatedResults[i];
+      assert.equal(result.value, expectedIteratorValues[i]);
+      assert.equal(result.done, expectedIteratorValues[i] === undefined);
+      assert.equal(intrinsicGetPrototypeOf(result), null);
+      assert.equal(Object.isFrozen(result), true);
+    }
+    for (const iterator of [isolatedResults[9], isolatedResults[10]]) {
+      assert.equal(intrinsicGetPrototypeOf(iterator), null);
+      assert.equal(Object.isFrozen(iterator), true);
+      assert.equal(iterator[Symbol.iterator](), iterator);
+      assert.throws(() => { iterator.next = iteratorPoison; }, TypeError);
+    }
+    assert.notEqual(isolatedResults[9], isolatedResults[10]);
+    assert.deepEqual([...isolatedPlan], [0, 5, 10]);
+    // Normal core integration after restoration of the shared prototype.
+    const iteratorFixture = makeRecoveryFixture();
+    let iteratorAggregate;
+    try { runCompiledRecovery(iteratorFixture, [0, 5, 10], 'return'); }
+    catch (error) { iteratorAggregate = error; }
+    assert.ok(iteratorAggregate instanceof AggregateError);
+    assert.deepEqual(iteratorAggregate.restorationFailures.map(item => item.index), [10, 5, 0]);
+    assert.equal(isRecoveryQuarantined(iteratorFixture.owner), true);
+    assert.deepEqual(serializedReplay, originalReplaySnapshot);
+    console.log('RESOURCE-REPLAY-FAULT-ITERATOR v341 results=9 independent=2 sharedCalls=0 integration=1');
+
 
 
 
