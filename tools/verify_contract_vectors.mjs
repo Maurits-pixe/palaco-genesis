@@ -9480,6 +9480,7 @@ for (const reverse of [false, true]) {
           for (let step = 0; step < 8; step += 1) {
             const groups = new Map();
             for (let p = 0; p < 24; p += 1) {
+              assert.ok(tesseract362Transitions < 215040, 'v363 transition budget');
               const { order, slot, prefix, view, alias, storage, receipts } = tesseract362Paths[p];
               const index = dimensions[order[step < 4 ? step : 7 - step]];
               const [offset, bit] = lattice359Bits[index];
@@ -9495,10 +9496,10 @@ for (const reverse of [false, true]) {
                 tesseract362Denied += 1;
                 tesseract362Reasons[first] += 1;
               } else {
+                assert.ok(tesseract362Accepted < 1680, 'v363 receipt budget');
                 const receipt = captureTransferManifestFrame(view);
                 tesseract362Audit([receipt]);
                 assert.equal(receipts.includes(receipt), false);
-                assert.ok(tesseract362Accepted < 1680, 'v363 receipt budget');
                 receipts.push(receipt);
                 tesseract362Accepted += 1;
               }
@@ -9509,7 +9510,6 @@ for (const reverse of [false, true]) {
               } else groups.set(state, { view, count: 1 });
               assert.ok(storage.subarray(0, prefix).every(byte => byte === 0xa5));
               assert.ok(storage.subarray(prefix + 1389).every(byte => byte === 0xa5));
-              assert.ok(tesseract362Transitions < 215040, 'v363 transition budget');
               tesseract362Transitions += 1;
               tesseract362OffsetTransitions[slot] += 1;
             }
@@ -9665,6 +9665,156 @@ for (const reverse of [false, true]) {
     console.log('RESOURCE-REPLAY-MANIFEST-SCHEDULE v363 records=26880 bytes=188160' +
       ' paths=72 transitions=576 denied=504 accepted=72 receipts=576 offsets=3' +
       ' sha256=39f498e1f207a748e289e162e5d7aca0875650f14505c12f892246b9606743b3');
+
+    // v364: bounded, independent schedule verification, not an authority gate.
+    // The full canonical order is rebuilt by factoradic rank, not from caller records.
+    const schedule364Size = 188160;
+    const schedule364Digest = '39f498e1f207a748e289e162e5d7aca0875650f14505c12f892246b9606743b3';
+    const schedule364Domain = Buffer.from('PALACO-TESSERACT-SCHEDULE-v363\0', 'utf8');
+    const schedule364Reference = Buffer.alloc(schedule364Size);
+    let schedule364Position = 0;
+    for (let base = 0; base < 256; base += 1) {
+      for (let selected = 1; selected < 256; selected += 1) {
+        if (base & selected) continue;
+        let weight = 0;
+        for (let m = selected; m !== 0; m &= m - 1) weight += 1;
+        if (weight !== 4) continue;
+        for (let rank = 0; rank < 24; rank += 1) {
+          assert.ok(schedule364Position <= schedule364Size - 7);
+          const record = [base,selected,rank % 3,...schedule363Unrank(rank)];
+          for (const byte of record) schedule364Reference[schedule364Position++] = byte;
+        }
+      }
+    }
+    assert.equal(schedule364Position, schedule364Size);
+    assert.equal(historicalSnapshotHash(schedule364Reference, schedule364Domain), schedule364Digest);
+
+    // Check an atomic reservation before scanning or hashing the private snapshot.
+    // Limits are fixed test-contract counts, not caller-provided authority.
+    const schedule364Limits = Object.freeze([26880,188160,1]);
+    const schedule364Reserve = (used, delta) => {
+      if (!Array.isArray(used) || !Array.isArray(delta) ||
+          used.length !== 3 || delta.length !== 3) throw new Error('v364 budget shape');
+      const next = [];
+      for (let i = 0; i < 3; i += 1) {
+        if (!Number.isSafeInteger(used[i]) || !Number.isSafeInteger(delta[i]) ||
+            used[i] < 0 || delta[i] < 0 || used[i] > schedule364Limits[i] ||
+            delta[i] > schedule364Limits[i] - used[i]) throw new Error('v364 budget exceeded');
+        next.push(used[i] + delta[i]);
+      }
+      return Object.freeze(next);
+    };
+    const verifySchedule364 = candidate => {
+      // historicalSnapshot checks actual type, fixed backing and exact length
+      // before allocating/copying. The caller cannot supply a budget or digest.
+      const budget = schedule364Reserve([0,0,0], [26880,schedule364Size,1]);
+      const copy = historicalSnapshot(candidate, budget[1]);
+      for (let i = 0; i < budget[1]; i += 1) {
+        if (copy[i] !== schedule364Reference[i]) throw new Error('v364 schedule order');
+      }
+      if (historicalSnapshotHash(copy, schedule364Domain) !== schedule364Digest) {
+        throw new Error('v364 schedule digest');
+      }
+      return snapshotFreeze({ digest: schedule364Digest, records: budget[0], bytes: budget[1] });
+    };
+    const schedule364Receipt = verifySchedule364(schedule364Reference);
+    assert.deepEqual(schedule364Receipt, { digest: schedule364Digest, records: 26880, bytes: 188160 });
+    assert.equal(Object.isFrozen(schedule364Receipt), true);
+    let schedule364Denied = 0;
+    let schedule364Recovered = 0;
+    let schedule364GetterCalls = 0;
+    const schedule364Reject = (candidate, reason) => {
+      assert.throws(() => verifySchedule364(candidate), reason);
+      schedule364Denied += 1;
+    };
+    // All 56 individual bit changes in each of three representative records.
+    const schedule364Mutable = Buffer.from(schedule364Reference);
+    for (const record of [0,13440,26879]) {
+      for (let field = 0; field < 7; field += 1) {
+        for (let bit = 0; bit < 8; bit += 1) {
+          const index = record * 7 + field;
+          schedule364Mutable[index] ^= 1 << bit;
+          try { schedule364Reject(schedule364Mutable, /v364 schedule order/); }
+          finally { schedule364Mutable[index] ^= 1 << bit; }
+        }
+        assert.deepEqual(verifySchedule364(schedule364Mutable), schedule364Receipt);
+        schedule364Recovered += 1;
+      }
+    }
+    const duplicate364 = Buffer.from(schedule364Reference);
+    duplicate364.copy(duplicate364, 7, 0, 7);
+    schedule364Reject(duplicate364, /v364 schedule order/);
+    const swap364 = Buffer.from(schedule364Reference);
+    schedule364Reference.copy(swap364, 7, 0, 7);
+    schedule364Reference.copy(swap364, 0, 7, 14);
+    schedule364Reject(swap364, /v364 schedule order/);
+    const rotated364 = Buffer.concat([schedule364Reference.subarray(7), schedule364Reference.subarray(0,7)]);
+    schedule364Reject(rotated364, /v364 schedule order/);
+    for (const invalid of [schedule364Reference.subarray(0,-7),
+      Buffer.concat([schedule364Reference,Buffer.alloc(7)]),
+      schedule364Reference.subarray(0,-1)]) {
+      schedule364Reject(invalid, /historical snapshot size/);
+    }
+    schedule364Reject(new Proxy(schedule364Reference, { get() {
+      schedule364GetterCalls += 1; throw new Error('unexpected v364 proxy');
+    } }), /historical snapshot type/);
+    let schedule364AliasAccepted = 0;
+    for (const prefix of [0,7,64]) {
+      const backing = new ArrayBuffer(prefix + schedule364Size + 13);
+      const view = Buffer.from(backing,prefix,schedule364Size);
+      const alias = Buffer.from(backing,prefix,schedule364Size);
+      schedule364Reference.copy(view);
+      const independent = Buffer.from(view);
+      const receipt = verifySchedule364(view);
+      for (const key of ['length','buffer','byteLength','byteOffset']) {
+        intrinsicDefineProperty(view,key,{ configurable:true,get() {
+          schedule364GetterCalls += 1; throw new Error('unexpected v364 getter');
+        } });
+      }
+      assert.deepEqual(verifySchedule364(view),schedule364Receipt);
+      schedule364AliasAccepted += 1;
+      alias[2] ^= 1;
+      try {
+        schedule364Reject(view,/v364 schedule order/);
+        assert.deepEqual(verifySchedule364(independent),receipt);
+        schedule364AliasAccepted += 1;
+      } finally { alias[2] ^= 1; }
+      assert.deepEqual(verifySchedule364(view),receipt);
+      schedule364AliasAccepted += 1;
+      structuredClone(backing,{transfer:[backing]});
+      schedule364Reject(view,/historical snapshot empty or detached backing/);
+      assert.deepEqual(verifySchedule364(independent),receipt);
+      schedule364AliasAccepted += 1;
+      assert.deepEqual(receipt,schedule364Receipt);
+      assert.equal(Object.isFrozen(receipt),true);
+    }
+    let schedule364BudgetDenied = 0;
+    const used364 = Object.freeze([0,0,0]);
+    for (const delta of [[26881,0,0],[0,188161,0],[0,0,2],[-1,0,0],
+      [0,0.5,0],[0,0,NaN],[Infinity,0,0],['1',0,0],[Number.MAX_SAFE_INTEGER,0,0]]) {
+      assert.throws(() => schedule364Reserve(used364,delta),/v364 budget exceeded/);
+      assert.deepEqual(used364,[0,0,0]);
+      schedule364BudgetDenied += 1;
+    }
+    const full364 = schedule364Reserve(used364,[26880,188160,1]);
+    for (const delta of [[1,0,0],[0,1,0],[0,0,1]]) {
+      assert.throws(() => schedule364Reserve(full364,delta),/v364 budget exceeded/);
+      assert.deepEqual(full364,[26880,188160,1]);
+      schedule364BudgetDenied += 1;
+    }
+    assert.deepEqual(schedule364Reserve(full364,[0,0,0]),full364);
+    assert.equal(schedule364Denied,181);
+    assert.equal(schedule364Recovered,21);
+    assert.equal(schedule364AliasAccepted,12);
+    assert.equal(schedule364BudgetDenied,12);
+    assert.equal(schedule364GetterCalls,0);
+    assert.deepEqual(verifySchedule364(schedule364Reference),schedule364Receipt);
+    assert.deepEqual(captureTransferManifestFrame(transferManifestFrame),manifestFrameReceipt);
+    assert.deepEqual(compileTransferManifest(transferChainSamples),transferManifestReceipt);
+    assert.deepEqual(serializedReplay,originalReplaySnapshot);
+    console.log('RESOURCE-REPLAY-MANIFEST-SCHEDULE-GUARD v364 denied=181 recovered=21' +
+      ' aliasAccepted=12 budgetDenied=12 getters=0 records=26880 bytes=188160');
+
 
 
 
