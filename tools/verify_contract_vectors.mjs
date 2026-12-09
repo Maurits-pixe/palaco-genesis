@@ -5988,13 +5988,18 @@ for (const reverse of [false, true]) {
     console.log('RESOURCE-REPLAY-ALIAS v321 rejected=42 accepted=81 offsets=3');
 
     // v322: test-only defensive snapshot boundary; shared backing is quarantined.
+    // v328: capture snapshot-specific callable and prototype identities.
+    const snapshotIsUint8Array = nodeTypes.isUint8Array;
+    const snapshotBufferPrototype = Buffer.prototype;
+    const snapshotFreeze = Object.freeze;
+
     const backingGetter = Object.getOwnPropertyDescriptor(
       Object.getPrototypeOf(Uint8Array.prototype), 'buffer').get;
     const sharedByteLengthGetter = Object.getOwnPropertyDescriptor(
       SharedArrayBuffer.prototype, 'byteLength').get;
     const isSharedBacking = (backing) => {
       try {
-        Reflect.apply(sharedByteLengthGetter, backing, []);
+        intrinsicReflectApply(sharedByteLengthGetter, backing, []);
         return true;
       } catch (error) {
         if (!(error instanceof TypeError)) throw error;
@@ -6007,31 +6012,31 @@ for (const reverse of [false, true]) {
       ArrayBuffer.prototype, 'resizable')?.get;
     const captureReplaySnapshot = (source) => {
       if (intrinsicIsProxy(source)) throw new Error('replay snapshot proxy');
-      if (!nodeTypes.isUint8Array(source)) throw new Error('replay snapshot type');
+      if (!snapshotIsUint8Array(source)) throw new Error('replay snapshot type');
       // v327: inspect each prototype before following it; never enter a proxy trap.
       let prototype = intrinsicGetPrototypeOf(source);
       let prototypeDepth = 0;
       while (prototype !== null) {
         if (intrinsicIsProxy(prototype)) throw new Error('replay snapshot prototype proxy');
-        if (prototype === Buffer.prototype) break;
+        if (prototype === snapshotBufferPrototype) break;
         if (++prototypeDepth > 64) throw new Error('replay snapshot prototype depth');
         prototype = intrinsicGetPrototypeOf(prototype);
       }
-      if (prototype !== Buffer.prototype) throw new Error('replay snapshot type');
-      const backing = Reflect.apply(backingGetter, source, []);
+      if (prototype !== snapshotBufferPrototype) throw new Error('replay snapshot type');
+      const backing = intrinsicReflectApply(backingGetter, source, []);
       if (isSharedBacking(backing)) throw new Error('replay snapshot shared backing');
-      if (snapshotResizableGetter && Reflect.apply(snapshotResizableGetter, backing, [])) {
+      if (snapshotResizableGetter && intrinsicReflectApply(snapshotResizableGetter, backing, [])) {
         throw new Error('replay snapshot resizable backing');
       }
       // v323: inspect the actual typed-array extent, not an overridable property.
-      if (Reflect.apply(snapshotLengthGetter, source, []) !== 569) {
+      if (intrinsicReflectApply(snapshotLengthGetter, source, []) !== 569) {
         throw new Error('replay snapshot size');
       }
-      const snapshot = Buffer.alloc(569);
+      const snapshot = intrinsicBufferAlloc(569);
       for (let i = 0; i < snapshot.length; i += 1) snapshot[i] = source[i];
       validateReplayFrame(snapshot);
       // Do not expose mutable proof bytes to consumers.
-      return Object.freeze({ digest: expectedBoundWitness, bytes: 569 });
+      return snapshotFreeze({ digest: expectedBoundWitness, bytes: 569 });
     };
     const source = Buffer.from(serializedReplay);
     const snapshotReceipt = captureReplaySnapshot(source);
@@ -6325,6 +6330,48 @@ for (const reverse of [false, true]) {
     assert.equal(chainRejected, 8);
     assert.equal(chainAccepted, 5);
     console.log('RESOURCE-REPLAY-PROTOTYPE v327 rejected=8 accepted=5 traps=0');
+
+    // v328: replace one public callable at a time; restore before assertions.
+    let invocationPoisonCalls = 0;
+    const invocationPoison = () => {
+      invocationPoisonCalls += 1;
+      throw new Error('unexpected snapshot dynamic invocation');
+    };
+    let invocationAccepted = 0;
+    let invocationRejected = 0;
+    const invocationCandidate = Buffer.from(serializedReplay);
+    const invocationInvalid = changedFrame(replayHeaderSize, 1);
+    for (const [owner, key] of [
+      [Reflect, 'apply'], [nodeTypes, 'isUint8Array'], [Object, 'freeze'],
+      [Object, 'getPrototypeOf'],
+    ]) {
+      const descriptor = intrinsicGetOwnPropertyDescriptor(owner, key);
+      let received;
+      let rejection;
+      try {
+        intrinsicDefineProperty(owner, key, { ...descriptor, value: invocationPoison });
+        received = captureReplaySnapshot(invocationCandidate);
+        try {
+          captureReplaySnapshot(invocationInvalid);
+        } catch (error) {
+          rejection = error;
+        }
+      } finally {
+        intrinsicDefineProperty(owner, key, descriptor);
+      }
+      assert.deepEqual(received, snapshotReceipt);
+      assert.equal(Object.isFrozen(received), true);
+      assert.equal(rejection?.message, 'replay frame digest');
+      invocationAccepted += 1;
+      invocationRejected += 1;
+      assert.deepEqual(captureReplaySnapshot(invocationCandidate), snapshotReceipt);
+      invocationAccepted += 1;
+    }
+    assert.equal(invocationPoisonCalls, 0);
+    assert.equal(invocationAccepted, 8);
+    assert.equal(invocationRejected, 4);
+    console.log('RESOURCE-REPLAY-INTRINSICS v328 accepted=8 rejected=4 dynamicCalls=0');
+
 
 
 
