@@ -182,6 +182,9 @@ on:
       - "docs/architecture/constitutional-full-chain-assurance-v10.2.md"
       - "tests/test_constitutional_full_chain_assurance.py"
       - "tools/constitutional_full_chain_assurance.py"
+      - "docs/architecture/constitutional-evidence-snapshot-v10.3.md"
+      - "tests/test_constitutional_evidence_snapshot.py"
+      - "tools/constitutional_evidence_snapshot.py"
       - ".github/workflows/session-ledger-security.yml"
   workflow_dispatch:
 
@@ -345,11 +348,14 @@ jobs:
           - suite: constitutional_full_chain_assurance
             commands: |
               python -m unittest discover -s tests -p 'test_constitutional_full_chain_assurance.py' -v
+          - suite: constitutional_evidence_snapshot
+            commands: |
+              python -m unittest discover -s tests -p 'test_constitutional_evidence_snapshot.py' -v
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-          fetch-depth: 4
+          fetch-depth: 5
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
