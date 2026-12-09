@@ -9136,6 +9136,139 @@ for (const reverse of [false, true]) {
     console.log('RESOURCE-REPLAY-MANIFEST-LATTICE v359 states=256 edges=6144' +
       ' corrupt=3072 repair=3072 denied=6120 accepted=24 snapshots=6144 receipts=12288 retained=27');
 
+    // v360: all square faces of the bounded eight-bit fault hypercube.
+    // Compare opposing paths, then swap their orders for a second cycle.
+    // Each face is assigned to one of three offsets; no reset within a face.
+    const confluence360Expected = mask => {
+      const expected = Buffer.from(transferManifestFrame);
+      for (let i = 0; i < 8; i += 1) {
+        if ((mask & (1 << i)) !== 0) {
+          const [offset, bit] = lattice359Bits[i];
+          expected[offset] ^= 1 << bit;
+        }
+      }
+      return expected;
+    };
+    const confluence360Stores = [0,7,64].map(prefix => ({
+      prefix, independent: Buffer.from(transferManifestFrame),
+      paths: [0,1].map(() => {
+        const storage = Buffer.alloc(prefix + 1389 + 13, 0xa5);
+        const view = storage.subarray(prefix, prefix + 1389);
+        const alias = storage.subarray(prefix, prefix + 1389);
+        transferManifestFrame.copy(view);
+        return { storage, view, alias, receipts: [captureTransferManifestFrame(view)] };
+      })
+    }));
+    let confluence360Faces = 0;
+    let confluence360Transitions = 0;
+    let confluence360Denied = 0;
+    let confluence360Accepted = 0;
+    let confluence360Meetings = 0;
+    let confluence360Snapshots = 0;
+    let confluence360ReceiptChecks = 0;
+    const confluence360Reasons = [0,0,0,0];
+    const confluence360Offsets = [0,0,0];
+    const confluence360Seen = new Set();
+    for (let base = 0; base < 256; base += 1) {
+      for (let i = 0; i < 8; i += 1) {
+        for (let j = i + 1; j < 8; j += 1) {
+          if ((base & ((1 << i) | (1 << j))) !== 0) continue;
+          const faceKey = base + ':' + i + ':' + j;
+          assert.equal(confluence360Seen.has(faceKey), false);
+          confluence360Seen.add(faceKey);
+          const slot = confluence360Faces % 3;
+          const { prefix, independent, paths } = confluence360Stores[slot];
+          confluence360Offsets[slot] += 1;
+          confluence360Faces += 1;
+          const baseline = confluence360Expected(base);
+          const states = [base,base];
+          for (const { view } of paths) baseline.copy(view);
+          try {
+            for (let cycle = 0; cycle < 2; cycle += 1) {
+              for (let step = 0; step < 4; step += 1) {
+                for (let direction = 0; direction < 2; direction += 1) {
+                  const { view, alias, receipts, storage } = paths[direction];
+                  const index = ((cycle ^ direction ^ (step & 1)) === 0) ? i : j;
+                  const [offset, bit] = lattice359Bits[index];
+                  alias[offset] ^= 1 << bit;
+                  states[direction] ^= 1 << index;
+                  const state = states[direction];
+                  assert.deepEqual(view, confluence360Expected(state));
+                  if (state !== 0) {
+                    const first = Math.min(...lattice359Bits
+                      .filter((_, k) => (state & (1 << k)) !== 0)
+                      .map(([position]) => manifestRegionOf(position)));
+                    assert.throws(() => captureTransferManifestFrame(view), manifestRegionReasons[first]);
+                    confluence360Denied += 1;
+                    confluence360Reasons[first] += 1;
+                  } else {
+                    const current = captureTransferManifestFrame(view);
+                    assert.deepEqual(current, manifestFrameReceipt);
+                    assert.equal(receipts.includes(current), false);
+                    assert.equal(Object.isFrozen(current), true);
+                    receipts.push(current);
+                    confluence360Accepted += 1;
+                  }
+                  for (const receipt of [receipts[0], receipts[receipts.length - 1]]) {
+                    assert.deepEqual(receipt, manifestFrameReceipt);
+                    assert.equal(Object.isFrozen(receipt), true);
+                    confluence360ReceiptChecks += 1;
+                  }
+                  assert.ok(storage.subarray(0, prefix).every(byte => byte === 0xa5));
+                  assert.ok(storage.subarray(prefix + 1389).every(byte => byte === 0xa5));
+                  confluence360Transitions += 1;
+                }
+                if ((step & 1) !== 0) {
+                  const target = step === 1 ? base ^ (1 << i) ^ (1 << j) : base;
+                  assert.deepEqual(states, [target,target]);
+                  assert.deepEqual(paths[0].view, paths[1].view);
+                  confluence360Meetings += 1;
+                } else {
+                  assert.notEqual(states[0], states[1]);
+                  assert.notDeepEqual(paths[0].view, paths[1].view);
+                }
+              }
+              assert.deepEqual(states, [base,base]);
+              assert.deepEqual(captureTransferManifestFrame(independent), manifestFrameReceipt);
+              confluence360Snapshots += 1;
+            }
+          } finally {
+            for (const { view } of paths) transferManifestFrame.copy(view);
+          }
+        }
+      }
+    }
+    const confluence360Retained = new Set();
+    for (const { paths, independent } of confluence360Stores) {
+      assert.deepEqual(captureTransferManifestFrame(independent), manifestFrameReceipt);
+      for (const { receipts, view } of paths) {
+        assert.deepEqual(view, transferManifestFrame);
+        for (const receipt of receipts) {
+          assert.deepEqual(receipt, manifestFrameReceipt);
+          assert.equal(Object.isFrozen(receipt), true);
+          assert.equal(confluence360Retained.has(receipt), false);
+          confluence360Retained.add(receipt);
+        }
+      }
+    }
+    assert.equal(confluence360Faces, 1792);
+    assert.equal(confluence360Seen.size, 1792);
+    assert.deepEqual(confluence360Offsets, [598,597,597]);
+    assert.equal(confluence360Transitions, 28672);
+    assert.equal(confluence360Denied, 28560);
+    assert.equal(confluence360Accepted, 112);
+    assert.deepEqual(confluence360Reasons, [21504,5376,1344,336]);
+    assert.equal(confluence360Meetings, 7168);
+    assert.equal(confluence360Snapshots, 3584);
+    assert.equal(confluence360ReceiptChecks, 57344);
+    assert.equal(confluence360Retained.size, 118);
+    assert.deepEqual(captureTransferManifestFrame(transferManifestFrame), manifestFrameReceipt);
+    assert.deepEqual(compileTransferManifest(transferChainSamples), transferManifestReceipt);
+    assert.deepEqual(serializedReplay, originalReplaySnapshot);
+    console.log('RESOURCE-REPLAY-MANIFEST-CONFLUENCE v360 faces=1792 transitions=28672' +
+      ' denied=28560 accepted=112 meetings=7168 snapshots=3584 receipts=57344 retained=118');
+
+
 
 
 
