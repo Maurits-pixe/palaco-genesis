@@ -7928,6 +7928,108 @@ for (const reverse of [false, true]) {
     console.log('RESOURCE-REPLAY-HISTORICAL-FRAME v346 bytes=237389 rejected=14 sha256=' +
       historicalFrameDigest);
 
+    // v347: snapshot fixed backing before validation; return primitives only.
+    const historicalSnapshot = (source, size) => {
+      if (intrinsicIsProxy(source) || !frameIsUint8Array(source)) {
+        throw new Error('historical snapshot type');
+      }
+      let proto = intrinsicGetPrototypeOf(source);
+      let depth = 0;
+      while (proto !== null && proto !== frameBufferPrototype) {
+        if (intrinsicIsProxy(proto) || ++depth > 64) throw new Error('historical snapshot type');
+        proto = intrinsicGetPrototypeOf(proto);
+      }
+      if (proto !== frameBufferPrototype) throw new Error('historical snapshot type');
+      const backing = intrinsicReflectApply(frameBackingGetter, source, []);
+      if (frameIsShared(backing)) throw new Error('historical snapshot shared backing');
+      if (frameResizableGetter && intrinsicReflectApply(frameResizableGetter, backing, [])) {
+        throw new Error('historical snapshot resizable backing');
+      }
+      if (intrinsicReflectApply(frameLengthGetter, source, []) !== size) {
+        throw new Error('historical snapshot size');
+      }
+      const copy = intrinsicBufferAlloc(size);
+      for (let i = 0; i < size; i += 1) copy[i] = source[i];
+      return copy;
+    };
+    const historicalSnapshotHash = (bytes, domain) => {
+      const hash = createHash('sha256');
+      if (domain) intrinsicReflectApply(intrinsicHashUpdate, hash, [domain]);
+      intrinsicReflectApply(intrinsicHashUpdate, hash, [bytes]);
+      return intrinsicReflectApply(intrinsicHashDigest, hash, ['hex']);
+    };
+    const captureHistoricalFrame = (source) => {
+      const copy = historicalSnapshot(source, 237389);
+      for (let i = 0; i < 36; i += 1) {
+        if (copy[i] !== historicalFrameDomain[i]) throw new Error('historical frame domain');
+      }
+      let declared = 0n;
+      for (let i = 36; i < 44; i += 1) {
+        declared = (declared << 8n) | intrinsicBigIntConverter(copy[i]);
+      }
+      if (declared !== 237313n) throw new Error('historical frame length');
+      for (let i = 0; i < 32; i += 1) {
+        if (copy[44+i] !== historicalFrameAnchor[i]) throw new Error('historical frame anchor');
+      }
+      const payload = intrinsicBufferAlloc(237313);
+      for (let i = 0; i < 237313; i += 1) payload[i] = copy[76+i];
+      if (historicalSnapshotHash(payload, historicalRecoveryDomain) !== historicalRecoveryDigest) {
+        throw new Error('historical recovery evidence digest');
+      }
+      if (historicalSnapshotHash(copy) !== historicalFrameDigest) {
+        throw new Error('historical frame digest');
+      }
+      return snapshotFreeze({ digest: historicalFrameDigest, bytes: 237389,
+        historicalDigest: historicalRecoveryDigest });
+    };
+    const historicalReceipt = captureHistoricalFrame(historicalFrame);
+    assert.deepEqual(historicalReceipt, { digest: historicalFrameDigest, bytes: 237389,
+      historicalDigest: historicalRecoveryDigest });
+    assert.equal(Object.isFrozen(historicalReceipt), true);
+    let historicalSnapshotDenied = 0;
+    let historicalSnapshotAccepted = 0;
+    let historicalShadowCalls = 0;
+    for (const prefix of [0,7,64]) {
+      const storage = Buffer.alloc(prefix + 237389 + 13, 0xa5);
+      historicalFrame.copy(storage, prefix);
+      const view = storage.subarray(prefix, prefix + 237389);
+      const alias = view.subarray(0);
+      for (const key of ['length','buffer','byteLength','byteOffset','subarray','equals','readBigUInt64BE']) {
+        intrinsicDefineProperty(view, key, { configurable: true, get() {
+          historicalShadowCalls += 1;
+          throw new Error('unexpected historical shadow');
+        } });
+      }
+      assert.deepEqual(captureHistoricalFrame(view), historicalReceipt);
+      historicalSnapshotAccepted += 1;
+      for (const offset of [0,35,36,43,44,75,76,237388]) {
+        alias[offset] ^= 1;
+        try {
+          assert.throws(() => captureHistoricalFrame(view), /historical (frame|recovery evidence)/);
+          historicalSnapshotDenied += 1;
+          assert.equal(historicalReceipt.digest, historicalFrameDigest);
+        } finally { alias[offset] ^= 1; }
+        assert.deepEqual(captureHistoricalFrame(view), historicalReceipt);
+        historicalSnapshotAccepted += 1;
+      }
+      const shared = Buffer.from(new SharedArrayBuffer(prefix + 237389), prefix, 237389);
+      historicalFrame.copy(shared);
+      assert.throws(() => captureHistoricalFrame(shared), /shared backing/);
+      historicalSnapshotDenied += 1;
+      if (frameResizableGetter) {
+        const backing = new ArrayBuffer(prefix + 237389, { maxByteLength: prefix + 237390 });
+        const resizable = Buffer.from(backing, prefix, 237389);
+        historicalFrame.copy(resizable);
+        assert.throws(() => captureHistoricalFrame(resizable), /resizable backing/);
+      }
+    }
+    assert.equal(historicalSnapshotDenied, 27);
+    assert.equal(historicalSnapshotAccepted, 27);
+    assert.equal(historicalShadowCalls, 0);
+    assert.equal(verifyHistoricalFrame(historicalFrame), historicalFrameDigest);
+    console.log('RESOURCE-REPLAY-HISTORICAL-SNAPSHOT v347 denied=27 accepted=27 shadowCalls=0');
+
+
 
     assert.deepEqual(serializedReplay, originalReplaySnapshot);
     console.log('RESOURCE-REPLAY-EXHAUSTIVE v344 cases=6144 clean=3 quarantined=6141' +
