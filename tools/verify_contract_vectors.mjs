@@ -6,6 +6,7 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { runCheckpointCas367 } from './verify_budget_checkpoint_cas.mjs';
+import { runCheckpointCrash368 } from './verify_budget_checkpoint_crash.mjs';
 import { readFileSync, mkdtempSync, openSync, closeSync, fstatSync, readSync,
   writeFileSync, fsyncSync, renameSync, unlinkSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -14,6 +15,7 @@ import { types as nodeTypes } from 'node:util';
 import { createContext as createReplayContext, runInContext as runReplayInContext } from 'node:vm';
 
 await runCheckpointCas367();
+await runCheckpointCrash368();
 
 const fixturePath = new URL('../verification/contract-digest-v0-vectors.json', import.meta.url);
 const fixture = JSON.parse(readFileSync(fixturePath, 'utf8'));
