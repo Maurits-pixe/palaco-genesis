@@ -8607,6 +8607,89 @@ for (const reverse of [false, true]) {
     console.log('RESOURCE-REPLAY-TRANSFER-MANIFEST v354 chains=3 checkpoints=18 bytes=1313' +
       ' accepted=2 rejected=30 callbacks=0 sha256=' + transferManifestDigest);
 
+    // v355: binary framing of the verified v354 manifest, with a Python-pinned digest.
+    const manifestFrameDomain = Buffer.from('PALACO-TRANSFER-MANIFEST-FRAME-v355\0', 'utf8');
+    const manifestFrameAnchor = Buffer.from(transferManifestDigest, 'hex');
+    const manifestFrameDigest = '811fd72e6bbfdb79fc7acaa5311b8d81c9aa3b4b46483a1bf06e8b8e7d8a72f8';
+    const buildTransferManifestFrame = (chains) => {
+      compileTransferManifest(chains);
+      const rows = [];
+      for (let i = 0; i < 3; i += 1) {
+        const records = intrinsicGetOwnPropertyDescriptor(chains, String(i)).value;
+        const digests = [];
+        for (let j = 0; j < 6; j += 1) {
+          const record = intrinsicGetOwnPropertyDescriptor(records, String(j)).value;
+          appendSnapshotEntry(digests, intrinsicGetOwnPropertyDescriptor(record, 'digest').value);
+        }
+        appendSnapshotEntry(rows, [transferManifestIds[i], digests]);
+      }
+      const payload = intrinsicBufferFrom(intrinsicJSONStringify(rows), 'utf8');
+      if (payload.length !== 1313 ||
+          historicalSnapshotHash(payload, transferManifestDomain) !== transferManifestDigest) {
+        throw new Error('transfer manifest frame payload');
+      }
+      const length = intrinsicBufferAlloc(8);
+      intrinsicReflectApply(intrinsicWriteBigUInt64BE, length, [1313n]);
+      return Buffer.concat([manifestFrameDomain, length, manifestFrameAnchor, payload]);
+    };
+    const transferManifestFrame = buildTransferManifestFrame(transferChainSamples);
+    assert.equal(manifestFrameDomain.length, 36);
+    assert.equal(transferManifestFrame.length, 1389);
+    const captureTransferManifestFrame = (candidate) => {
+      const copy = historicalSnapshot(candidate, 1389);
+      for (let i = 0; i < 36; i += 1) {
+        if (copy[i] !== manifestFrameDomain[i]) throw new Error('manifest frame domain');
+      }
+      let length = 0n;
+      for (let i = 36; i < 44; i += 1) {
+        length = (length << 8n) | intrinsicBigIntConverter(copy[i]);
+      }
+      if (length !== 1313n) throw new Error('manifest frame length');
+      for (let i = 0; i < 32; i += 1) {
+        if (copy[44+i] !== manifestFrameAnchor[i]) throw new Error('manifest frame anchor');
+      }
+      const payload = intrinsicBufferAlloc(1313);
+      for (let i = 0; i < 1313; i += 1) payload[i] = copy[76+i];
+      if (historicalSnapshotHash(payload, transferManifestDomain) !== transferManifestDigest) {
+        throw new Error('manifest frame payload');
+      }
+      if (historicalSnapshotHash(copy) !== manifestFrameDigest) throw new Error('manifest frame digest');
+      return snapshotFreeze({ digest: manifestFrameDigest, manifestDigest: transferManifestDigest,
+        bytes: 1389, chains: 3, checkpoints: 18 });
+    };
+    const manifestFrameReceipt = captureTransferManifestFrame(transferManifestFrame);
+    assert.deepEqual(manifestFrameReceipt, { digest: manifestFrameDigest,
+      manifestDigest: transferManifestDigest, bytes: 1389, chains: 3, checkpoints: 18 });
+    assert.equal(Object.isFrozen(manifestFrameReceipt), true);
+    let manifestFrameDenied = 0;
+    let manifestFrameAccepted = 0;
+    const manifestFrameRegions = [0,0,0,0];
+    const mutableManifestFrame = Buffer.from(transferManifestFrame);
+    for (let offset = 0; offset < 1389; offset += 1) {
+      const region = offset < 36 ? 0 : offset < 44 ? 1 : offset < 76 ? 2 : 3;
+      const reason = [/manifest frame domain/, /manifest frame length/,
+        /manifest frame anchor/, /manifest frame payload/][region];
+      for (let bit = 0; bit < 8; bit += 1) {
+        mutableManifestFrame[offset] ^= 1 << bit;
+        try {
+          assert.throws(() => captureTransferManifestFrame(mutableManifestFrame), reason);
+          manifestFrameDenied += 1;
+          manifestFrameRegions[region] += 1;
+        } finally { mutableManifestFrame[offset] ^= 1 << bit; }
+        assert.deepEqual(captureTransferManifestFrame(mutableManifestFrame), manifestFrameReceipt);
+        manifestFrameAccepted += 1;
+      }
+    }
+    assert.equal(manifestFrameDenied, 11112);
+    assert.equal(manifestFrameAccepted, 11112);
+    assert.deepEqual(manifestFrameRegions, [288,64,256,10504]);
+    assert.deepEqual(mutableManifestFrame, transferManifestFrame);
+    assert.deepEqual(compileTransferManifest(transferChainSamples), transferManifestReceipt);
+    assert.deepEqual(serializedReplay, originalReplaySnapshot);
+    console.log('RESOURCE-REPLAY-MANIFEST-FRAME v355 bytes=1389 denied=11112 recovered=11112 sha256=' +
+      manifestFrameDigest);
+
+
 
 
 
