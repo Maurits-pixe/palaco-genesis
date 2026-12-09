@@ -8791,6 +8791,118 @@ for (const reverse of [false, true]) {
     console.log('RESOURCE-REPLAY-MANIFEST-MULTIBIT v356 pairs=2016 recovered=2016' +
       ' within=480 cross=1536 aliasAccepted=21 aliasDenied=18 receipts=15 getters=0');
 
+    // v357: complete Cartesian corpus of four selected boundary bits per region,
+    // for every subset of two, three or four regions and every repair permutation.
+    // Test-only; this is not exhaustive over all 11112 bits or arbitrary fault weights.
+    const recovery357Bits = Array.from({ length: 4 }, (_, region) =>
+      [0,7,8,15].map(index => manifestBoundaryBits[16 * region + index]));
+    const recovery357Permutations = function* (regions) {
+      if (regions.length === 0) { yield []; return; }
+      for (let i = 0; i < regions.length; i += 1) {
+        const rest = regions.filter((_, j) => j !== i);
+        for (const tail of recovery357Permutations(rest)) yield [regions[i], ...tail];
+      }
+    };
+    const recovery357Selections = function* (regions, depth = 0, selected = []) {
+      if (depth === regions.length) { yield selected; return; }
+      for (const bit of recovery357Bits[regions[depth]]) {
+        yield* recovery357Selections(regions, depth + 1, [...selected, bit]);
+      }
+    };
+    const recovery357Prefixes = [0,7,64];
+    const recovery357Views = recovery357Prefixes.map(prefix => {
+      const storage = Buffer.alloc(prefix + 1389 + 13, 0xa5);
+      const view = storage.subarray(prefix, prefix + 1389);
+      const alias = storage.subarray(prefix, prefix + 1389);
+      transferManifestFrame.copy(view);
+      return { storage, view, alias, prefix, independent: Buffer.from(view),
+        receipt: captureTransferManifestFrame(view) };
+    });
+    let recovery357Corpus = 0;
+    let recovery357Paths = 0;
+    let recovery357Denied = 0;
+    let recovery357Restored = 0;
+    let recovery357Independent = 0;
+    let recovery357ReceiptChecks = 0;
+    const recovery357ByWeight = [0,0,0,0,0];
+    const recovery357Reasons = [0,0,0,0];
+    const recovery357ByOffset = [0,0,0];
+    for (let mask = 1; mask < 16; mask += 1) {
+      const regions = [0,1,2,3].filter(region => (mask & (1 << region)) !== 0);
+      if (regions.length < 2) continue;
+      for (const selected of recovery357Selections(regions)) {
+        recovery357Corpus += 1;
+        assert.equal(new Set(selected.map(([offset, bit]) => offset * 8 + bit)).size, regions.length);
+        for (const order of recovery357Permutations(regions)) {
+          const slot = recovery357Paths % recovery357Views.length;
+          const { storage, view, alias, prefix, independent, receipt } = recovery357Views[slot];
+          recovery357Paths += 1;
+          recovery357ByWeight[regions.length] += 1;
+          recovery357ByOffset[slot] += 1;
+          const remaining = new Set(regions);
+          const byRegion = new Map(regions.map((region, i) => [region, selected[i]]));
+          assert.deepEqual(view, transferManifestFrame);
+          for (const [offset, bit] of selected) alias[offset] ^= 1 << bit;
+          try {
+            for (const repair of order) {
+              // The validator must report the first remaining fault, not the repair order.
+              const first = Math.min(...remaining);
+              assert.throws(() => captureTransferManifestFrame(view), manifestRegionReasons[first]);
+              recovery357Denied += 1;
+              recovery357Reasons[first] += 1;
+              assert.deepEqual(receipt, manifestFrameReceipt);
+              assert.equal(Object.isFrozen(receipt), true);
+              recovery357ReceiptChecks += 1;
+              const [offset, bit] = byRegion.get(repair);
+              alias[offset] ^= 1 << bit;
+              assert.equal(remaining.delete(repair), true);
+            }
+            assert.equal(remaining.size, 0);
+            const restored = captureTransferManifestFrame(view);
+            assert.deepEqual(restored, manifestFrameReceipt);
+            assert.notEqual(restored, receipt);
+            assert.equal(Object.isFrozen(restored), true);
+            recovery357Restored += 1;
+            assert.deepEqual(view, transferManifestFrame);
+          } finally {
+            // Restore the test fixture even when an assertion fails.
+            transferManifestFrame.copy(view);
+          }
+          assert.ok(storage.subarray(0, prefix).every(byte => byte === 0xa5));
+          assert.ok(storage.subarray(prefix + 1389).every(byte => byte === 0xa5));
+        }
+      }
+    }
+    // Independent snapshots are also exercised while all four regions are corrupt.
+    for (const { view, alias, independent, receipt } of recovery357Views) {
+      for (let region = 0; region < 4; region += 1) {
+        const [offset, bit] = recovery357Bits[region][0];
+        alias[offset] ^= 1 << bit;
+      }
+      try {
+        assert.throws(() => captureTransferManifestFrame(view), manifestRegionReasons[0]);
+        assert.deepEqual(captureTransferManifestFrame(independent), manifestFrameReceipt);
+        assert.deepEqual(receipt, manifestFrameReceipt);
+        recovery357Independent += 1;
+      } finally { transferManifestFrame.copy(view); }
+      assert.deepEqual(captureTransferManifestFrame(view), manifestFrameReceipt);
+    }
+    assert.equal(recovery357Corpus, 608);
+    assert.equal(recovery357Paths, 7872);
+    assert.equal(recovery357Denied, 29568);
+    assert.equal(recovery357Restored, 7872);
+    assert.equal(recovery357Independent, 3);
+    assert.equal(recovery357ReceiptChecks, 29568);
+    assert.deepEqual(recovery357ByWeight, [0,0,192,1536,6144]);
+    assert.deepEqual(recovery357Reasons, [17808,6512,3280,1968]);
+    assert.deepEqual(recovery357ByOffset, [2624,2624,2624]);
+    assert.deepEqual(captureTransferManifestFrame(transferManifestFrame), manifestFrameReceipt);
+    assert.deepEqual(compileTransferManifest(transferChainSamples), transferManifestReceipt);
+    assert.deepEqual(serializedReplay, originalReplaySnapshot);
+    console.log('RESOURCE-REPLAY-MANIFEST-RECOVERY v357 corpus=608 paths=7872' +
+      ' denied=29568 restored=7872 independent=3 receiptChecks=29568 offsets=3');
+
+
 
 
 
