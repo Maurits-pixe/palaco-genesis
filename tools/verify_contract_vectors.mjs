@@ -8689,6 +8689,109 @@ for (const reverse of [false, true]) {
     console.log('RESOURCE-REPLAY-MANIFEST-FRAME v355 bytes=1389 denied=11112 recovered=11112 sha256=' +
       manifestFrameDigest);
 
+    // v356: pairwise boundary bit mutations and independent snapshot receipt continuity.
+    // This is a bounded boundary corpus, not exhaustive coverage of every two-bit pair.
+    const manifestBoundaryBytes = [0,35,36,43,44,75,76,1388];
+    const manifestBoundaryBits = [];
+    for (const offset of manifestBoundaryBytes) {
+      for (let bit = 0; bit < 8; bit += 1) manifestBoundaryBits.push([offset, bit]);
+    }
+    const manifestRegionOf = offset => offset < 36 ? 0 : offset < 44 ? 1 : offset < 76 ? 2 : 3;
+    const manifestRegionReasons = [/manifest frame domain/, /manifest frame length/,
+      /manifest frame anchor/, /manifest frame payload/];
+    let manifestPairDenied = 0;
+    let manifestPairRecovered = 0;
+    let manifestCrossPairs = 0;
+    let manifestWithinPairs = 0;
+    const manifestPairReasons = [0,0,0,0];
+    const manifestPairFrame = Buffer.from(transferManifestFrame);
+    for (let a = 0; a < manifestBoundaryBits.length; a += 1) {
+      const [left, leftBit] = manifestBoundaryBits[a];
+      for (let b = a + 1; b < manifestBoundaryBits.length; b += 1) {
+        const [right, rightBit] = manifestBoundaryBits[b];
+        const leftRegion = manifestRegionOf(left);
+        const rightRegion = manifestRegionOf(right);
+        const firstRegion = Math.min(leftRegion, rightRegion);
+        manifestPairFrame[left] ^= 1 << leftBit;
+        manifestPairFrame[right] ^= 1 << rightBit;
+        try {
+          assert.throws(() => captureTransferManifestFrame(manifestPairFrame),
+            manifestRegionReasons[firstRegion]);
+          manifestPairDenied += 1;
+          manifestPairReasons[firstRegion] += 1;
+          if (leftRegion === rightRegion) manifestWithinPairs += 1;
+          else manifestCrossPairs += 1;
+        } finally {
+          manifestPairFrame[right] ^= 1 << rightBit;
+          manifestPairFrame[left] ^= 1 << leftBit;
+        }
+        assert.deepEqual(captureTransferManifestFrame(manifestPairFrame), manifestFrameReceipt);
+        manifestPairRecovered += 1;
+      }
+    }
+    assert.equal(manifestPairDenied, 2016);
+    assert.equal(manifestPairRecovered, 2016);
+    assert.equal(manifestWithinPairs, 480);
+    assert.equal(manifestCrossPairs, 1536);
+    assert.deepEqual(manifestPairReasons, [888,632,376,120]);
+    assert.deepEqual(manifestPairFrame, transferManifestFrame);
+    let manifestAliasAccepted = 0;
+    let manifestAliasDenied = 0;
+    let manifestReceiptChecks = 0;
+    let manifestAliasGetterCalls = 0;
+    for (const prefix of [0,7,64]) {
+      const backing = new ArrayBuffer(prefix + 1389 + 13);
+      const view = Buffer.from(backing, prefix, 1389);
+      const alias = Buffer.from(backing, prefix, 1389);
+      transferManifestFrame.copy(view);
+      const independent = Buffer.from(view);
+      const receipt = captureTransferManifestFrame(view);
+      assert.deepEqual(receipt, manifestFrameReceipt);
+      manifestAliasAccepted += 1;
+      for (const key of ['length','buffer','byteLength','byteOffset','subarray','equals','readBigUInt64BE']) {
+        intrinsicDefineProperty(view, key, { configurable: true, get() {
+          manifestAliasGetterCalls += 1;
+          throw new Error('unexpected manifest alias getter');
+        } });
+      }
+      // All four regions are corrupted simultaneously, then repaired one at a time.
+      const offsets = [0,36,44,76];
+      for (const offset of offsets) alias[offset] ^= 1;
+      try {
+        for (let region = 0; region < 4; region += 1) {
+          assert.throws(() => captureTransferManifestFrame(view), manifestRegionReasons[region]);
+          manifestAliasDenied += 1;
+          assert.deepEqual(captureTransferManifestFrame(independent), manifestFrameReceipt);
+          manifestAliasAccepted += 1;
+          assert.deepEqual(receipt, manifestFrameReceipt);
+          assert.equal(Object.isFrozen(receipt), true);
+          manifestReceiptChecks += 1;
+          alias[offsets[region]] ^= 1;
+        }
+      } finally {
+        for (const offset of offsets) alias[offset] = transferManifestFrame[offset];
+      }
+      assert.deepEqual(captureTransferManifestFrame(view), manifestFrameReceipt);
+      manifestAliasAccepted += 1;
+      structuredClone(backing, { transfer: [backing] });
+      assert.throws(() => captureTransferManifestFrame(view), /empty or detached backing/);
+      assert.throws(() => captureTransferManifestFrame(alias), /empty or detached backing/);
+      manifestAliasDenied += 2;
+      assert.deepEqual(captureTransferManifestFrame(independent), manifestFrameReceipt);
+      manifestAliasAccepted += 1;
+      assert.deepEqual(receipt, manifestFrameReceipt);
+      manifestReceiptChecks += 1;
+    }
+    assert.equal(manifestAliasAccepted, 21);
+    assert.equal(manifestAliasDenied, 18);
+    assert.equal(manifestReceiptChecks, 15);
+    assert.equal(manifestAliasGetterCalls, 0);
+    assert.deepEqual(captureTransferManifestFrame(transferManifestFrame), manifestFrameReceipt);
+    assert.deepEqual(serializedReplay, originalReplaySnapshot);
+    console.log('RESOURCE-REPLAY-MANIFEST-MULTIBIT v356 pairs=2016 recovered=2016' +
+      ' within=480 cross=1536 aliasAccepted=21 aliasDenied=18 receipts=15 getters=0');
+
+
 
 
 
