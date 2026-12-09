@@ -9443,6 +9443,12 @@ for (const reverse of [false, true]) {
     const tesseract362Reasons = [0,0,0,0];
     const tesseract362OffsetTransitions = [0,0,0];
     const tesseract362Seen = new Set();
+    // v363: pin the executed schedule using an independent Python itertools/hashlib oracle.
+    const schedule363Hash = createHash('sha256');
+    intrinsicReflectApply(intrinsicHashUpdate, schedule363Hash,
+      [Buffer.from('PALACO-TESSERACT-SCHEDULE-v363\0', 'utf8')]);
+    let schedule363Records = 0;
+    let schedule363Bytes = 0;
     const tesseract362Audit = receipts => {
       for (const receipt of receipts) {
         assert.deepEqual(receipt, manifestFrameReceipt);
@@ -9458,6 +9464,15 @@ for (const reverse of [false, true]) {
         assert.equal(tesseract362Seen.has(key), false);
         tesseract362Seen.add(key);
         tesseract362Cubes += 1;
+        assert.ok(tesseract362Cubes <= 1120, 'v363 cube budget');
+        for (const { order, slot } of tesseract362Paths) {
+          const record = Buffer.from([base,selected,slot,...order]);
+          assert.equal(record.length, 7);
+          assert.ok(schedule363Records < 26880, 'v363 schedule record budget');
+          intrinsicReflectApply(intrinsicHashUpdate, schedule363Hash, [record]);
+          schedule363Records += 1;
+          schedule363Bytes += record.length;
+        }
         const states = Array(24).fill(base);
         const baseline = confluence360Expected(base);
         for (const { view } of tesseract362Paths) baseline.copy(view);
@@ -9483,6 +9498,7 @@ for (const reverse of [false, true]) {
                 const receipt = captureTransferManifestFrame(view);
                 tesseract362Audit([receipt]);
                 assert.equal(receipts.includes(receipt), false);
+                assert.ok(tesseract362Accepted < 1680, 'v363 receipt budget');
                 receipts.push(receipt);
                 tesseract362Accepted += 1;
               }
@@ -9493,6 +9509,7 @@ for (const reverse of [false, true]) {
               } else groups.set(state, { view, count: 1 });
               assert.ok(storage.subarray(0, prefix).every(byte => byte === 0xa5));
               assert.ok(storage.subarray(prefix + 1389).every(byte => byte === 0xa5));
+              assert.ok(tesseract362Transitions < 215040, 'v363 transition budget');
               tesseract362Transitions += 1;
               tesseract362OffsetTransitions[slot] += 1;
             }
@@ -9555,6 +9572,100 @@ for (const reverse of [false, true]) {
     console.log('RESOURCE-REPLAY-MANIFEST-TESSERACT v362 cubes=1120 transitions=215040' +
       ' denied=213360 accepted=1680 meetings=2240 snapshots=6720 representative=107520' +
       ' fullAudit=120960 retained=1704 offsets=3 paths=24');
+
+    // v363: independent factoradic scheduler and bounded cross-offset replay.
+    assert.equal(schedule363Records, 26880);
+    assert.equal(schedule363Bytes, 188160);
+    assert.equal(intrinsicReflectApply(intrinsicHashDigest, schedule363Hash, ['hex']),
+      '39f498e1f207a748e289e162e5d7aca0875650f14505c12f892246b9606743b3');
+    const schedule363Unrank = rank => {
+      if (!Number.isInteger(rank) || rank < 0 || rank >= 24) {
+        throw new Error('v363 permutation rank');
+      }
+      const pool = [0,1,2,3];
+      const order = [];
+      for (const factor of [6,2,1,1]) {
+        const index = Math.floor(rank / factor);
+        rank %= factor;
+        order.push(pool.splice(index, 1)[0]);
+      }
+      return order;
+    };
+    const schedule363Orders = Array.from({ length: 24 }, (_, i) => schedule363Unrank(i));
+    assert.deepEqual(schedule363Orders, tesseract362Orders);
+    for (const invalid of [-1,24,1.5,NaN,Infinity,'0',null]) {
+      assert.throws(() => schedule363Unrank(invalid), /v363 permutation rank/);
+    }
+    const schedule363Seen = new Set();
+    const schedule363Regions = [0,0,0,0];
+    const schedule363OffsetCounts = [0,0,0];
+    let schedule363Transitions = 0;
+    let schedule363Denied = 0;
+    let schedule363Accepted = 0;
+    let schedule363Receipts = 0;
+    // One bit per region; every permutation at every offset on a reference cube.
+    // No additional full-corpus run; one live test backing per trajectory.
+    for (let slot = 0; slot < 3; slot += 1) {
+      const prefix = tesseract362Prefixes[slot];
+      for (let rank = 0; rank < 24; rank += 1) {
+        const key = slot * 24 + rank;
+        assert.equal(schedule363Seen.has(key), false);
+        schedule363Seen.add(key);
+        const order = schedule363Orders[rank];
+        const storage = Buffer.alloc(prefix + 1389 + 13, 0xa5);
+        const view = storage.subarray(prefix, prefix + 1389);
+        const alias = storage.subarray(prefix, prefix + 1389);
+        transferManifestFrame.copy(view);
+        const initial = captureTransferManifestFrame(view);
+        let state = 0;
+        try {
+          for (const region of [...order,...order.slice().reverse()]) {
+            assert.ok(schedule363Transitions < 576, 'v363 extra transition budget');
+            const index = region * 2;
+            const [offset, bit] = lattice359Bits[index];
+            alias[offset] ^= 1 << bit;
+            state ^= 1 << index;
+            assert.deepEqual(view, confluence360Expected(state));
+            if (state !== 0) {
+              let first = 0;
+              while ((state & (3 << (first * 2))) === 0) first += 1;
+              assert.throws(() => captureTransferManifestFrame(view), manifestRegionReasons[first]);
+              schedule363Denied += 1;
+              schedule363Regions[first] += 1;
+            } else {
+              const restored = captureTransferManifestFrame(view);
+              assert.deepEqual(restored, manifestFrameReceipt);
+              assert.notEqual(restored, initial);
+              assert.equal(Object.isFrozen(restored), true);
+              schedule363Accepted += 1;
+            }
+            assert.deepEqual(initial, manifestFrameReceipt);
+            assert.equal(Object.isFrozen(initial), true);
+            schedule363Receipts += 1;
+            assert.ok(storage.subarray(0, prefix).every(byte => byte === 0xa5));
+            assert.ok(storage.subarray(prefix + 1389).every(byte => byte === 0xa5));
+            schedule363Transitions += 1;
+            schedule363OffsetCounts[slot] += 1;
+          }
+          assert.equal(state, 0);
+          assert.deepEqual(view, transferManifestFrame);
+        } finally { transferManifestFrame.copy(view); }
+      }
+    }
+    assert.equal(schedule363Seen.size, 72);
+    assert.equal(schedule363Transitions, 576);
+    assert.equal(schedule363Denied, 504);
+    assert.equal(schedule363Accepted, 72);
+    assert.equal(schedule363Receipts, 576);
+    assert.deepEqual(schedule363Regions, [288,120,60,36]);
+    assert.deepEqual(schedule363OffsetCounts, [192,192,192]);
+    assert.deepEqual(captureTransferManifestFrame(transferManifestFrame), manifestFrameReceipt);
+    assert.deepEqual(compileTransferManifest(transferChainSamples), transferManifestReceipt);
+    assert.deepEqual(serializedReplay, originalReplaySnapshot);
+    console.log('RESOURCE-REPLAY-MANIFEST-SCHEDULE v363 records=26880 bytes=188160' +
+      ' paths=72 transitions=576 denied=504 accepted=72 receipts=576 offsets=3' +
+      ' sha256=39f498e1f207a748e289e162e5d7aca0875650f14505c12f892246b9606743b3');
+
 
 
 
