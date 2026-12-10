@@ -365,5 +365,109 @@ export function runDualTimeWitness373(){
   }finally{for(const dir of dirs)rmSync(dir,{recursive:true,force:true});}
   assert.deepEqual([published,custodyDenied,interrupted],[2,12,1]);
   console.log('RESOURCE-REPLAY-TEMPORAL-CUSTODY v374 published=2 denied=12 interrupted=1 custodians=2 authorization=DENY');
+  // v375: custody succession is tied to actual v374 receipts and v373 journals.
+  // Historical receipts are replayed under the roster that originally issued them.
+  const S=(kind,v)=>Buffer.from('PALACO-TEMPORAL-CUSTODIAN-SUCCESSION-v375\0'+kind+'\0'+JSON.stringify(v));
+  const successorPairs=Array.from({length:3},()=>[0,1].map(()=>generateKeyPairSync('ed25519')));
+  const floorKey=generateKeyPairSync('ed25519'),floorId=der(floorKey.publicKey);
+  const reserved=[...rosters.flat(),...clockIds,...anchorIds,registryId,floorId];
+  const allIds=[...reserved,...custodyIds,...successorPairs.flat().map(k=>der(k.publicKey))];
+  assert.equal(new Set(allIds).size,20);
+  const receiptHashes=rs=>rs.map(b=>sha(b));
+  const initial375={epoch:0,generation:1,head:second.head,roster:custodyIds.slice(),revoked:[],
+    rotation:sha(S('root',[session,second.head,receiptHashes(second.receipts),custodyIds,floorId])),
+    receipts:receiptHashes(second.receipts),bundles:nextBundles};
+  const rotationBody=(s,next)=>[session,s.epoch,s.generation,s.head,s.rotation,s.receipts,s.roster,s.revoked,next,floorId];
+  const publicationBody=(s,next,rotation,bs)=>[session,s.generation+1,s.head,rotation,last.head,next,
+    bs.map(b=>[b.floor.count,b.floor.head,b.floor.registry,sha(b.bytes),b.proof])];
+  const receiptBody=(head,rotation,c,k)=>S('receipt',[session,head,rotation,c,k]);
+  function propose375(s,oldKeys,newKeys,bs){
+    const next=newKeys.map(k=>der(k.publicKey)),body=rotationBody(s,next);
+    const out=oldKeys.map(k=>sig(k.privateKey,S('outgoing',body))),inc=newKeys.map(k=>sig(k.privateKey,S('incoming',body)));
+    const rotation=sha(S('rotation',[body,out,inc]));
+    const pub=publicationBody(s,next,rotation,bs),att=anchors.map(k=>sig(k.privateKey,S('publication',pub)));
+    const head=sha(S('head',[pub,att]));
+    return [next,out,inc,pub,att,newKeys.map((k,c)=>sig(k.privateKey,receiptBody(head,rotation,c,next[c])))];
+  }
+  function advance375(s,r,bs){
+    if(!Array.isArray(r)||r.length!==6||!Array.isArray(r[0])||r[0].length!==2)throw Error('succession shape');
+    const [next,out,inc,pub,att,receipts]=r;next.forEach(key);
+    if(s.epoch>=8||new Set(next).size!==2||next.some(k=>[...reserved,...s.roster,...s.revoked].includes(k)))throw Error('custodian policy');
+    const body=rotationBody(s,next);
+    for(const [role,keys,proofs] of [['outgoing',s.roster,out],['incoming',next,inc]]){
+      if(!Array.isArray(proofs)||proofs.length!==2||!keys.every((k,c)=>ok(k,S(role,body),proofs[c])))throw Error('succession proof');
+    }
+    const rotation=sha(S('rotation',[body,out,inc]));
+    if(JSON.stringify(pub)!==JSON.stringify(publicationBody(s,next,rotation,bs)))throw Error('publication continuity');
+    if(!Array.isArray(att)||att.length!==2||!anchorIds.every((k,c)=>ok(k,S('publication',pub),att[c])))throw Error('publication attestation');
+    const head=sha(S('head',[pub,att]));
+    if(!Array.isArray(receipts)||receipts.length!==2||!next.every((k,c)=>ok(k,receiptBody(head,rotation,c,k),receipts[c])))throw Error('successor receipt');
+    const result=reconcile(...bs,bs.map(b=>b.floor));
+    for(let c=0;c<2;c++){
+      const before=JSON.parse(s.bundles[c].bytes),after=JSON.parse(bs[c].bytes);
+      if(after.length<=before.length||JSON.stringify(after.slice(0,before.length))!==JSON.stringify(before))throw Error('journal continuity');
+    }
+    return {epoch:s.epoch+1,generation:s.generation+1,head,rotation,roster:next.slice(),revoked:[...s.revoked,...s.roster],
+      receipts:receipts.map((proof,c)=>sha(S('receipt-record',[head,rotation,c,next[c],proof]))),bundles:bs,result};
+  }
+  const states375=[initial375],records375=[],bundleHistory375=[];
+  let events375=extended.slice(),priorKeys375=custodians;
+  for(let i=0;i<2;i++){
+    const d=sha(Buffer.from('v375 additional evidence '+i)),p=pairs[2].map(k=>sig(k.privateKey,g.audit(last,d)));
+    events375.push(['proof',2,last.head,commit(2,d,p)]);
+    const bs=[0,1].map(c=>build(c,events375)),r=propose375(states375.at(-1),priorKeys375,successorPairs[i],bs);
+    records375.push(r);bundleHistory375.push(bs);states375.push(advance375(states375.at(-1),r,bs));priorKeys375=successorPairs[i];
+    assert.equal(states375.at(-1).result.historical(2,d,p),'HISTORICAL_ONLY');
+  }
+  const checkpoint375=s=>S('checkpoint',[session,s.epoch,s.generation,s.head,s.rotation,s.roster,s.revoked,s.receipts,floorId]);
+  const pin375=s=>Object.freeze({epoch:s.epoch,head:s.head,rotation:s.rotation});
+  const floor375=states375.map(pin375),signed375=states375.map(s=>sig(floorKey.privateKey,checkpoint375(s)));
+  const archive375=states375.map((_,i)=>Buffer.from(JSON.stringify(records375.slice(0,i))));
+  function replay375(bytes,history,pin,proof,baseline=second.receipts){
+    if(!Buffer.isBuffer(bytes)||bytes.length<1||bytes.length>65536)throw Error('succession archive size');
+    let records;try{records=JSON.parse(bytes.toString('utf8'));}catch{throw Error('succession archive syntax');}
+    if(!Array.isArray(records)||records.length>8||!bytes.equals(Buffer.from(JSON.stringify(records))))throw Error('succession archive canonical');
+    if(records.length!==history.length)throw Error('succession archive count');
+    // Reverify original receipts against the separately fixed v374 publication.
+    restore(baseline,nextBundles,pins[1]);
+    if(JSON.stringify(receiptHashes(baseline))!==JSON.stringify(initial375.receipts))throw Error('historical receipt binding');
+    let s=initial375;for(let i=0;i<records.length;i++)s=advance375(s,records[i],history[i]);
+    if(s.epoch!==pin.epoch||s.head!==pin.head||s.rotation!==pin.rotation)throw Error('succession floor');
+    if(!ok(floorId,checkpoint375(s),proof))throw Error('succession checkpoint');
+    return Object.freeze({epoch:s.epoch,head:s.head,revoked:Object.freeze(s.revoked.map(fp)),authorization:'DENY'});
+  }
+  let accepted375=0,denied375=0;
+  const reject375=(fn,reason)=>{assert.throws(fn,reason);denied375++;};
+  for(let i=0;i<3;i++){
+    const recovered=replay375(archive375[i],bundleHistory375.slice(0,i),floor375[i],signed375[i]);
+    assert.equal(recovered.authorization,'DENY');assert.equal(recovered.epoch,i);
+    assert.deepEqual(recovered.revoked,states375[i].revoked.map(fp));accepted375++;
+  }
+  const s=states375[2],bs=bundleHistory375[1],r=records375[1];
+  for(let i=0;i<2;i++)reject375(()=>replay375(archive375[i],bundleHistory375.slice(0,i),floor375[2],signed375[i]),/succession floor/);
+  reject375(()=>replay375(archive375[2],bundleHistory375,floor375[2],signed375[1]),/succession checkpoint/);
+  reject375(()=>replay375(archive375[2],bundleHistory375,floor375[2],signed375[2],first.receipts),/publication floor/);
+  reject375(()=>replay375(archive375[2],bundleHistory375,floor375[2],signed375[2],second.receipts.slice().reverse()),/custody shape/);
+  reject375(()=>advance375(states375[1],records375[0],bundleHistory375[0]),/custodian policy/);
+  reject375(()=>advance375(s,propose375(s,successorPairs[1],custodians,bs),bs),/custodian policy/);
+  reject375(()=>advance375(s,propose375(s,successorPairs[1],successorPairs[0],bs),bs),/custodian policy/);
+  const wrongOut=propose375(states375[1],custodians,successorPairs[1],bs);
+  reject375(()=>advance375(states375[1],wrongOut,bs),/succession proof/);
+  const wrongIn=structuredClone(r);wrongIn[2][1]=wrongIn[2][0];
+  reject375(()=>advance375(states375[1],wrongIn,bs),/succession proof/);
+  const wrongReceipt=structuredClone(r);wrongReceipt[5][0]=sig(custodians[0].privateKey,receiptBody(s.head,s.rotation,0,s.roster[0]));
+  reject375(()=>advance375(states375[1],wrongReceipt,bs),/successor receipt/);
+  const wrongPub=structuredClone(r);wrongPub[4][1]='00'.repeat(64);
+  reject375(()=>advance375(states375[1],wrongPub,bs),/publication attestation/);
+  reject375(()=>advance375(states375[1],r,bundleHistory375[0]),/publication continuity/);
+  const forkEvents=structuredClone(events375);forkEvents[0][3]=fork[0][3];
+  const forkBs=[0,1].map(c=>build(c,forkEvents));
+  reject375(()=>advance375(states375[1],propose375(states375[1],successorPairs[0],successorPairs[1],forkBs),forkBs),/journal continuity/);
+  reject375(()=>replay375(Buffer.concat([archive375[2],Buffer.from(' ')]),bundleHistory375,floor375[2],signed375[2]),/succession archive canonical/);
+  reject375(()=>replay375(Buffer.alloc(65537),bundleHistory375,floor375[2],signed375[2]),/succession archive size/);
+  reject375(()=>replay375(archive375[2].subarray(0,-1),bundleHistory375,floor375[2],signed375[2]),/succession archive syntax/);
+  reject375(()=>replay375(archive375[2],bundleHistory375.slice(0,1),floor375[2],signed375[2]),/succession archive count/);
+  assert.deepEqual([accepted375,denied375,s.revoked.length],[3,18,4]);
+  console.log('RESOURCE-REPLAY-CUSTODIAN-SUCCESSION v375 accepted=3 denied=18 rotations=2 revoked=4 authorization=DENY');
 }
 if(process.argv[1]===fileURLToPath(import.meta.url)){runWitnessRotation371();runHistoricalChronology372();runDualTimeWitness373();}
