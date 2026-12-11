@@ -6,7 +6,7 @@ import { constants, mkdtempSync, openSync, closeSync, fstatSync, readSync, write
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { readFileSync, lstatSync } from 'node:fs';
 const sha=b=>createHash('sha256').update(b).digest('hex');
 const enc=(kind,value)=>Buffer.from('PALACO-WITNESS-ROTATION-v371\0'+kind+'\0'+JSON.stringify(value));
 const der=k=>k.export({type:'spki',format:'der'}).toString('hex');
@@ -598,6 +598,62 @@ export function runDualTimeWitness373(){
   deny378([...chain378,chain378[0]],pin378,proofs378,/v378 floor/);
   assert.deepEqual([positive378,negative378],[3,11]);
   console.log('RESOURCE-REPLAY-RECOVERY-ROOT v378 recovered=3 denied=11 rotations=2 retired=4 authorization=DENY');
+  // v379: separate receipt custody and mandatory external checkpoint admission.
+  const custody379=[0,1].map(()=>generateKeyPairSync('ed25519'));
+  const keys379=custody379.map(k=>der(k.publicKey));
+  const scope379=sha(capsulePin377(trust377));
+  const logs379=[[],[]],pins379=[],snapshots379=[];
+  let previous379=[null,null];
+  for(let i=0;i<3;i++){
+    const body=[scope379,i,heads378[i],previous379];
+    const entries=custody379.map((k,c)=>[body,sig(k.privateKey,custodyMessage379(c,body))]);
+    for(let c=0;c<2;c++)logs379[c].push(entries[c]);
+    previous379=entries.map(custodyHead379);
+    pins379.push({scope:scope379,generation:i,head:heads378[i],receipts:previous379,keys:keys379});
+    snapshots379.push(logs379.map(log=>Buffer.from(JSON.stringify(log))));
+  }
+  const dirs379=[0,1].map(()=>mkdtempSync(join(tmpdir(),'palaco-root-custody-v379-')));
+  function store379(c,bytes,interrupt=false){const dir=dirs379[c],stage=join(dir,'stage');const fd=openSync(stage,'wx',0o600);
+    try{writeFileSync(fd,bytes);fsyncSync(fd);}finally{closeSync(fd);}
+    if(!interrupt){renameSync(stage,join(dir,'receipts'));syncDir(dir);}}
+  const cold379=(chain,pin,proofs)=>{const child=spawnSync(process.execPath,[fileURLToPath(import.meta.url),'--cold-v379'],{input:JSON.stringify([capsule377.toString('hex'),trust377,chain,pin,proofs,dirs379]),encoding:'utf8',timeout:10000,maxBuffer:1048576});if(child.error)throw child.error;if(child.status!==0)throw Error(child.stderr);return JSON.parse(child.stdout);};
+  let accepted379=0,denied379=0,interrupted379=0;
+  const reject379=(fn,reason)=>{assert.throws(fn,reason);denied379++;};
+  try{
+    for(let i=0;i<3;i++){
+      const p=pins379[i],proofs=attest378({generation:i,head:p.head},pairs378[i]);
+      store379(0,snapshots379[i][0]);
+      if(i){reject379(()=>cold379(chain378.slice(0,i),p,proofs),/v379 receipt count/);
+        store379(1,snapshots379[i][1],true);reject379(()=>cold379(chain378.slice(0,i),p,proofs),/v379 uncertain custody/);interrupted379++;
+        unlinkSync(join(dirs379[1],'stage'));syncDir(dirs379[1]);}
+      store379(1,snapshots379[i][1]);
+      const restored=cold379(chain378.slice(0,i),p,proofs);
+      assert.deepEqual(restored,{...expected377,generation:i,retiredRecovery:ids378.slice(0,i).flat().map(fp),custody:'VERIFIED'});accepted379++;
+    }
+    const p=pins379[2],proofs=proofs378;
+    reject379(()=>cold379(chain378.slice(0,1),p,proofs),/v379 floor/);
+    reject379(()=>cold379(chain378,{...p,scope:'00'.repeat(32)},proofs),/v379 scope/);
+    reject379(()=>cold379(chain378,{...p,keys:[keys379[0],keys379[0]]},proofs),/v379 key separation/);
+    reject379(()=>cold379(chain378,{...p,keys:[keys379[0],ids378[2][0]]},proofs),/v379 key separation/);
+    reject379(()=>cold379(chain378,p,attest378(pin378,recoveryKeys)),/v378 active quorum/);
+    for(let c=0;c<2;c++)store379(c,snapshots379[1][c]);
+    reject379(()=>cold379(chain378,p,proofs),/v379 receipt count/);
+    for(let c=0;c<2;c++)store379(c,snapshots379[2][c]);
+    store379(1,snapshots379[2][0]);reject379(()=>cold379(chain378,p,proofs),/v379 receipt proof/);
+    const bad=JSON.parse(snapshots379[2][1]);bad[2][1]='00'.repeat(64);
+    store379(1,Buffer.from(JSON.stringify(bad)));reject379(()=>cold379(chain378,p,proofs),/v379 receipt proof/);
+    store379(1,Buffer.concat([snapshots379[2][1],Buffer.from(' ')]));reject379(()=>cold379(chain378,p,proofs),/v379 receipt canonical/);
+    store379(1,snapshots379[2][1]);reject379(()=>cold379(chain378,{...p,receipts:['00'.repeat(32),p.receipts[1]]},proofs),/v379 receipt floor/);
+    unlinkSync(join(dirs379[1],'receipts'));syncDir(dirs379[1]);reject379(()=>cold379(chain378,p,proofs),/ENOENT/);
+    store379(1,snapshots379[2][1]);
+    const fork=logs379.map(log=>structuredClone(log));const body=[scope379,2,'00'.repeat(32),pins379[1].receipts];
+    for(let c=0;c<2;c++){fork[c][2]=[body,sig(custody379[c].privateKey,custodyMessage379(c,body))];store379(c,Buffer.from(JSON.stringify(fork[c])));}
+    reject379(()=>cold379(chain378,p,proofs),/v379 receipt binding/);
+    for(let c=0;c<2;c++)store379(c,snapshots379[2][c]);
+    assert.deepEqual(cold379(chain378,p,proofs),{...expected377,generation:2,retiredRecovery:ids378.slice(0,2).flat().map(fp),custody:'VERIFIED'});accepted379++;
+  }finally{for(const dir of dirs379)rmSync(dir,{recursive:true,force:true});}
+  assert.deepEqual([accepted379,denied379,interrupted379],[4,16,2]);
+  console.log('RESOURCE-REPLAY-ROOT-CUSTODY v379 accepted=4 denied=16 interrupted=2 authorization=DENY');
 }
 const capsulePin377=t=>Buffer.from('PALACO-COLD-CAPSULE-PIN-v377\0'+JSON.stringify([t.session,t.initial,t.registryId,t.clockIds,t.anchorIds,t.custodyIds,t.floorId,t.recoveryIds,t.registry,t.baseline,t.epoch,t.head,t.rotation,t.digest]));
 // v377: public-key-only cold recovery. The trust configuration is not read from the capsule.
@@ -685,4 +741,39 @@ function recoverRoots378(bytes,t,chain,pin,proofs){
   check(quorum(active,R('active',[scope,pin.generation,head,t.digest]),proofs),'active quorum');
   return {...recovered,generation:pin.generation,retiredRecovery:retired.map(fp)};
 }
-if(process.argv[1]===fileURLToPath(import.meta.url)){if(process.argv[2]==='--cold-v378'){const [b,t,c,p,s]=JSON.parse(readFileSync(0,'utf8'));console.log(JSON.stringify(recoverRoots378(Buffer.from(b,'hex'),t,c,p,s)));}else if(process.argv[2]==='--cold-v377'){const [b,t]=JSON.parse(readFileSync(0,'utf8'));console.log(JSON.stringify(recoverCapsule377(Buffer.from(b,'hex'),t)));}else{runWitnessRotation371();runHistoricalChronology372();runDualTimeWitness373();}}
+// Review-only mandatory custody gate. The supplied pin must come from trusted storage,
+// never from either candidate receipt journal. No authorization is granted here.
+const custodyMessage379=(c,b)=>Buffer.from('PALACO-ROOT-CUSTODY-v379\0receipt\0'+JSON.stringify([c,b]));
+const custodyHead379=r=>sha(Buffer.from('PALACO-ROOT-CUSTODY-v379\0head\0'+JSON.stringify(r)));
+function readCustody379(dir){
+  try{lstatSync(join(dir,'stage'));throw Error('v379 uncertain custody');}catch(e){if(e.code!=='ENOENT')throw e;}
+  const fd=openSync(join(dir,'receipts'),constants.O_RDONLY|constants.O_NOFOLLOW|constants.O_NONBLOCK);
+  try{const st=fstatSync(fd);if(!st.isFile()||st.size<1||st.size>32768)throw Error('v379 receipt size');
+    const b=Buffer.alloc(st.size);let at=0;while(at<b.length){const n=readSync(fd,b,at,b.length-at,null);if(!n)throw Error('v379 receipt truncated');at+=n;}
+    if(readSync(fd,Buffer.alloc(1),0,1,null)!==0)throw Error('v379 receipt growth');return b;
+  }finally{closeSync(fd);}
+}
+function admitCustody379(bytes,t,chain,pin,proofs,dirs){
+  const check=(v,m)=>{if(!v)throw Error('v379 '+m);};
+  const scope=sha(capsulePin377(t));
+  check(pin&&pin.scope===scope,'scope');
+  check(Array.isArray(chain)&&chain.length<=8&&pin.generation===chain.length&&hex(pin.head,64),'floor');
+  check(Array.isArray(pin.keys)&&pin.keys.length===2&&new Set(pin.keys).size===2,'key separation');
+  const recovered=recoverRoots378(bytes,t,chain,{generation:pin.generation,head:pin.head},proofs);
+  const a=JSON.parse(bytes),reserved=[...t.initial,t.registryId,...t.clockIds,...t.anchorIds,...t.custodyIds,t.floorId,...t.recoveryIds,...a[0].flatMap(r=>r[0]),...a[4].flatMap(r=>r[0]),...chain.flatMap(r=>r[0])];
+  check(pin.keys.every(k=>!reserved.includes(k)),'key separation');pin.keys.forEach(key);
+  check(Array.isArray(pin.receipts)&&pin.receipts.length===2&&pin.receipts.every(h=>hex(h,64)),'receipt floor');
+  check(Array.isArray(dirs)&&dirs.length===2&&dirs[0]!==dirs[1],'custody directories');
+  const logs=dirs.map(dir=>{const b=readCustody379(dir),r=JSON.parse(b);check(Array.isArray(r)&&b.equals(Buffer.from(JSON.stringify(r))),'receipt canonical');check(r.length===pin.generation+1,'receipt count');return r;});
+  const R=(kind,value)=>Buffer.from('PALACO-RECOVERY-ROOT-v378\0'+kind+'\0'+JSON.stringify(value));
+  let active=t.recoveryIds.slice(),retired=[],head=sha(R('root',[scope,active])),previous=[null,null];
+  for(let i=0;i<=pin.generation;i++){
+    if(i){const r=chain[i-1],body=[scope,i-1,head,active,retired,r[0]];head=sha(R('entry',[body,r]));retired=[...retired,...active];active=r[0];}
+    const body=[scope,i,head,previous],entries=logs.map(log=>log[i]);
+    for(let c=0;c<2;c++){const r=entries[c];check(Array.isArray(r)&&r.length===2&&JSON.stringify(r[0])===JSON.stringify(body),'receipt binding');check(ok(pin.keys[c],custodyMessage379(c,body),r[1]),'receipt proof');}
+    previous=entries.map(custodyHead379);
+  }
+  check(head===pin.head&&JSON.stringify(previous)===JSON.stringify(pin.receipts),'receipt floor');
+  return {...recovered,custody:'VERIFIED'};
+}
+if(process.argv[1]===fileURLToPath(import.meta.url)){if(process.argv[2]==='--cold-v379'){const [b,t,c,p,s,d]=JSON.parse(readFileSync(0,'utf8'));console.log(JSON.stringify(admitCustody379(Buffer.from(b,'hex'),t,c,p,s,d)));}else if(process.argv[2]==='--cold-v378'){const [b,t,c,p,s]=JSON.parse(readFileSync(0,'utf8'));console.log(JSON.stringify(recoverRoots378(Buffer.from(b,'hex'),t,c,p,s)));}else if(process.argv[2]==='--cold-v377'){const [b,t]=JSON.parse(readFileSync(0,'utf8'));console.log(JSON.stringify(recoverCapsule377(Buffer.from(b,'hex'),t)));}else{runWitnessRotation371();runHistoricalChronology372();runDualTimeWitness373();}}
