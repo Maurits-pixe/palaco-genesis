@@ -14,6 +14,18 @@ namespace Palaco.WindowsTpm {
             NameHex = BitConverter.ToString(name).Replace("-", "").ToLowerInvariant();
         }
     }
+    // Unattested local TBS observation, not an independent monotonic pin.
+    public sealed class CounterValueObservation {
+        public readonly CounterPublicObservation PublicArea;
+        public readonly string CounterDecimal;
+        public bool AntiRollbackVerified { get { return false; } }
+        public bool RuntimeAuthorized { get { return false; } }
+        public bool FreshnessVerified { get { return false; } }
+        internal CounterValueObservation(CounterPublicObservation area, ulong value) {
+            PublicArea = area;
+            CounterDecimal = value.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        }
+    }
     public static class CounterPublicReader {
         private const int MaxResponseBytes = 4096;
         public static byte[] BuildReadPublic(uint index) {
@@ -55,9 +67,59 @@ namespace Palaco.WindowsTpm {
             }
             return new CounterPublicObservation(expectedIndex, attributes, calculatedName);
         }
-        // Only NV_ReadPublic is exposed. No arbitrary command submission.
+        // Exact read-only operation builders; native submission stays private.
         public static CounterPublicObservation Read(uint index, byte[] expectedName) {
             byte[] command = BuildReadPublic(index); ValidateName(expectedName);
+            return ParseReadPublic(SubmitReadOnly(command), index, expectedName);
+        }
+
+        public static byte[] BuildEmptyAuthorizationRead(CounterPublicObservation area) {
+            if (area == null) throw new ArgumentException("PUBLIC_COUNTER_REQUIRED");
+            ValidateIndex(area.NvIndex);
+            // AUTHREAD + NO_DA + WRITTEN; reject READLOCKED.
+            // NO_DA avoids DA lockout impact if the empty password is not accepted.
+            const uint required = 0x22040000;
+            if ((area.Attributes & required) != required ||
+                (area.Attributes & 0x10000000) != 0)
+                throw new ArgumentException("EMPTY_AUTH_READ_CONFIGURATION_REQUIRED");
+            byte[] command = new byte[35];
+            command[0] = 0x80; command[1] = 0x02;
+            Put32(command, 2, 35); Put32(command, 6, 0x0000014e);
+            Put32(command, 10, area.NvIndex); Put32(command, 14, area.NvIndex);
+            Put32(command, 18, 9); Put32(command, 22, 0x40000009);
+            // Empty TPM_RS_PW nonce/auth; read eight bytes at offset zero.
+            command[32] = 8;
+            return command;
+        }
+
+        public static ulong ParseEmptyAuthorizationRead(byte[] response) {
+            if (response == null || response.Length != 29)
+                throw new ArgumentException("INVALID_COUNTER_RESPONSE_SIZE");
+            if (U16(response, 0) != 0x8002 || U32(response, 2) != 29 ||
+                U32(response, 6) != 0 || U32(response, 10) != 10 ||
+                U16(response, 14) != 8)
+                throw new ArgumentException("INVALID_COUNTER_RESPONSE");
+            // Password-session response: empty nonce/HMAC and continueSession set.
+            if (U16(response, 24) != 0 || response[26] != 1 || U16(response, 27) != 0)
+                throw new ArgumentException("INVALID_PASSWORD_RESPONSE_SESSION");
+            ulong value = 0;
+            for (int i = 16; i < 24; i++) value = (value << 8) | response[i];
+            return value;
+        }
+
+        public static CounterValueObservation ReadEmptyAuthorizationCounter(
+            uint index, byte[] expectedName) {
+            CounterPublicObservation before = Read(index, expectedName);
+            byte[] command = BuildEmptyAuthorizationRead(before);
+            ulong value = ParseEmptyAuthorizationRead(SubmitReadOnly(command));
+            CounterPublicObservation after = Read(index, expectedName);
+            if (before.NameHex != after.NameHex)
+                throw new InvalidOperationException("PUBLIC_AREA_CHANGED");
+            // Bracketing does not make the three TPM calls an atomic transaction.
+            return new CounterValueObservation(after, value);
+        }
+
+        private static byte[] SubmitReadOnly(byte[] command) {
             if (Environment.OSVersion.Platform != PlatformID.Win32NT)
                 throw new PlatformNotSupportedException("WINDOWS_REQUIRED");
             ContextParameters parameters = new ContextParameters { Version = 2, Flags = 4 };
@@ -72,7 +134,7 @@ namespace Palaco.WindowsTpm {
                     throw new InvalidOperationException("TBS_READ_FAILED_" + status.ToString("x8"));
                 byte[] exact = new byte[(int)responseSize];
                 Array.Copy(response, exact, exact.Length);
-                return ParseReadPublic(exact, index, expectedName);
+                return exact;
             } finally { Tbsip_Context_Close(context); }
         }
         private static void ValidateIndex(uint index) {
