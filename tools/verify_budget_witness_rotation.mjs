@@ -567,6 +567,37 @@ export function runDualTimeWitness373(){
   reject377(capsule377,{...trust377,recoveryProofs:trust377.recoveryProofs.slice().reverse()},/v377 recovery quorum/);
   assert.deepEqual(cold377(capsule377,trust377),expected377);assert.equal(denied377,11);
   console.log('RESOURCE-REPLAY-COLD-CAPSULE v377 recovered=2 denied=11 authorization=DENY');
+  // v378: rotate recovery roots without rewriting the historical capsule.
+  const R=(kind,value)=>Buffer.from('PALACO-RECOVERY-ROOT-v378\0'+kind+'\0'+JSON.stringify(value));
+  const rootScope=sha(capsulePin377(trust377));
+  const root0=sha(R('root',[rootScope,recoveryIds]));
+  const newPairs=Array.from({length:3},()=>[0,1].map(()=>generateKeyPairSync('ed25519')));
+  const ids378=[recoveryIds,...newPairs.map(ps=>ps.map(k=>der(k.publicKey)))];
+  const pairs378=[recoveryKeys,...newPairs];
+  const chain378=[],heads378=[root0];let revoked378=[];
+  for(let i=0;i<2;i++){
+    const body=[rootScope,i,heads378[i],ids378[i],revoked378,ids378[i+1]];
+    const r=[ids378[i+1],pairs378[i].map(k=>sig(k.privateKey,R('outgoing',body))),pairs378[i+1].map(k=>sig(k.privateKey,R('incoming',body)))];
+    chain378.push(r);heads378.push(sha(R('entry',[body,r])));revoked378=[...revoked378,...ids378[i]];
+  }
+  const pin378={generation:2,head:heads378[2]};
+  const attest378=(pin,keys)=>keys.map(k=>sig(k.privateKey,R('active',[rootScope,pin.generation,pin.head,trust377.digest])));
+  const proofs378=attest378(pin378,pairs378[2]);
+  const cold378=(chain,pin,proofs)=>{const child=spawnSync(process.execPath,[fileURLToPath(import.meta.url),'--cold-v378'],{input:JSON.stringify([capsule377.toString('hex'),trust377,chain,pin,proofs]),encoding:'utf8',timeout:10000,maxBuffer:1048576});if(child.error)throw child.error;if(child.status!==0)throw Error(child.stderr);return JSON.parse(child.stdout);};
+  let positive378=0,negative378=0;
+  const deny378=(chain,pin,proofs,reason)=>{assert.throws(()=>cold378(chain,pin,proofs),reason);negative378++;};
+  for(let i=0;i<3;i++){const pin={generation:i,head:heads378[i]},r=cold378(chain378.slice(0,i),pin,attest378(pin,pairs378[i]));assert.deepEqual(r,{...expected377,generation:i,retiredRecovery:ids378.slice(0,i).flat().map(fp)});positive378++;}
+  deny378(chain378.slice(0,1),pin378,proofs378,/v378 floor/);
+  deny378(chain378,{...pin378,head:root0},proofs378,/v378 floor/);
+  deny378(chain378,pin378,attest378(pin378,recoveryKeys),/v378 active quorum/);
+  deny378(chain378,pin378,attest378(pin378,pairs378[1]),/v378 active quorum/);
+  deny378(chain378,pin378,[proofs378[0]],/v378 active quorum/);
+  deny378(chain378,pin378,[proofs378[0],proofs378[0]],/v378 active quorum/);
+  const bad378=structuredClone(chain378);bad378[1][1][0]='00'.repeat(64);deny378(bad378,pin378,proofs378,/v378 rotation proof/);
+  for(const next of [recoveryIds,[ids378[3][0],ids378[3][0]],[custodyIds[0],ids378[3][1]]]){const bad=structuredClone(chain378);bad[1][0]=next;deny378(bad,pin378,proofs378,/v378 rotation policy/);}
+  deny378([...chain378,chain378[0]],pin378,proofs378,/v378 floor/);
+  assert.deepEqual([positive378,negative378],[3,11]);
+  console.log('RESOURCE-REPLAY-RECOVERY-ROOT v378 recovered=3 denied=11 rotations=2 retired=4 authorization=DENY');
 }
 const capsulePin377=t=>Buffer.from('PALACO-COLD-CAPSULE-PIN-v377\0'+JSON.stringify([t.session,t.initial,t.registryId,t.clockIds,t.anchorIds,t.custodyIds,t.floorId,t.recoveryIds,t.registry,t.baseline,t.epoch,t.head,t.rotation,t.digest]));
 // v377: public-key-only cold recovery. The trust configuration is not read from the capsule.
@@ -632,4 +663,26 @@ function recoverCapsule377(bytes,t){
   check(s.head===t.head&&s.rotation===t.rotation&&ok(floorId,S('checkpoint',[session,s.epoch,s.generation,s.head,s.rotation,s.roster,s.revoked,s.receipts,floorId]),finalProof),'final checkpoint');
   return {epoch:s.epoch,head:s.head,revoked:s.revoked.map(fp),registry:registry.head,authorization:'DENY',decision:'QUARANTINE'};
 }
-if(process.argv[1]===fileURLToPath(import.meta.url)){if(process.argv[2]==='--cold-v377'){const [b,t]=JSON.parse(readFileSync(0,'utf8'));console.log(JSON.stringify(recoverCapsule377(Buffer.from(b,'hex'),t)));}else{runWitnessRotation371();runHistoricalChronology372();runDualTimeWitness373();}}
+// Review-only root succession; the caller must pin both the initial trust and current root head.
+function recoverRoots378(bytes,t,chain,pin,proofs){
+  const check=(v,m)=>{if(!v)throw Error('v378 '+m);};
+  const R=(kind,value)=>Buffer.from('PALACO-RECOVERY-ROOT-v378\0'+kind+'\0'+JSON.stringify(value));
+  const recovered=recoverCapsule377(bytes,t),scope=sha(capsulePin377(t));
+  const a=JSON.parse(bytes);
+  const reserved=[...t.initial,t.registryId,...t.clockIds,...t.anchorIds,...t.custodyIds,t.floorId,...a[0].flatMap(r=>r[0]),...a[4].flatMap(r=>r[0])];
+  const quorum=(ks,b,ps)=>Array.isArray(ps)&&ps.length===2&&ks.every((k,c)=>ok(k,b,ps[c]));
+  check(Array.isArray(chain)&&chain.length<=8&&pin&&Number.isInteger(pin.generation)&&pin.generation===chain.length&&hex(pin.head,64),'floor');
+  let active=t.recoveryIds.slice(),retired=[],head=sha(R('root',[scope,active]));
+  for(let i=0;i<chain.length;i++){
+    const r=chain[i];check(Array.isArray(r)&&r.length===3&&Array.isArray(r[0])&&r[0].length===2,'rotation shape');
+    const [next,out,inc]=r;next.forEach(key);
+    check(new Set(next).size===2&&next.every(k=>![...reserved,...active,...retired].includes(k)),'rotation policy');
+    const body=[scope,i,head,active,retired,next];
+    check(quorum(active,R('outgoing',body),out)&&quorum(next,R('incoming',body),inc),'rotation proof');
+    head=sha(R('entry',[body,r]));retired=[...retired,...active];active=next.slice();
+  }
+  check(head===pin.head,'floor');
+  check(quorum(active,R('active',[scope,pin.generation,head,t.digest]),proofs),'active quorum');
+  return {...recovered,generation:pin.generation,retiredRecovery:retired.map(fp)};
+}
+if(process.argv[1]===fileURLToPath(import.meta.url)){if(process.argv[2]==='--cold-v378'){const [b,t,c,p,s]=JSON.parse(readFileSync(0,'utf8'));console.log(JSON.stringify(recoverRoots378(Buffer.from(b,'hex'),t,c,p,s)));}else if(process.argv[2]==='--cold-v377'){const [b,t]=JSON.parse(readFileSync(0,'utf8'));console.log(JSON.stringify(recoverCapsule377(Buffer.from(b,'hex'),t)));}else{runWitnessRotation371();runHistoricalChronology372();runDualTimeWitness373();}}
