@@ -469,5 +469,81 @@ export function runDualTimeWitness373(){
   reject375(()=>replay375(archive375[2],bundleHistory375.slice(0,1),floor375[2],signed375[2]),/succession archive count/);
   assert.deepEqual([accepted375,denied375,s.revoked.length],[3,18,4]);
   console.log('RESOURCE-REPLAY-CUSTODIAN-SUCCESSION v375 accepted=3 denied=18 rotations=2 revoked=4 authorization=DENY');
+  // v376: complete byte archive, dual local custody and separate recovery quorum.
+  const Q=(kind,v)=>Buffer.from('PALACO-CUSTODY-RECOVERY-v376\0'+kind+'\0'+JSON.stringify(v));
+  const recoveryKeys=[0,1].map(()=>generateKeyPairSync('ed25519'));
+  const recoveryIds=recoveryKeys.map(k=>der(k.publicKey));
+  assert.equal(new Set([...allIds,...recoveryIds]).size,22);
+  const maxArchive376=262144;
+  const packBundle376=b=>[b.bytes.toString('hex'),b.floor.count,b.floor.head,b.floor.registry,b.proof];
+  function unpackBundle376(b){
+    if(!Array.isArray(b)||b.length!==5||typeof b[0]!=='string'||b[0].length<2||b[0].length>65536||b[0].length%2||!hex(b[0],b[0].length)||!Number.isSafeInteger(b[1])||b[1]<1||b[1]>32||!hex(b[2],64)||!hex(b[3],64)||!hex(b[4],128))throw Error('recovery bundle');
+    return {bytes:Buffer.from(b[0],'hex'),floor:{count:b[1],head:b[2],registry:b[3]},proof:b[4]};
+  }
+  function archiveBytes376(i){return Buffer.from(JSON.stringify([session,i,second.receipts.map(b=>b.toString('hex')),
+    JSON.parse(archive375[i]),bundleHistory375.slice(0,i).map(bs=>bs.map(packBundle376)),signed375[i]]));}
+  const archives376=[0,1,2].map(archiveBytes376);
+  const pins376=archives376.map((bytes,i)=>Object.freeze({epoch:i,head:floor375[i].head,rotation:floor375[i].rotation,digest:sha(bytes)}));
+  const attestBody376=(pin,c)=>Q('recovery',[session,c,recoveryIds[c],pin.epoch,pin.head,pin.rotation,pin.digest]);
+  const proofs376=pins376.map(pin=>recoveryKeys.map((k,c)=>sig(k.privateKey,attestBody376(pin,c))));
+  function recover376(copies,pin,proofs){
+    if(!Array.isArray(copies)||copies.length!==2||copies.some(b=>!Buffer.isBuffer(b)||b.length<1||b.length>maxArchive376))throw Error('recovery copies');
+    if(!copies[0].equals(copies[1]))throw Error('recovery split view');
+    if(!pin||sha(copies[0])!==pin.digest)throw Error('recovery floor');
+    if(!Array.isArray(proofs)||proofs.length!==2||!recoveryIds.every((k,c)=>ok(k,attestBody376(pin,c),proofs[c])))throw Error('recovery quorum');
+    let a;try{a=JSON.parse(copies[0].toString('utf8'));}catch{throw Error('recovery syntax');}
+    if(!Array.isArray(a)||a.length!==6||!copies[0].equals(Buffer.from(JSON.stringify(a))))throw Error('recovery canonical');
+    const [scope,epoch,baseline,records,history,checkpoint]=a;
+    if(scope!==session||epoch!==pin.epoch||!Array.isArray(baseline)||baseline.length!==2||!Array.isArray(records)||records.length!==epoch||!Array.isArray(history)||history.length!==epoch||!hex(checkpoint,128))throw Error('recovery shape');
+    const receipts=baseline.map(b=>{if(typeof b!=='string'||b.length<2||b.length>32768||b.length%2||!hex(b,b.length))throw Error('recovery receipt');return Buffer.from(b,'hex');});
+    const bs=history.map(row=>{if(!Array.isArray(row)||row.length!==2)throw Error('recovery bundle');return row.map(unpackBundle376);});
+    const recovered=replay375(Buffer.from(JSON.stringify(records)),bs,pin,checkpoint,receipts);
+    return Object.freeze({...recovered,archiveDigest:pin.digest,decision:'QUARANTINE'});
+  }
+  const locations376=[0,1].map(()=>mkdtempSync(join(tmpdir(),'palaco-archive-v376-')));
+  function store376(c,bytes,interrupt=false){const dir=locations376[c],stage=join(dir,'stage');const fd=openSync(stage,'wx',0o600);
+    try{writeFileSync(fd,bytes);fsyncSync(fd);}finally{closeSync(fd);}
+    if(!interrupt){renameSync(stage,join(dir,'archive'));syncDir(dir);}}
+  function load376(c){const dir=locations376[c];if(existsSync(join(dir,'stage')))throw Error('recovery uncertain');
+    const fd=openSync(join(dir,'archive'),constants.O_RDONLY|constants.O_NOFOLLOW|constants.O_NONBLOCK);
+    try{const st=fstatSync(fd);if(!st.isFile()||st.size<1||st.size>maxArchive376)throw Error('recovery copies');
+      const bytes=Buffer.alloc(st.size);let at=0;while(at<bytes.length){const n=readSync(fd,bytes,at,bytes.length-at,null);if(!n)throw Error('recovery truncated');at+=n;}
+      if(readSync(fd,Buffer.alloc(1),0,1,null)!==0)throw Error('recovery growth');return bytes;
+    }finally{closeSync(fd);}}
+  let recovered376=0,denied376=0,interrupted376=0;
+  const deny376=(fn,reason)=>{assert.throws(fn,reason);denied376++;};
+  const copies376=()=>[load376(0),load376(1)];
+  try{
+    for(let i=0;i<3;i++){
+      store376(0,archives376[i]);
+      if(i){deny376(()=>recover376(copies376(),pins376[i],proofs376[i]),/recovery split view/);
+        store376(1,archives376[i],true);deny376(()=>load376(1),/recovery uncertain/);interrupted376++;
+        unlinkSync(join(locations376[1],'stage'));syncDir(locations376[1]);}
+      store376(1,archives376[i]);
+      const recovered=recover376(copies376(),pins376[i],proofs376[i]);
+      assert.deepEqual(recovered.revoked,states375[i].revoked.map(fp));assert.equal(recovered.authorization,'DENY');assert.equal(recovered.decision,'QUARANTINE');recovered376++;
+    }
+    const pin=pins376[2],proofs=proofs376[2],bytes=archives376[2];
+    for(let i=0;i<2;i++)deny376(()=>recover376([archives376[i],archives376[i]],pin,proofs),/recovery floor/);
+    deny376(()=>recover376([bytes,bytes],pin,proofs376[1]),/recovery quorum/);
+    deny376(()=>recover376([bytes,bytes],pin,[proofs[0],proofs[0]]),/recovery quorum/);
+    deny376(()=>recover376([bytes,bytes],pin,proofs.slice().reverse()),/recovery quorum/);
+    deny376(()=>recover376([bytes,bytes],pin,[proofs[0]]),/recovery quorum/);
+    deny376(()=>recover376([bytes,bytes],null,proofs),/recovery floor/);
+    deny376(()=>recover376([bytes,Buffer.alloc(0)],pin,proofs),/recovery copies/);
+    const corrupted=Buffer.from(bytes);corrupted[10]^=1;
+    deny376(()=>recover376([bytes,corrupted],pin,proofs),/recovery split view/);
+    deny376(()=>recover376([corrupted,corrupted],pin,proofs),/recovery floor/);
+    unlinkSync(join(locations376[1],'archive'));syncDir(locations376[1]);
+    deny376(()=>copies376(),/ENOENT/);store376(1,bytes);
+    // Freshly signed fixture pins cannot excuse omitted historical receipts or journals.
+    const resign=(b)=>{const f={...pin,digest:sha(b)};return [f,recoveryKeys.map((k,c)=>sig(k.privateKey,attestBody376(f,c)))];};
+    for(const [mutate,reason] of [[a=>a[2].pop(),/recovery shape/],[a=>a[4].pop(),/recovery shape/],[a=>a[4][1].pop(),/recovery bundle/],[a=>{a[2][0]=first.receipts[0].toString('hex');},/custody split view/]]){
+      const a=JSON.parse(bytes);mutate(a);const b=Buffer.from(JSON.stringify(a));const [f,p]=resign(b);deny376(()=>recover376([b,b],f,p),reason);
+    }
+    assert.deepEqual(copies376(),[bytes,bytes]);
+  }finally{for(const dir of locations376)rmSync(dir,{recursive:true,force:true});}
+  assert.deepEqual([recovered376,denied376,interrupted376],[3,19,2]);
+  console.log('RESOURCE-REPLAY-CUSTODIAN-ARCHIVE v376 recovered=3 denied=19 interrupted=2 copies=2 witnesses=2 authorization=DENY');
 }
 if(process.argv[1]===fileURLToPath(import.meta.url)){runWitnessRotation371();runHistoricalChronology372();runDualTimeWitness373();}
