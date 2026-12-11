@@ -654,6 +654,42 @@ export function runDualTimeWitness373(){
   }finally{for(const dir of dirs379)rmSync(dir,{recursive:true,force:true});}
   assert.deepEqual([accepted379,denied379,interrupted379],[4,16,2]);
   console.log('RESOURCE-REPLAY-ROOT-CUSTODY v379 accepted=4 denied=16 interrupted=2 authorization=DENY');
+  // v380: preserve v379 genesis receipts while rotating both custody keys.
+  const D380=(kind,v)=>Buffer.from('PALACO-CHECKPOINT-CUSTODIAN-v380\0'+kind+'\0'+JSON.stringify(v));
+  const pairs380=[custody379,...Array.from({length:3},()=>[0,1].map(()=>generateKeyPairSync('ed25519')))];
+  const ids380=pairs380.map(ps=>ps.map(k=>der(k.publicKey)));
+  const base380=snapshots379[0].map(b=>JSON.parse(b)[0]);
+  let state380={head:sha(D380('root',[scope379,keys379,base380.map(custodyHead379)])),receipts:base380.map(custodyHead379),retired:[]};
+  const records380=[],pins380=[{...pins379[0],custodyHead:state380.head}];
+  for(let i=1;i<=2;i++){
+    const body=[scope379,i,state380.head,state380.receipts,heads378[i],ids380[i-1],state380.retired,ids380[i]];
+    const out=pairs380[i-1].map(k=>sig(k.privateKey,D380('outgoing',body))),inc=pairs380[i].map(k=>sig(k.privateKey,D380('incoming',body)));
+    const head=sha(D380('rotation',[body,out,inc]));
+    const receipts=pairs380[i].map((k,c)=>sig(k.privateKey,D380('receipt',[scope379,i,head,c,ids380[i][c],heads378[i],state380.receipts])));
+    records380.push([ids380[i],out,inc,receipts]);
+    state380={head,receipts:receipts.map((p,c)=>sha(D380('receipt-head',[head,c,p]))),retired:[...state380.retired,...ids380[i-1]]};
+    pins380.push({scope:scope379,generation:i,head:heads378[i],keys:keys379,receipts:state380.receipts,custodyHead:head});
+  }
+  const cold380=(chain,records,base,pin,proofs)=>{const child=spawnSync(process.execPath,[fileURLToPath(import.meta.url),'--cold-v380'],{input:JSON.stringify([capsule377.toString('hex'),trust377,chain,records,base,pin,proofs]),encoding:'utf8',timeout:10000,maxBuffer:1048576});if(child.error)throw child.error;if(child.status!==0)throw Error(child.stderr);return JSON.parse(child.stdout);};
+  let accepted380=0,denied380=0;
+  const deny380=(fn,reason)=>{assert.throws(fn,reason);denied380++;};
+  for(let i=0;i<3;i++){
+    const pin=pins380[i],r=cold380(chain378.slice(0,i),records380.slice(0,i),base380,pin,attest378(pin,pairs378[i]));
+    assert.deepEqual(r,{...expected377,generation:i,retiredRecovery:ids378.slice(0,i).flat().map(fp),custody:'VERIFIED',retiredCustody:ids380.slice(0,i).flat().map(fp)});accepted380++;
+  }
+  const final380=pins380[2],verify380=(records=records380,base=base380,pin=final380,proofs=proofs378)=>cold380(chain378,records,base,pin,proofs);
+  deny380(()=>verify380(records380.slice(0,1)),/v380 count/);
+  deny380(()=>verify380(records380,base380,pins380[1]),/v380 count/);
+  deny380(()=>verify380(records380,base380,{...final380,custodyHead:'00'.repeat(32)}),/v380 floor/);
+  deny380(()=>verify380(records380,base380,{...final380,receipts:['00'.repeat(32),final380.receipts[1]]}),/v380 floor/);
+  deny380(()=>verify380(records380,base380.slice().reverse()),/v380 genesis proof/);
+  deny380(()=>verify380(records380,base380.slice(0,1)),/v380 genesis/);
+  deny380(()=>verify380(records380,base380,final380,attest378(pin378,recoveryKeys)),/v378 active quorum/);
+  for(const [mutate,reason] of [[r=>{r[1][0]=ids380[0];},/v380 rotation policy/],[r=>{r[1][0]=[ids380[3][0],ids380[3][0]];},/v380 rotation policy/],[r=>{r[1][0]=[ids378[2][0],ids380[3][1]];},/v380 rotation policy/],[r=>{r[1][1][0]='00'.repeat(64);},/v380 rotation proof/],[r=>{r[1][2].reverse();},/v380 rotation proof/],[r=>{r[1][3][0]=sig(pairs380[0][0].privateKey,D380('receipt',[scope379,2,state380.head,0,ids380[2][0],heads378[2],pins380[1].receipts]));},/v380 receipt proof/],[r=>{r[1][3].reverse();},/v380 receipt proof/],[r=>{r.reverse();},/v380 rotation proof/]]){
+    const copy=structuredClone(records380);mutate(copy);deny380(()=>verify380(copy),reason);
+  }
+  assert.deepEqual([accepted380,denied380],[3,15]);
+  console.log('RESOURCE-REPLAY-CHECKPOINT-CUSTODIAN v380 accepted=3 denied=15 rotations=2 retired=4 authorization=DENY');
 }
 const capsulePin377=t=>Buffer.from('PALACO-COLD-CAPSULE-PIN-v377\0'+JSON.stringify([t.session,t.initial,t.registryId,t.clockIds,t.anchorIds,t.custodyIds,t.floorId,t.recoveryIds,t.registry,t.baseline,t.epoch,t.head,t.rotation,t.digest]));
 // v377: public-key-only cold recovery. The trust configuration is not read from the capsule.
@@ -776,4 +812,37 @@ function admitCustody379(bytes,t,chain,pin,proofs,dirs){
   check(head===pin.head&&JSON.stringify(previous)===JSON.stringify(pin.receipts),'receipt floor');
   return {...recovered,custody:'VERIFIED'};
 }
-if(process.argv[1]===fileURLToPath(import.meta.url)){if(process.argv[2]==='--cold-v379'){const [b,t,c,p,s,d]=JSON.parse(readFileSync(0,'utf8'));console.log(JSON.stringify(admitCustody379(Buffer.from(b,'hex'),t,c,p,s,d)));}else if(process.argv[2]==='--cold-v378'){const [b,t,c,p,s]=JSON.parse(readFileSync(0,'utf8'));console.log(JSON.stringify(recoverRoots378(Buffer.from(b,'hex'),t,c,p,s)));}else if(process.argv[2]==='--cold-v377'){const [b,t]=JSON.parse(readFileSync(0,'utf8'));console.log(JSON.stringify(recoverCapsule377(Buffer.from(b,'hex'),t)));}else{runWitnessRotation371();runHistoricalChronology372();runDualTimeWitness373();}}
+// Review-only cross-generation custody admission, with externally pinned genesis keys and final heads.
+function admitRotation380(bytes,t,chain,records,base,pin,proofs){
+  const check=(v,m)=>{if(!v)throw Error('v380 '+m);};
+  const D=(kind,v)=>Buffer.from('PALACO-CHECKPOINT-CUSTODIAN-v380\0'+kind+'\0'+JSON.stringify(v));
+  const R=(kind,v)=>Buffer.from('PALACO-RECOVERY-ROOT-v378\0'+kind+'\0'+JSON.stringify(v));
+  const scope=sha(capsulePin377(t));
+  check(pin&&pin.scope===scope,'scope');
+  check(Array.isArray(chain)&&Array.isArray(records)&&records.length===chain.length&&records.length===pin.generation&&records.length<=8,'count');
+  const recovered=recoverRoots378(bytes,t,chain,{generation:pin.generation,head:pin.head},proofs);
+  const a=JSON.parse(bytes),reserved=[...t.initial,t.registryId,...t.clockIds,...t.anchorIds,...t.custodyIds,t.floorId,...t.recoveryIds,...a[0].flatMap(r=>r[0]),...a[4].flatMap(r=>r[0]),...chain.flatMap(r=>r[0])];
+  const validKeys=ks=>Array.isArray(ks)&&ks.length===2&&new Set(ks).size===2&&ks.every(k=>!reserved.includes(k));
+  check(validKeys(pin.keys),'key separation');pin.keys.forEach(key);
+  const quorum=(ks,b,ps)=>Array.isArray(ps)&&ps.length===2&&ks.every((k,c)=>ok(k,b,ps[c]));
+  let rootKeys=t.recoveryIds.slice(),retiredRoots=[],rootHead=sha(R('root',[scope,rootKeys]));
+  const genesisBody=[scope,0,rootHead,[null,null]];
+  check(Array.isArray(base)&&base.length===2,'genesis');
+  check(base.every((r,c)=>Array.isArray(r)&&r.length===2&&JSON.stringify(r[0])===JSON.stringify(genesisBody)&&ok(pin.keys[c],custodyMessage379(c,genesisBody),r[1])),'genesis proof');
+  let active=pin.keys.slice(),retired=[],receipts=base.map(custodyHead379),head=sha(D('root',[scope,active,receipts]));
+  for(let i=1;i<=records.length;i++){
+    const root=chain[i-1],rb=[scope,i-1,rootHead,rootKeys,retiredRoots,root[0]];
+    rootHead=sha(R('entry',[rb,root]));retiredRoots=[...retiredRoots,...rootKeys];rootKeys=root[0];
+    const r=records[i-1];check(Array.isArray(r)&&r.length===4,'rotation shape');
+    const [next,out,inc,rs]=r;
+    check(validKeys(next)&&next.every(k=>!active.includes(k)&&!retired.includes(k)),'rotation policy');next.forEach(key);
+    const body=[scope,i,head,receipts,rootHead,active,retired,next];
+    check(quorum(active,D('outgoing',body),out)&&quorum(next,D('incoming',body),inc),'rotation proof');
+    head=sha(D('rotation',[body,out,inc]));
+    check(Array.isArray(rs)&&rs.length===2&&next.every((k,c)=>ok(k,D('receipt',[scope,i,head,c,k,rootHead,receipts]),rs[c])),'receipt proof');
+    receipts=rs.map((p,c)=>sha(D('receipt-head',[head,c,p])));retired=[...retired,...active];active=next.slice();
+  }
+  check(head===pin.custodyHead&&rootHead===pin.head&&JSON.stringify(receipts)===JSON.stringify(pin.receipts),'floor');
+  return {...recovered,custody:'VERIFIED',retiredCustody:retired.map(fp)};
+}
+if(process.argv[1]===fileURLToPath(import.meta.url)){if(process.argv[2]==='--cold-v380'){const [b,t,c,r,a,p,s]=JSON.parse(readFileSync(0,'utf8'));console.log(JSON.stringify(admitRotation380(Buffer.from(b,'hex'),t,c,r,a,p,s)));}else if(process.argv[2]==='--cold-v379'){const [b,t,c,p,s,d]=JSON.parse(readFileSync(0,'utf8'));console.log(JSON.stringify(admitCustody379(Buffer.from(b,'hex'),t,c,p,s,d)));}else if(process.argv[2]==='--cold-v378'){const [b,t,c,p,s]=JSON.parse(readFileSync(0,'utf8'));console.log(JSON.stringify(recoverRoots378(Buffer.from(b,'hex'),t,c,p,s)));}else if(process.argv[2]==='--cold-v377'){const [b,t]=JSON.parse(readFileSync(0,'utf8'));console.log(JSON.stringify(recoverCapsule377(Buffer.from(b,'hex'),t)));}else{runWitnessRotation371();runHistoricalChronology372();runDualTimeWitness373();}}
