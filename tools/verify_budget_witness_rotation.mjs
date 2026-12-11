@@ -726,6 +726,39 @@ export function runDualTimeWitness373(){
   }finally{rmSync(dir381,{recursive:true,force:true});}
   assert.deepEqual([accepted381,denied381,crashes381],[10,11,4]);
   console.log('RESOURCE-REPLAY-ATOMIC-CUSTODIAN-LEDGER v381 accepted=10 denied=11 crashes=4 authorization=DENY');
+  // v382: concurrent CAS over the actual v381 succession frames.
+  const dir382=mkdtempSync(join(tmpdir(),'palaco-ledger-cas-v382-'));
+  const input382=(from,to,point='none',candidate=frames381[to])=>[dir382,capsule377.toString('hex'),trust377,pins381[from],pins381[to],candidate.toString('hex'),point];
+  const child382=(mode,input)=>{const c=spawnSync(process.execPath,[fileURLToPath(import.meta.url),mode],{input:JSON.stringify(input),encoding:'utf8',timeout:15000,maxBuffer:1048576});if(c.error)throw c.error;return c;};
+  const run382=(...args)=>{const c=child382('--cas-v382',input382(...args));if(c.status!==0)throw Error(c.stderr);return JSON.parse(c.stdout);};
+  let races382=0,committed382=0,denied382=0,crashes382=0;
+  const deny382=(fn,reason)=>{assert.throws(fn,reason);denied382++;};
+  try{
+    writeLedger381(dir382,frames381[0],'none');
+    for(let i=0;i<2;i++){
+      const c=child382('--race-v382',input382(i,i+1));assert.equal(c.status,0,c.stderr);
+      const results=JSON.parse(c.stdout);assert.equal(results.filter(x=>x==='COMMITTED').length,1);assert.equal(results.filter(x=>['BUSY','STALE'].includes(x)).length,1);
+      races382++;committed382++;denied382++;
+      assert.equal(run382(i,i+1),'STALE');denied382++;
+      assert.equal(admitLedger382(capsule377,trust377,pins381[i+1],dir382).authorization,'DENY');
+    }
+    assert.equal(run382(2,1),'INVALID');denied382++;
+    writeLedger381(dir382,frames381[0],'none'); // fixture reset only
+    assert.equal(run382(0,2),'INVALID');denied382++;
+    const bad=Buffer.from(frames381[1]);bad[10]^=1;
+    assert.equal(run382(0,1,'none',bad),'INVALID');denied382++;
+    assert.deepEqual(readFileSync(join(dir382,'receipts')),frames381[0]);
+    const c=child382('--cas-v382',input382(0,1,'stage-synced'));assert.equal(c.signal,'SIGKILL',c.stderr);crashes382++;
+    assert.equal(run382(0,1),'BUSY');denied382++;
+    deny382(()=>admitLedger382(capsule377,trust377,pins381[0],dir382),/v382 locked/);
+    assert.deepEqual(readFileSync(join(dir382,'receipts')),frames381[0]);
+    // Explicit test-only cleanup, never an automatic lock release.
+    unlinkSync(join(dir382,'stage'));unlinkSync(join(dir382,'writer.lock'));syncDir(dir382);
+    assert.equal(run382(0,1),'COMMITTED');committed382++;
+    assert.equal(admitLedger382(capsule377,trust377,pins381[1],dir382).authorization,'DENY');
+  }finally{rmSync(dir382,{recursive:true,force:true});}
+  assert.deepEqual([races382,committed382,denied382,crashes382],[2,3,9,1]);
+  console.log('RESOURCE-REPLAY-CUSTODIAN-CAS v382 races=2 committed=3 denied=9 crashes=1 authorization=DENY');
 }
 const capsulePin377=t=>Buffer.from('PALACO-COLD-CAPSULE-PIN-v377\0'+JSON.stringify([t.session,t.initial,t.registryId,t.clockIds,t.anchorIds,t.custodyIds,t.floorId,t.recoveryIds,t.registry,t.baseline,t.epoch,t.head,t.rotation,t.digest]));
 // v377: public-key-only cold recovery. The trust configuration is not read from the capsule.
@@ -899,4 +932,40 @@ function writeLedger381(dir,bytes,point){
   renameSync(stage,join(dir,'receipts'));stop('renamed');
   const d=openSync(dir,'r');try{fsyncSync(d);}finally{closeSync(d);}stop('directory-synced');
 }
-if(process.argv[1]===fileURLToPath(import.meta.url)){if(process.argv[2]==='--write-v381'){const [d,b,p]=JSON.parse(readFileSync(0,'utf8'));writeLedger381(d,Buffer.from(b,'hex'),p);}else if(process.argv[2]==='--cold-v380'){const [b,t,c,r,a,p,s]=JSON.parse(readFileSync(0,'utf8'));console.log(JSON.stringify(admitRotation380(Buffer.from(b,'hex'),t,c,r,a,p,s)));}else if(process.argv[2]==='--cold-v379'){const [b,t,c,p,s,d]=JSON.parse(readFileSync(0,'utf8'));console.log(JSON.stringify(admitCustody379(Buffer.from(b,'hex'),t,c,p,s,d)));}else if(process.argv[2]==='--cold-v378'){const [b,t,c,p,s]=JSON.parse(readFileSync(0,'utf8'));console.log(JSON.stringify(recoverRoots378(Buffer.from(b,'hex'),t,c,p,s)));}else if(process.argv[2]==='--cold-v377'){const [b,t]=JSON.parse(readFileSync(0,'utf8'));console.log(JSON.stringify(recoverCapsule377(Buffer.from(b,'hex'),t)));}else{runWitnessRotation371();runHistoricalChronology372();runDualTimeWitness373();}}
+// Review-only cooperative POSIX writers. Pins are trusted fixture inputs, not supplied by an untrusted writer in production.
+function present382(path){try{lstatSync(path);return true;}catch(e){if(e.code==='ENOENT')return false;throw e;}}
+function admitLedger382(bytes,t,pin,dir){
+  const lock=join(dir,'writer.lock');if(present382(lock))throw Error('v382 locked');
+  const result=admitLedger381(bytes,t,pin,dir);
+  if(present382(lock))throw Error('v382 locked');return result;
+}
+function casLedger382(dir,bytes,t,prior,next,candidate,point){
+  const lock=join(dir,'writer.lock');let fd;
+  try{fd=openSync(lock,'wx',0o600);}catch(e){if(e.code==='EEXIST')return 'BUSY';throw e;}
+  let release=false;
+  const sync=()=>{const d=openSync(dir,'r');try{fsyncSync(d);}finally{closeSync(d);}};
+  try{
+    fsyncSync(fd);sync();
+    if(present382(join(dir,'stage')))return 'UNCERTAIN';
+    const raw=readCustody379(dir);
+    if(sha(raw)!==prior.archiveDigest){release=true;return 'STALE';}
+    try{
+      admitLedger381(bytes,t,prior,dir);
+      if(next.generation!==prior.generation+1||next.scope!==prior.scope||JSON.stringify(next.keys)!==JSON.stringify(prior.keys)||candidate.length>32768||sha(candidate)!==next.archiveDigest)throw Error('candidate');
+      const a=JSON.parse(raw),b=JSON.parse(candidate),eq=(x,y)=>JSON.stringify(x)===JSON.stringify(y);
+      if(!Array.isArray(b)||b.length!==6||!candidate.equals(Buffer.from(JSON.stringify(b)))||b[0]!==next.scope||b[1]!==next.generation||!eq(a[4],b[4])||![2,3].every(i=>Array.isArray(b[i])&&b[i].length===a[i].length+1&&eq(a[i],b[i].slice(0,-1))))throw Error('continuity');
+      admitRotation380(bytes,t,b[2],b[3],b[4],next,b[5]);
+    }catch{release=true;return 'INVALID';}
+    writeLedger381(dir,candidate,point);release=true;return 'COMMITTED';
+  }finally{closeSync(fd);if(release){unlinkSync(lock);sync();}}
+}
+async function raceLedger382(input){
+  const {spawn}=await import('node:child_process');
+  const run=()=>new Promise((resolve,reject)=>{
+    const c=spawn(process.execPath,[fileURLToPath(import.meta.url),'--cas-v382'],{stdio:['pipe','pipe','pipe']});let out='',err='';
+    c.stdout.setEncoding('utf8');c.stderr.setEncoding('utf8');c.stdout.on('data',s=>out+=s);c.stderr.on('data',s=>err+=s);
+    c.on('error',reject);c.on('close',(code,signal)=>{if(code!==0)reject(Error(err||signal));else{try{resolve(JSON.parse(out));}catch(e){reject(e);}}});c.stdin.on('error',reject);c.stdin.end(JSON.stringify(input));
+  });
+  return Promise.all([run(),run()]);
+}
+if(process.argv[1]===fileURLToPath(import.meta.url)){if(process.argv[2]==='--cas-v382'){const [d,b,t,p,n,c,x]=JSON.parse(readFileSync(0,'utf8'));console.log(JSON.stringify(casLedger382(d,Buffer.from(b,'hex'),t,p,n,Buffer.from(c,'hex'),x)));}else if(process.argv[2]==='--race-v382'){console.log(JSON.stringify(await raceLedger382(JSON.parse(readFileSync(0,'utf8')))));}else if(process.argv[2]==='--write-v381'){const [d,b,p]=JSON.parse(readFileSync(0,'utf8'));writeLedger381(d,Buffer.from(b,'hex'),p);}else if(process.argv[2]==='--cold-v380'){const [b,t,c,r,a,p,s]=JSON.parse(readFileSync(0,'utf8'));console.log(JSON.stringify(admitRotation380(Buffer.from(b,'hex'),t,c,r,a,p,s)));}else if(process.argv[2]==='--cold-v379'){const [b,t,c,p,s,d]=JSON.parse(readFileSync(0,'utf8'));console.log(JSON.stringify(admitCustody379(Buffer.from(b,'hex'),t,c,p,s,d)));}else if(process.argv[2]==='--cold-v378'){const [b,t,c,p,s]=JSON.parse(readFileSync(0,'utf8'));console.log(JSON.stringify(recoverRoots378(Buffer.from(b,'hex'),t,c,p,s)));}else if(process.argv[2]==='--cold-v377'){const [b,t]=JSON.parse(readFileSync(0,'utf8'));console.log(JSON.stringify(recoverCapsule377(Buffer.from(b,'hex'),t)));}else{runWitnessRotation371();runHistoricalChronology372();runDualTimeWitness373();}}
