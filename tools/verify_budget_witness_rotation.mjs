@@ -779,6 +779,7 @@ export function runDualTimeWitness373(){
   const evidence383=parts=>sha(W('evidence',parts.map(sha)));
   const recoveryBody383=(state,next,parts)=>[scope379,state.epoch,state.head,state.writer,state.revoked,next,evidence383(parts),witnessIds383];
   const attest383=(state,next,parts)=>witnesses383.map(k=>sig(k.privateKey,W('recovery',recoveryBody383(state,next,parts))));
+  const transitions383=[];
   let current383=root383,accepted383=0,denied383=0;
   const reject383=(fn,reason)=>{assert.throws(fn,reason);denied383++;};
   function recover383(expected,next,proofs,from,to){
@@ -806,7 +807,7 @@ export function runDualTimeWitness373(){
       reject383(()=>recover383(state,next,proofs,from,to),/v383 writer token/);writeFileSync(lock383,parts[2]);
       const bad=Buffer.from(parts[1]);bad[10]^=1;writeFileSync(stage383,bad);
       reject383(()=>recover383(state,next,proofs,from,to),/v383 archive evidence/);writeFileSync(stage383,parts[1]);
-      const result=recover383(state,next,proofs,from,to);assert.equal(result.authorization,'DENY');assert.equal(result.decision,'QUARANTINE');accepted383++;
+      const result=recover383(state,next,proofs,from,to);transitions383.push([recoveryBody383(state,next,parts),proofs]);assert.equal(result.authorization,'DENY');assert.equal(result.decision,'QUARANTINE');accepted383++;
       assert.deepEqual(snapshot383(),parts);assert.equal(present382(lock383),true);
       reject383(()=>recover383(state,next,proofs,from,to),/v383 stale state/);
       reject383(()=>recover383(current383,state.writer,proofs,from,to),/v383 writer policy/);
@@ -817,6 +818,46 @@ export function runDualTimeWitness373(){
   }finally{rmSync(dir383,{recursive:true,force:true});}
   assert.deepEqual([accepted383,denied383,current383.revoked.length],[2,18,2]);
   console.log('RESOURCE-REPLAY-WRITER-FENCE v383 accepted=2 denied=18 revoked=2 authorization=DENY');
+  // v384: durable v383 revocations and mandatory signed admission inside the CAS lock.
+  const dir384=mkdtempSync(join(tmpdir(),'palaco-writer-ledger-v384-'));
+  const config384={scope:scope379,first:writerIds383[0],witnesses:witnessIds383,reserved:reserved383,archive:pins381[0].archiveDigest};
+  const logs384=[0,1,2].map(i=>Buffer.from(JSON.stringify(transitions383.slice(0,i))));
+  const floors384=logs384.map((b,i)=>({epoch:i,head:i?sha(W('transition',transitions383[i-1])):root383.head,digest:sha(b)}));
+  const token384=(i,from,to,k)=>sig(k.privateKey,writerMessage384(config384,floors384[i],pins381[from],pins381[to]));
+  const cas384=(i,from,to,proof,config=config384,floor=floors384[i])=>casSigned384(dir384,capsule377,trust377,pins381[from],pins381[to],frames381[to],config,floor,proof);
+  let committed384=0,denied384=0,replayed384=0;
+  const deny384=fn=>{assert.equal(fn(),'INVALID');denied384++;};
+  try{
+    writeLedger381(dir384,frames381[0],'none');
+    for(let i=0;i<3;i++){
+      storeWriter384(dir384,logs384[i]);
+      const restored=replayWriter384(dir384,config384,floors384[i]);
+      assert.equal(restored.writer,writerIds383[i]);assert.deepEqual(restored.revoked,writerIds383.slice(0,i));replayed384++;
+      if(i===2)break;
+      const good=token384(i,i,i+1,writers383[i]);
+      deny384(()=>cas384(i,i,i+1,null));
+      deny384(()=>cas384(i,i,i+1,token384(i,i,i+1,writers383[(i+2)%3])));
+      deny384(()=>cas384(i,i,i+1,good,config384,{...floors384[i],head:'00'.repeat(32)}));
+      if(i){
+        deny384(()=>cas384(i,i,i+1,token384(i,i,i+1,writers383[0])));
+        deny384(()=>cas384(i,i,i+1,token384(0,0,1,writers383[0])));
+        storeWriter384(dir384,logs384[0]);deny384(()=>cas384(i,i,i+1,good));storeWriter384(dir384,logs384[i]);
+      }
+      assert.deepEqual(readFileSync(join(dir384,'receipts')),frames381[i]);
+      assert.equal(cas384(i,i,i+1,good),'COMMITTED');committed384++;
+      assert.equal(admitLedger382(capsule377,trust377,pins381[i+1],dir384).authorization,'DENY');
+    }
+    const corrupted=JSON.parse(logs384[2]);corrupted[1][1][0]='00'.repeat(64);
+    const bad=Buffer.from(JSON.stringify(corrupted));storeWriter384(dir384,bad);
+    assert.throws(()=>replayWriter384(dir384,config384,{...floors384[2],digest:sha(bad)}),/v384 quorum/);denied384++;
+    storeWriter384(dir384,logs384[2]);unlinkSync(join(dir384,'writer-ledger'));syncDir(dir384);
+    assert.throws(()=>replayWriter384(dir384,config384,floors384[2]),/ENOENT/);denied384++;
+    storeWriter384(dir384,logs384[2]);
+    const fd=openSync(join(dir384,'writer-ledger.stage'),'wx',0o600);closeSync(fd);
+    assert.throws(()=>replayWriter384(dir384,config384,floors384[2]),/v384 uncertain/);denied384++;
+  }finally{rmSync(dir384,{recursive:true,force:true});}
+  assert.deepEqual([committed384,denied384,replayed384],[2,12,3]);
+  console.log('RESOURCE-REPLAY-SIGNED-CAS v384 committed=2 denied=12 replayed=3 authorization=DENY');
 }
 const capsulePin377=t=>Buffer.from('PALACO-COLD-CAPSULE-PIN-v377\0'+JSON.stringify([t.session,t.initial,t.registryId,t.clockIds,t.anchorIds,t.custodyIds,t.floorId,t.recoveryIds,t.registry,t.baseline,t.epoch,t.head,t.rotation,t.digest]));
 // v377: public-key-only cold recovery. The trust configuration is not read from the capsule.
@@ -997,7 +1038,7 @@ function admitLedger382(bytes,t,pin,dir){
   const result=admitLedger381(bytes,t,pin,dir);
   if(present382(lock))throw Error('v382 locked');return result;
 }
-function casLedger382(dir,bytes,t,prior,next,candidate,point){
+function casLedger382(dir,bytes,t,prior,next,candidate,point,guard=null){
   const lock=join(dir,'writer.lock');let fd;
   try{fd=openSync(lock,'wx',0o600);}catch(e){if(e.code==='EEXIST')return 'BUSY';throw e;}
   let release=false;
@@ -1009,6 +1050,7 @@ function casLedger382(dir,bytes,t,prior,next,candidate,point){
     if(sha(raw)!==prior.archiveDigest){release=true;return 'STALE';}
     try{
       admitLedger381(bytes,t,prior,dir);
+      if(guard)guard();
       if(next.generation!==prior.generation+1||next.scope!==prior.scope||JSON.stringify(next.keys)!==JSON.stringify(prior.keys)||candidate.length>32768||sha(candidate)!==next.archiveDigest)throw Error('candidate');
       const a=JSON.parse(raw),b=JSON.parse(candidate),eq=(x,y)=>JSON.stringify(x)===JSON.stringify(y);
       if(!Array.isArray(b)||b.length!==6||!candidate.equals(Buffer.from(JSON.stringify(b)))||b[0]!==next.scope||b[1]!==next.generation||!eq(a[4],b[4])||![2,3].every(i=>Array.isArray(b[i])&&b[i].length===a[i].length+1&&eq(a[i],b[i].slice(0,-1))))throw Error('continuity');
@@ -1016,6 +1058,39 @@ function casLedger382(dir,bytes,t,prior,next,candidate,point){
     }catch{release=true;return 'INVALID';}
     writeLedger381(dir,candidate,point);release=true;return 'COMMITTED';
   }finally{closeSync(fd);if(release){unlinkSync(lock);sync();}}
+}
+// Review-only durable revocation ledger. Root config and floor are trusted caller inputs.
+const writerDomain384=(kind,v)=>Buffer.from('PALACO-WRITER-FENCE-v383\0'+kind+'\0'+JSON.stringify(v));
+const writerMessage384=(config,floor,prior,next)=>Buffer.from('PALACO-SIGNED-CAS-v384\0'+JSON.stringify([config.scope,floor.epoch,floor.head,floor.digest,prior.archiveDigest,next.archiveDigest]));
+function storeWriter384(dir,bytes){
+  const stage=join(dir,'writer-ledger.stage'),fd=openSync(stage,'wx',0o600);
+  try{writeFileSync(fd,bytes);fsyncSync(fd);}finally{closeSync(fd);}
+  renameSync(stage,join(dir,'writer-ledger'));const d=openSync(dir,'r');try{fsyncSync(d);}finally{closeSync(d);}
+}
+function replayWriter384(dir,c,pin){
+  const check=(v,m)=>{if(!v)throw Error('v384 '+m);};
+  check(!present382(join(dir,'writer-ledger.stage')),'uncertain');
+  const fd=openSync(join(dir,'writer-ledger'),constants.O_RDONLY|constants.O_NOFOLLOW|constants.O_NONBLOCK);let raw;
+  try{const st=fstatSync(fd);check(st.isFile()&&st.size>0&&st.size<=32768,'size');raw=Buffer.alloc(st.size);let at=0;while(at<raw.length){const n=readSync(fd,raw,at,raw.length-at,null);check(n>0,'truncated');at+=n;}check(readSync(fd,Buffer.alloc(1),0,1,null)===0,'growth');}finally{closeSync(fd);}
+  check(pin&&sha(raw)===pin.digest,'pin');
+  const rows=JSON.parse(raw);check(Array.isArray(rows)&&rows.length===pin.epoch&&rows.length<=8&&raw.equals(Buffer.from(JSON.stringify(rows))),'shape');
+  check(Array.isArray(c.witnesses)&&c.witnesses.length===2&&new Set([c.first,...c.witnesses]).size===3&&[c.first,...c.witnesses].every(k=>!c.reserved.includes(k)),'roles');[c.first,...c.witnesses].forEach(key);
+  let writer=c.first,revoked=[],head=sha(writerDomain384('root',[c.scope,writer,c.witnesses,c.archive]));
+  for(let i=0;i<rows.length;i++){
+    const r=rows[i];check(Array.isArray(r)&&r.length===2&&Array.isArray(r[0])&&r[0].length===8,'entry');const [b,p]=r,next=b[5];key(next);
+    check(![writer,...revoked,...c.reserved,...c.witnesses].includes(next),'policy');
+    check(hex(b[6],64)&&JSON.stringify(b)===JSON.stringify([c.scope,i,head,writer,revoked,next,b[6],c.witnesses]),'continuity');
+    check(Array.isArray(p)&&p.length===2&&c.witnesses.every((k,j)=>ok(k,writerDomain384('recovery',b),p[j])),'quorum');
+    head=sha(writerDomain384('transition',r));revoked=[...revoked,writer];writer=next;
+  }
+  check(head===pin.head,'head');return Object.freeze({writer,revoked:Object.freeze(revoked),head,epoch:rows.length});
+}
+function casSigned384(dir,bytes,t,prior,next,candidate,config,floor,proof){
+  return casLedger382(dir,bytes,t,prior,next,candidate,'none',()=>{
+    if(config.scope!==prior.scope)throw Error('v384 scope');
+    const state=replayWriter384(dir,config,floor);
+    if(!ok(state.writer,writerMessage384(config,floor,prior,next),proof))throw Error('v384 token');
+  });
 }
 async function raceLedger382(input){
   const {spawn}=await import('node:child_process');
