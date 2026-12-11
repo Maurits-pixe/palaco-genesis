@@ -759,6 +759,64 @@ export function runDualTimeWitness373(){
   }finally{rmSync(dir382,{recursive:true,force:true});}
   assert.deepEqual([races382,committed382,denied382,crashes382],[2,3,9,1]);
   console.log('RESOURCE-REPLAY-CUSTODIAN-CAS v382 races=2 committed=3 denied=9 crashes=1 authorization=DENY');
+  // v383: signed writer identity and read-only recovery of actual succession bytes.
+  const W=(kind,v)=>Buffer.from('PALACO-WRITER-FENCE-v383\0'+kind+'\0'+JSON.stringify(v));
+  const writers383=[0,1,2].map(()=>generateKeyPairSync('ed25519'));
+  const witnesses383=[0,1].map(()=>generateKeyPairSync('ed25519'));
+  const writerIds383=writers383.map(k=>der(k.publicKey)),witnessIds383=witnesses383.map(k=>der(k.publicKey));
+  const reserved383=[...allIds,...recoveryIds,...ids378.slice(1).flat(),...ids380.flat()];
+  assert.equal(new Set([...reserved383,...writerIds383,...witnessIds383]).size,new Set(reserved383).size+5);
+  const root383=Object.freeze({epoch:0,writer:writerIds383[0],revoked:Object.freeze([]),head:sha(W('root',[scope379,writerIds383[0],witnessIds383,pins381[0].archiveDigest]))});
+  const tokenBody383=(state,from,to)=>[scope379,state.epoch,state.head,state.writer,from.archiveDigest,to.archiveDigest];
+  const token383=(state,from,to,k)=>{const b=tokenBody383(state,from,to);return Buffer.from(JSON.stringify([b,sig(k.privateKey,W('token',b))]));};
+  const verifyToken383=(state,from,to,bytes)=>{
+    const r=JSON.parse(bytes);if(!Array.isArray(r)||r.length!==2||!bytes.equals(Buffer.from(JSON.stringify(r)))||JSON.stringify(r[0])!==JSON.stringify(tokenBody383(state,from,to))||!ok(state.writer,W('token',r[0]),r[1]))throw Error('v383 writer token');
+  };
+  const dir383=mkdtempSync(join(tmpdir(),'palaco-writer-v383-'));
+  const lock383=join(dir383,'writer.lock'),stage383=join(dir383,'stage'),live383=join(dir383,'receipts');
+  const durable383=(path,bytes)=>{const fd=openSync(path,'wx',0o600);try{writeFileSync(fd,bytes);fsyncSync(fd);}finally{closeSync(fd);}syncDir(dir383);};
+  const snapshot383=()=>[live383,stage383,lock383].map(p=>readFileSync(p));
+  const evidence383=parts=>sha(W('evidence',parts.map(sha)));
+  const recoveryBody383=(state,next,parts)=>[scope379,state.epoch,state.head,state.writer,state.revoked,next,evidence383(parts),witnessIds383];
+  const attest383=(state,next,parts)=>witnesses383.map(k=>sig(k.privateKey,W('recovery',recoveryBody383(state,next,parts))));
+  let current383=root383,accepted383=0,denied383=0;
+  const reject383=(fn,reason)=>{assert.throws(fn,reason);denied383++;};
+  function recover383(expected,next,proofs,from,to){
+    if(expected!==current383)throw Error('v383 stale state');
+    key(next);if([expected.writer,...expected.revoked,...reserved383,...witnessIds383].includes(next))throw Error('v383 writer policy');
+    const parts=snapshot383();verifyToken383(expected,from,to,parts[2]);
+    if(sha(parts[0])!==from.archiveDigest||sha(parts[1])!==to.archiveDigest)throw Error('v383 archive evidence');
+    const a=JSON.parse(parts[1]);admitRotation380(capsule377,trust377,a[2],a[3],a[4],to,a[5]);
+    const body=recoveryBody383(expected,next,parts);
+    if(!Array.isArray(proofs)||proofs.length!==2||!witnessIds383.every((k,c)=>ok(k,W('recovery',body),proofs[c])))throw Error('v383 recovery quorum');
+    current383=Object.freeze({epoch:expected.epoch+1,writer:next,revoked:Object.freeze([...expected.revoked,expected.writer]),head:sha(W('transition',[body,proofs]))});
+    return Object.freeze({state:current383,decision:'QUARANTINE',authorization:'DENY'});
+  }
+  try{
+    for(let i=0;i<2;i++){
+      const state=current383,from=pins381[i],to=pins381[i+1],next=writerIds383[i+1];
+      durable383(live383,frames381[i]);durable383(stage383,frames381[i+1]);durable383(lock383,token383(state,from,to,writers383[i]));
+      const parts=snapshot383(),proofs=attest383(state,next,parts);
+      reject383(()=>recover383(state,next,[proofs[0]],from,to),/v383 recovery quorum/);
+      reject383(()=>recover383(state,next,[proofs[0],proofs[0]],from,to),/v383 recovery quorum/);
+      reject383(()=>recover383(state,next,proofs.slice().reverse(),from,to),/v383 recovery quorum/);
+      reject383(()=>recover383(state,state.writer,proofs,from,to),/v383 writer policy/);
+      reject383(()=>recover383(state,witnessIds383[0],proofs,from,to),/v383 writer policy/);
+      const wrong=token383(state,from,to,writers383[(i+1)%3]);writeFileSync(lock383,wrong);
+      reject383(()=>recover383(state,next,proofs,from,to),/v383 writer token/);writeFileSync(lock383,parts[2]);
+      const bad=Buffer.from(parts[1]);bad[10]^=1;writeFileSync(stage383,bad);
+      reject383(()=>recover383(state,next,proofs,from,to),/v383 archive evidence/);writeFileSync(stage383,parts[1]);
+      const result=recover383(state,next,proofs,from,to);assert.equal(result.authorization,'DENY');assert.equal(result.decision,'QUARANTINE');accepted383++;
+      assert.deepEqual(snapshot383(),parts);assert.equal(present382(lock383),true);
+      reject383(()=>recover383(state,next,proofs,from,to),/v383 stale state/);
+      reject383(()=>recover383(current383,state.writer,proofs,from,to),/v383 writer policy/);
+      // Explicit fixture teardown; the recovery function never releases the lock.
+      for(const path of [lock383,stage383,live383])unlinkSync(path);syncDir(dir383);
+    }
+    assert.deepEqual(current383.revoked,writerIds383.slice(0,2));
+  }finally{rmSync(dir383,{recursive:true,force:true});}
+  assert.deepEqual([accepted383,denied383,current383.revoked.length],[2,18,2]);
+  console.log('RESOURCE-REPLAY-WRITER-FENCE v383 accepted=2 denied=18 revoked=2 authorization=DENY');
 }
 const capsulePin377=t=>Buffer.from('PALACO-COLD-CAPSULE-PIN-v377\0'+JSON.stringify([t.session,t.initial,t.registryId,t.clockIds,t.anchorIds,t.custodyIds,t.floorId,t.recoveryIds,t.registry,t.baseline,t.epoch,t.head,t.rotation,t.digest]));
 // v377: public-key-only cold recovery. The trust configuration is not read from the capsule.
