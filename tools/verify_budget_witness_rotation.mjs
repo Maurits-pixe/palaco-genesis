@@ -690,6 +690,42 @@ export function runDualTimeWitness373(){
   }
   assert.deepEqual([accepted380,denied380],[3,15]);
   console.log('RESOURCE-REPLAY-CHECKPOINT-CUSTODIAN v380 accepted=3 denied=15 rotations=2 retired=4 authorization=DENY');
+  // v381: single-writer atomic succession ledger, with actual SIGKILL tests.
+  const frames381=pins380.map((p,i)=>Buffer.from(JSON.stringify([scope379,i,chain378.slice(0,i),records380.slice(0,i),base380,attest378(p,pairs378[i])])));
+  const pins381=pins380.map((p,i)=>({...p,archiveDigest:sha(frames381[i])}));
+  const dir381=mkdtempSync(join(tmpdir(),'palaco-ledger-v381-'));
+  const live381=join(dir381,'receipts'),stage381=join(dir381,'stage');
+  const write381=(i,point='none')=>spawnSync(process.execPath,[fileURLToPath(import.meta.url),'--write-v381'],{input:JSON.stringify([dir381,frames381[i].toString('hex'),point]),encoding:'utf8',timeout:10000,maxBuffer:1048576});
+  const load381=p=>admitLedger381(capsule377,trust377,p,dir381);
+  const expected381=i=>({...expected377,generation:i,retiredRecovery:ids378.slice(0,i).flat().map(fp),custody:'VERIFIED',retiredCustody:ids380.slice(0,i).flat().map(fp),ledger:'VERIFIED'});
+  let accepted381=0,denied381=0,crashes381=0;
+  const deny381=(fn,reason)=>{assert.throws(fn,reason);denied381++;};
+  const save381=i=>{const c=write381(i);if(c.error)throw c.error;assert.equal(c.status,0,c.stderr);};
+  const accept381=i=>{assert.deepEqual(load381(pins381[i]),expected381(i));accepted381++;};
+  try{
+    for(let i=0;i<3;i++){save381(i);accept381(i);}
+    for(let i=0;i<2;i++)deny381(()=>load381(pins381[i]),/v381 archive pin/);
+    for(const point of ['partial','stage-synced','renamed','directory-synced']){
+      save381(1);const c=write381(2,point);if(c.error)throw c.error;assert.equal(c.signal,'SIGKILL',c.stderr);crashes381++;
+      if(point==='partial'||point==='stage-synced'){
+        assert.deepEqual(readFileSync(live381),frames381[1]);
+        deny381(()=>load381(pins381[1]),/v379 uncertain custody/);
+        deny381(()=>load381(pins381[2]),/v379 uncertain custody/);
+        // Explicit fixture-only cleanup, never automatic recovery of ambiguous staging.
+        unlinkSync(stage381);syncDir(dir381);accept381(1);save381(2);accept381(2);
+      }else{
+        deny381(()=>load381(pins381[1]),/v381 archive pin/);accept381(2);
+      }
+    }
+    deny381(()=>load381({...pins381[2],archiveDigest:'00'.repeat(32)}),/v381 archive pin/);
+    const invalid=JSON.parse(frames381[2]);invalid[3][1][3][0]='00'.repeat(64);
+    const bad=Buffer.from(JSON.stringify(invalid));writeFileSync(live381,bad);
+    deny381(()=>load381({...pins381[2],archiveDigest:sha(bad)}),/v380 receipt proof/);
+    save381(2);unlinkSync(live381);syncDir(dir381);deny381(()=>load381(pins381[2]),/ENOENT/);
+    save381(2);accept381(2);
+  }finally{rmSync(dir381,{recursive:true,force:true});}
+  assert.deepEqual([accepted381,denied381,crashes381],[10,11,4]);
+  console.log('RESOURCE-REPLAY-ATOMIC-CUSTODIAN-LEDGER v381 accepted=10 denied=11 crashes=4 authorization=DENY');
 }
 const capsulePin377=t=>Buffer.from('PALACO-COLD-CAPSULE-PIN-v377\0'+JSON.stringify([t.session,t.initial,t.registryId,t.clockIds,t.anchorIds,t.custodyIds,t.floorId,t.recoveryIds,t.registry,t.baseline,t.epoch,t.head,t.rotation,t.digest]));
 // v377: public-key-only cold recovery. The trust configuration is not read from the capsule.
@@ -845,4 +881,22 @@ function admitRotation380(bytes,t,chain,records,base,pin,proofs){
   check(head===pin.custodyHead&&rootHead===pin.head&&JSON.stringify(receipts)===JSON.stringify(pin.receipts),'floor');
   return {...recovered,custody:'VERIFIED',retiredCustody:retired.map(fp)};
 }
-if(process.argv[1]===fileURLToPath(import.meta.url)){if(process.argv[2]==='--cold-v380'){const [b,t,c,r,a,p,s]=JSON.parse(readFileSync(0,'utf8'));console.log(JSON.stringify(admitRotation380(Buffer.from(b,'hex'),t,c,r,a,p,s)));}else if(process.argv[2]==='--cold-v379'){const [b,t,c,p,s,d]=JSON.parse(readFileSync(0,'utf8'));console.log(JSON.stringify(admitCustody379(Buffer.from(b,'hex'),t,c,p,s,d)));}else if(process.argv[2]==='--cold-v378'){const [b,t,c,p,s]=JSON.parse(readFileSync(0,'utf8'));console.log(JSON.stringify(recoverRoots378(Buffer.from(b,'hex'),t,c,p,s)));}else if(process.argv[2]==='--cold-v377'){const [b,t]=JSON.parse(readFileSync(0,'utf8'));console.log(JSON.stringify(recoverCapsule377(Buffer.from(b,'hex'),t)));}else{runWitnessRotation371();runHistoricalChronology372();runDualTimeWitness373();}}
+// Review-only POSIX single-writer fixture. An external digest is mandatory.
+function admitLedger381(bytes,t,pin,dir){
+  const raw=readCustody379(dir);
+  if(!pin||sha(raw)!==pin.archiveDigest)throw Error('v381 archive pin');
+  const a=JSON.parse(raw);
+  if(!Array.isArray(a)||a.length!==6||!raw.equals(Buffer.from(JSON.stringify(a)))||a[0]!==pin.scope||a[1]!==pin.generation)throw Error('v381 archive shape');
+  const result=admitRotation380(bytes,t,a[2],a[3],a[4],pin,a[5]);
+  return {...result,ledger:'VERIFIED'};
+}
+function writeLedger381(dir,bytes,point){
+  if(!Buffer.isBuffer(bytes)||bytes.length<1||bytes.length>32768||!['none','partial','stage-synced','renamed','directory-synced'].includes(point))throw Error('v381 write bounds');
+  const stage=join(dir,'stage'),fd=openSync(stage,'wx',0o600);
+  const stop=p=>{if(point===p)process.kill(process.pid,'SIGKILL');};
+  try{if(point==='partial'){writeFileSync(fd,bytes.subarray(0,Math.floor(bytes.length/2)));stop('partial');}
+    writeFileSync(fd,bytes);fsyncSync(fd);stop('stage-synced');}finally{closeSync(fd);}
+  renameSync(stage,join(dir,'receipts'));stop('renamed');
+  const d=openSync(dir,'r');try{fsyncSync(d);}finally{closeSync(d);}stop('directory-synced');
+}
+if(process.argv[1]===fileURLToPath(import.meta.url)){if(process.argv[2]==='--write-v381'){const [d,b,p]=JSON.parse(readFileSync(0,'utf8'));writeLedger381(d,Buffer.from(b,'hex'),p);}else if(process.argv[2]==='--cold-v380'){const [b,t,c,r,a,p,s]=JSON.parse(readFileSync(0,'utf8'));console.log(JSON.stringify(admitRotation380(Buffer.from(b,'hex'),t,c,r,a,p,s)));}else if(process.argv[2]==='--cold-v379'){const [b,t,c,p,s,d]=JSON.parse(readFileSync(0,'utf8'));console.log(JSON.stringify(admitCustody379(Buffer.from(b,'hex'),t,c,p,s,d)));}else if(process.argv[2]==='--cold-v378'){const [b,t,c,p,s]=JSON.parse(readFileSync(0,'utf8'));console.log(JSON.stringify(recoverRoots378(Buffer.from(b,'hex'),t,c,p,s)));}else if(process.argv[2]==='--cold-v377'){const [b,t]=JSON.parse(readFileSync(0,'utf8'));console.log(JSON.stringify(recoverCapsule377(Buffer.from(b,'hex'),t)));}else{runWitnessRotation371();runHistoricalChronology372();runDualTimeWitness373();}}
