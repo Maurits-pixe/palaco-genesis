@@ -5,6 +5,8 @@ import { fileURLToPath } from 'node:url';
 import { constants, mkdtempSync, openSync, closeSync, fstatSync, readSync, writeFileSync, fsyncSync, renameSync, unlinkSync, existsSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 const sha=b=>createHash('sha256').update(b).digest('hex');
 const enc=(kind,value)=>Buffer.from('PALACO-WITNESS-ROTATION-v371\0'+kind+'\0'+JSON.stringify(value));
 const der=k=>k.export({type:'spki',format:'der'}).toString('hex');
@@ -545,5 +547,89 @@ export function runDualTimeWitness373(){
   }finally{for(const dir of locations376)rmSync(dir,{recursive:true,force:true});}
   assert.deepEqual([recovered376,denied376,interrupted376],[3,19,2]);
   console.log('RESOURCE-REPLAY-CUSTODIAN-ARCHIVE v376 recovered=3 denied=19 interrupted=2 copies=2 witnesses=2 authorization=DENY');
+  // v377: cold verification of the full capsule in a fresh Node process.
+  const capsule377=Buffer.from(JSON.stringify([rotations,sig(registryKey.privateKey,g.cp(last)),[first.receipts,second.receipts].map(rs=>rs.map(b=>b.toString('hex'))),[bundles,nextBundles].map(bs=>bs.map(packBundle376)),records375,bundleHistory375.map(bs=>bs.map(packBundle376)),signed375[2]]));
+  const trust377={session,initial:rosters[0],registryId,clockIds,anchorIds,custodyIds,floorId,registry:last.head,baseline:second.head,epoch:2,head:s.head,rotation:s.rotation,digest:sha(capsule377),recoveryIds};
+  const sign377=t=>({...t,recoveryProofs:recoveryKeys.map(k=>sig(k.privateKey,capsulePin377(t)))});
+  Object.assign(trust377,sign377(trust377));
+  const cold377=(bytes,trust)=>{const child=spawnSync(process.execPath,[fileURLToPath(import.meta.url),'--cold-v377'],{input:JSON.stringify([bytes.toString('hex'),trust]),encoding:'utf8',timeout:10000,maxBuffer:1048576});if(child.error)throw child.error;if(child.status!==0)throw Error(child.stderr);return JSON.parse(child.stdout);};
+  const expected377={epoch:2,head:s.head,revoked:s.revoked.map(fp),registry:last.head,authorization:'DENY',decision:'QUARANTINE'};
+  assert.deepEqual(cold377(capsule377,trust377),expected377);
+  let denied377=0;const reject377=(bytes,trust,reason)=>{assert.throws(()=>cold377(bytes,trust),reason);denied377++;};
+  reject377(capsule377,{...trust377,digest:'00'.repeat(32)},/v377 pin/);
+  reject377(capsule377,sign377({...trust377,baseline:'00'.repeat(32)}),/v377 baseline pin/);
+  reject377(capsule377,sign377({...trust377,head:'00'.repeat(32)}),/v377 final checkpoint/);
+  reject377(capsule377,sign377({...trust377,epoch:1}),/v377 archive count/);
+  for(const [mutate,reason] of [[a=>a[3].pop(),/v377 baseline/],[a=>a[2][1].reverse(),/v377 baseline publication/],[a=>a[5][1].pop(),/v377 journal pair/],[a=>{a[6]='00'.repeat(64);},/v377 final checkpoint/],[a=>{a[4][1][5][0]='00'.repeat(64);},/v377 successor receipt/]]){
+    const a=JSON.parse(capsule377);mutate(a);const b=Buffer.from(JSON.stringify(a));reject377(b,sign377({...trust377,digest:sha(b)}),reason);
+  }
+  reject377(capsule377,{...trust377,recoveryProofs:[trust377.recoveryProofs[0]]},/v377 recovery quorum/);
+  reject377(capsule377,{...trust377,recoveryProofs:trust377.recoveryProofs.slice().reverse()},/v377 recovery quorum/);
+  assert.deepEqual(cold377(capsule377,trust377),expected377);assert.equal(denied377,11);
+  console.log('RESOURCE-REPLAY-COLD-CAPSULE v377 recovered=2 denied=11 authorization=DENY');
 }
-if(process.argv[1]===fileURLToPath(import.meta.url)){runWitnessRotation371();runHistoricalChronology372();runDualTimeWitness373();}
+const capsulePin377=t=>Buffer.from('PALACO-COLD-CAPSULE-PIN-v377\0'+JSON.stringify([t.session,t.initial,t.registryId,t.clockIds,t.anchorIds,t.custodyIds,t.floorId,t.recoveryIds,t.registry,t.baseline,t.epoch,t.head,t.rotation,t.digest]));
+// v377: public-key-only cold recovery. The trust configuration is not read from the capsule.
+function recoverCapsule377(bytes,t){
+  const check=(v,m)=>{if(!v)throw Error('v377 '+m);};
+  const eq=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+  const domain=(d,k,v)=>Buffer.from(d+'\0'+k+'\0'+JSON.stringify(v));
+  const E=(k,v)=>domain('PALACO-DUAL-TIME-v373',k,v),P=(k,v)=>domain('PALACO-TEMPORAL-CUSTODY-v374',k,v),S=(k,v)=>domain('PALACO-TEMPORAL-CUSTODIAN-SUCCESSION-v375',k,v);
+  check(Buffer.isBuffer(bytes)&&bytes.length>0&&bytes.length<=524288,'size');
+  check(sha(bytes)===t.digest,'pin');
+  check(Array.isArray(t.recoveryIds)&&t.recoveryIds.length===2&&new Set(t.recoveryIds).size===2&&Array.isArray(t.recoveryProofs)&&t.recoveryProofs.length===2&&t.recoveryIds.every((k,c)=>ok(k,capsulePin377(t),t.recoveryProofs[c])),'recovery quorum');
+  const a=JSON.parse(bytes);check(bytes.equals(Buffer.from(JSON.stringify(a)))&&Array.isArray(a)&&a.length===7,'canonical');
+  const [rotations,registryProof,baseReceipts,baseJournals,records,histories,finalProof]=a;
+  const {session,initial,registryId,clockIds,anchorIds,custodyIds,floorId}=t;
+  check([initial,clockIds,anchorIds,custodyIds].every(x=>Array.isArray(x)&&x.length===2),'root roles');
+  const fixed=[...initial,registryId,...clockIds,...anchorIds,...custodyIds,floorId,...t.recoveryIds];
+  check(new Set(fixed).size===fixed.length,'roots');fixed.forEach(key);
+  const g=gate(session,initial,registryId),states=[g.start];
+  check(Array.isArray(rotations)&&rotations.length===2,'registry length');
+  for(const r of rotations)states.push(g.advance(states.at(-1),r));
+  const last=states.at(-1),reserved=[...states.flatMap(s=>s.roster),registryId,...clockIds,...anchorIds,floorId,...t.recoveryIds];
+  check(new Set([...reserved,...custodyIds]).size===reserved.length+2,'root separation');
+  const registry=g.recover(Buffer.from(JSON.stringify(rotations)),{epoch:2,head:t.registry},registryProof);
+  const quorum=(ks,b,ps)=>Array.isArray(ps)&&ps.length===2&&ks.every((k,c)=>ok(k,b,ps[c]));
+  function journals(bs,prior){
+    check(Array.isArray(bs)&&bs.length===2,'journal pair');
+    const views=bs.map((b,c)=>{
+      check(Array.isArray(b)&&b.length===5&&typeof b[0]==='string'&&b[0].length<=65536&&b[0].length%2===0&&hex(b[0],b[0].length),'journal bytes');
+      const raw=Buffer.from(b[0],'hex'),rows=JSON.parse(raw);check(raw.equals(Buffer.from(JSON.stringify(rows)))&&Array.isArray(rows)&&rows.length===b[1]&&rows.length<=32&&b[3]===last.head,'journal shape');
+      check(ok(anchorIds[c],E('checkpoint',[session,c,clockIds[c],anchorIds[c],b[1],b[2],b[3]]),b[4]),'journal checkpoint');
+      let head=sha(E('root',[session,c,clockIds[c],anchorIds[c],registryId,states[0].head])),tick=-1,epoch=0;const seen=new Set();
+      const events=rows.map((r,i)=>{check(Array.isArray(r)&&r.length===2&&Array.isArray(r[0])&&r[0].length===6,'record');const [body,proof]=r,[scope,ch,prev,index,time,event]=body;
+        check(ok(clockIds[c],E('event',body),proof)&&scope===session&&ch===c&&prev===head&&index===i&&Number.isSafeInteger(time)&&time>tick,'journal proof');
+        check(Array.isArray(event)&&event.length===4&&event[1]===epoch&&event[2]===states[epoch].head,'epoch');
+        if(event[0]==='rotation'){check(epoch<2&&event[3]===states[epoch+1].head,'rotation');epoch++;}else{check(event[0]==='proof'&&hex(event[3],64)&&!seen.has(event[3]),'commitment');seen.add(event[3]);}
+        head=sha(E('chain',r));tick=time;return event;});
+      check(head===b[2]&&epoch===2,'journal head');
+      if(prior){const p=JSON.parse(Buffer.from(prior[c][0],'hex'));check(rows.length>p.length&&eq(rows.slice(0,p.length),p),'append only');}
+      return events;
+    });check(eq(views[0],views[1]),'split view');return bs.map(b=>[b[1],b[2],b[3],sha(Buffer.from(b[0],'hex')),b[4]]);
+  }
+  let prev=sha(P('root',[session,registryId,clockIds,anchorIds,custodyIds])),prior=null,receiptHashes;
+  check(Array.isArray(baseReceipts)&&baseReceipts.length===2&&baseReceipts.every(r=>Array.isArray(r)&&r.length===2)&&Array.isArray(baseJournals)&&baseJournals.length===2,'baseline');
+  for(let i=0;i<2;i++){
+    const desc=journals(baseJournals[i],prior),body=[session,i,prev,last.head,desc,clockIds,anchorIds,custodyIds];
+    const hashes=[];let next;
+    for(let c=0;c<2;c++){const raw=Buffer.from(baseReceipts[i][c],'hex'),r=JSON.parse(raw);check(raw.equals(Buffer.from(JSON.stringify(r)))&&r.length===4&&eq(r[0],body)&&r[2]===c&&quorum(anchorIds,P('publication',body),r[1]),'baseline publication');
+      const h=sha(P('head',[body,r[1]]));check(ok(custodyIds[c],P('receipt',[h,c,custodyIds[c]]),r[3])&&(c===0||next===h),'baseline receipt');next=h;hashes.push(sha(raw));}
+    prev=next;prior=baseJournals[i];receiptHashes=hashes;
+  }
+  check(prev===t.baseline,'baseline pin');
+  let s={epoch:0,generation:1,head:prev,rotation:sha(S('root',[session,prev,receiptHashes,custodyIds,floorId])),roster:custodyIds,revoked:[],receipts:receiptHashes};
+  check(Array.isArray(records)&&records.length===t.epoch&&records.length<=8&&histories.length===records.length,'archive count');
+  for(let i=0;i<records.length;i++){
+    const [next,out,inc,pub,att,receipts]=records[i];check(records[i].length===6&&Array.isArray(next)&&next.length===2&&new Set(next).size===2&&next.every(k=>!reserved.includes(k)&&!s.roster.includes(k)&&!s.revoked.includes(k)),'custodian policy');next.forEach(key);
+    const body=[session,s.epoch,s.generation,s.head,s.rotation,s.receipts,s.roster,s.revoked,next,floorId];
+    check(quorum(s.roster,S('outgoing',body),out)&&quorum(next,S('incoming',body),inc),'succession proof');
+    const rotation=sha(S('rotation',[body,out,inc])),desc=journals(histories[i],prior);
+    check(eq(pub,[session,s.generation+1,s.head,rotation,last.head,next,desc])&&quorum(anchorIds,S('publication',pub),att),'publication');
+    const head=sha(S('head',[pub,att]));check(Array.isArray(receipts)&&receipts.length===2&&next.every((k,c)=>ok(k,S('receipt',[session,head,rotation,c,k]),receipts[c])),'successor receipt');
+    s={epoch:s.epoch+1,generation:s.generation+1,head,rotation,roster:next,revoked:[...s.revoked,...s.roster],receipts:receipts.map((p,c)=>sha(S('receipt-record',[head,rotation,c,next[c],p])))};prior=histories[i];
+  }
+  check(s.head===t.head&&s.rotation===t.rotation&&ok(floorId,S('checkpoint',[session,s.epoch,s.generation,s.head,s.rotation,s.roster,s.revoked,s.receipts,floorId]),finalProof),'final checkpoint');
+  return {epoch:s.epoch,head:s.head,revoked:s.revoked.map(fp),registry:registry.head,authorization:'DENY',decision:'QUARANTINE'};
+}
+if(process.argv[1]===fileURLToPath(import.meta.url)){if(process.argv[2]==='--cold-v377'){const [b,t]=JSON.parse(readFileSync(0,'utf8'));console.log(JSON.stringify(recoverCapsule377(Buffer.from(b,'hex'),t)));}else{runWitnessRotation371();runHistoricalChronology372();runDualTimeWitness373();}}
