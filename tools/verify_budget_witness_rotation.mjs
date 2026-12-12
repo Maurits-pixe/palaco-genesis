@@ -892,6 +892,83 @@ export function runDualTimeWitness373(){
   }finally{rmSync(dir385,{recursive:true,force:true});}
   assert.deepEqual([committed385,denied385,crashes385,recovered385],[2,24,8,11]);
   console.log('RESOURCE-REPLAY-UNIFIED-CAS v385 committed=2 denied=24 crashes=8 recovered=11 authorization=DENY');
+  // v386: two publication journals and a separately pinned, signed checkpoint.
+  const publishers386=[0,1].map(()=>generateKeyPairSync('ed25519'));
+  const anchor386=generateKeyPairSync('ed25519');
+  const keys386=publishers386.map(k=>der(k.publicKey)),anchorId386=der(anchor386.publicKey);
+  const cfg386={scope:scope379,keys:keys386,anchor:anchorId386};
+  const roots386=[...reserved383,...writerIds383,...witnessIds383];
+  assert.equal(new Set([...roots386,...keys386,anchorId386]).size,new Set(roots386).size+3);
+  const D386=(kind,v)=>Buffer.from('PALACO-UNIFIED-PUBLICATION-v386\0'+kind+'\0'+JSON.stringify(v));
+  const entryHead386=r=>sha(D386('entry',r));
+  const body386=(i,p,previous,token)=>[cfg386.scope,i,p.digest,p.archive.archiveDigest,p.writer.head,p.writer.digest,previous,token];
+  const journals386=[[],[]],snapshots386=[],anchors386=[];let previous386=[null,null];
+  for(let i=0;i<3;i++){
+    const token=i?token385(i-1,writers383[i-1]):null;
+    const body=body386(i,pins385[i],previous386,token);
+    const entries=publishers386.map((k,c)=>[body,sig(k.privateKey,D386('receipt',[c,body]))]);
+    for(let c=0;c<2;c++)journals386[c].push(entries[c]);
+    previous386=entries.map(entryHead386);
+    const checkpoint=[cfg386.scope,i,pins385[i].digest,previous386,keys386,anchorId386];
+    anchors386.push(Buffer.from(JSON.stringify([checkpoint,sig(anchor386.privateKey,D386('checkpoint',checkpoint))])));
+    snapshots386.push(journals386.map(j=>Buffer.from(JSON.stringify(j))));
+  }
+  const dirs386=[0,1,2,3].map(()=>mkdtempSync(join(tmpdir(),'palaco-publication-v386-')));
+  const put386=(c,b)=>writeLedger381(dirs386[c],b,'none');
+  function admit386(i,expected=sha(anchors386[i]),config=cfg386){
+    if(config.scope!==scope379||!Array.isArray(config.keys)||config.keys.length!==2||new Set([...config.keys,config.anchor]).size!==3||[...config.keys,config.anchor].some(k=>roots386.includes(k)))throw Error('v386 roles');
+    [...config.keys,config.anchor].forEach(key);
+    const raw=readCustody379(dirs386[2]);if(sha(raw)!==expected)throw Error('v386 external floor');
+    const cp=JSON.parse(raw);if(!Array.isArray(cp)||cp.length!==2||!raw.equals(Buffer.from(JSON.stringify(cp)))||!ok(config.anchor,D386('checkpoint',cp[0]),cp[1]))throw Error('v386 checkpoint proof');
+    const p=pins385[i],head=cp[0];
+    if(!Array.isArray(head)||head.length!==6||JSON.stringify(head.slice(0,3))!==JSON.stringify([config.scope,i,p.digest])||JSON.stringify(head.slice(4))!==JSON.stringify([config.keys,config.anchor]))throw Error('v386 checkpoint binding');
+    const logs=dirs386.slice(0,2).map(d=>{const b=readCustody379(d),l=JSON.parse(b);if(!Array.isArray(l)||l.length!==i+1||!b.equals(Buffer.from(JSON.stringify(l))))throw Error('v386 journal shape');return l;});
+    const live=readCustody379(dirs386[3]);if(sha(live)!==p.digest)throw Error('v386 live floor');
+    let previous=[null,null],state;
+    for(let n=0;n<=i;n++){
+      const entries=logs.map(l=>l[n]),token=entries[0]?.[0]?.[7];
+      const body=body386(n,pins385[n],previous,token);
+      if(!entries.every((r,c)=>Array.isArray(r)&&r.length===2&&JSON.stringify(r[0])===JSON.stringify(body)&&ok(config.keys[c],D386('receipt',[c,body]),r[1])))throw Error('v386 receipt proof');
+      const next=verifyUnified385(n===i?live:frames385[n],capsule377,trust377,config384,pins385[n]);
+      if(n===0?token!==null:!ok(state.writer,unifiedMessage385(config384,pins385[n-1],pins385[n]),token))throw Error('v386 writer proof');
+      state=next;previous=entries.map(entryHead386);
+    }
+    if(JSON.stringify(previous)!==JSON.stringify(head[3]))throw Error('v386 receipt floor');
+    return Object.freeze({...state,publication:'VERIFIED',decision:'QUARANTINE'});
+  }
+  let accepted386=0,denied386=0,interrupted386=0;
+  const reject386=(f,r)=>{assert.throws(f,r);denied386++;};
+  try{
+    for(let i=0;i<3;i++){
+      put386(0,snapshots386[i][0]);
+      if(i){reject386(()=>admit386(i),/v386 external floor/);put386(2,anchors386[i]);reject386(()=>admit386(i),/v386 journal shape/);
+        const fd=openSync(join(dirs386[1],'stage'),'wx',0o600);try{writeFileSync(fd,snapshots386[i][1]);fsyncSync(fd);}finally{closeSync(fd);}syncDir(dirs386[1]);
+        reject386(()=>admit386(i),/v379 uncertain custody/);interrupted386++;unlinkSync(join(dirs386[1],'stage'));syncDir(dirs386[1]);}
+      put386(1,snapshots386[i][1]);put386(2,anchors386[i]);put386(3,frames385[i]);
+      const r=admit386(i);assert.equal(r.writer,writerIds383[i]);assert.deepEqual(r.revoked,writerIds383.slice(0,i));assert.equal(r.authorization,'DENY');accepted386++;
+    }
+    for(let c=0;c<2;c++)put386(c,snapshots386[1][c]);put386(2,anchors386[1]);put386(3,frames385[1]);
+    reject386(()=>admit386(2),/v386 external floor/);
+    reject386(()=>admit386(2,sha(anchors386[1])),/v386 checkpoint binding/);
+    for(let c=0;c<2;c++)put386(c,snapshots386[2][c]);put386(2,anchors386[2]);
+    reject386(()=>admit386(2),/v386 live floor/);put386(3,frames385[2]);
+    put386(1,snapshots386[2][0]);reject386(()=>admit386(2),/v386 receipt proof/);put386(1,snapshots386[2][1]);
+    const bad=JSON.parse(anchors386[2]);bad[1]='00'.repeat(64);const badBytes=Buffer.from(JSON.stringify(bad));put386(2,badBytes);reject386(()=>admit386(2,sha(badBytes)),/v386 checkpoint proof/);put386(2,anchors386[2]);
+    reject386(()=>admit386(2,sha(anchors386[2]),{...cfg386,keys:[keys386[0],keys386[0]]}),/v386 roles/);
+    reject386(()=>admit386(2,sha(anchors386[2]),{...cfg386,anchor:writerIds383[0]}),/v386 roles/);
+    // Even fresh publication signatures and a fresh anchor cannot validate a wrong writer token.
+    const fork=journals386.map(j=>structuredClone(j)),wrong=body386(2,pins385[2],fork.map(j=>entryHead386(j[1])),sig(writers383[0].privateKey,unifiedMessage385(config384,pins385[1],pins385[2])));
+    for(let c=0;c<2;c++){fork[c][2]=[wrong,sig(publishers386[c].privateKey,D386('receipt',[c,wrong]))];put386(c,Buffer.from(JSON.stringify(fork[c])));}
+    const forkCp=[scope379,2,pins385[2].digest,fork.map(j=>entryHead386(j[2])),keys386,anchorId386];
+    const forkAnchor=Buffer.from(JSON.stringify([forkCp,sig(anchor386.privateKey,D386('checkpoint',forkCp))]));put386(2,forkAnchor);
+    reject386(()=>admit386(2,sha(forkAnchor)),/v386 writer proof/);
+    for(let c=0;c<2;c++)put386(c,snapshots386[2][c]);put386(2,anchors386[2]);
+    unlinkSync(join(dirs386[1],'receipts'));syncDir(dirs386[1]);reject386(()=>admit386(2),/ENOENT/);put386(1,snapshots386[2][1]);
+    const badLive=Buffer.from(frames385[2]);badLive[10]^=1;put386(3,badLive);reject386(()=>admit386(2),/v386 live floor/);put386(3,frames385[2]);
+    assert.equal(admit386(2).publication,'VERIFIED');accepted386++;
+  }finally{for(const d of dirs386)rmSync(d,{recursive:true,force:true});}
+  assert.deepEqual([accepted386,denied386,interrupted386],[4,16,2]);
+  console.log('RESOURCE-REPLAY-UNIFIED-PUBLICATION v386 accepted=4 denied=16 interrupted=2 publishers=2 authorization=DENY');
 }
 const capsulePin377=t=>Buffer.from('PALACO-COLD-CAPSULE-PIN-v377\0'+JSON.stringify([t.session,t.initial,t.registryId,t.clockIds,t.anchorIds,t.custodyIds,t.floorId,t.recoveryIds,t.registry,t.baseline,t.epoch,t.head,t.rotation,t.digest]));
 // v377: public-key-only cold recovery. The trust configuration is not read from the capsule.
