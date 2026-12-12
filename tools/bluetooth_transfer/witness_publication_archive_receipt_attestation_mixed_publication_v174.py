@@ -149,7 +149,8 @@ def _local(con, registry, approved, base_pin, witnesses, checkpoint, pin, publis
     if set(publishers) & (set(result["active_governor_ids"]) |
                          set(result["retired_governor_ids"])):
         raise EvidenceRejected("publication keys overlap historical governors")
-    return cp, [mixed._bridge(registry, approved, base_pin)] + [digest(x) for x in extension]
+    return (cp, [mixed._bridge(registry, approved, base_pin)] + [digest(x) for x in extension],
+            sorted(set(result["active_governor_ids"]) | set(result["retired_governor_ids"])))
 
 
 def publish(path, local, registry, base_checkpoint, base_pin, witnesses, root, root_pin,
@@ -170,7 +171,7 @@ def publish(path, local, registry, base_checkpoint, base_pin, witnesses, root, r
                                   publication_id, roster, prior_generation, prior_receipt_pin)
             with closing(mixed.durable._connect(local, True)) as source:
                 source.execute("BEGIN")
-                cp, local_heads = _local(source, registry, approved, base_pin, witnesses,
+                cp, local_heads, local_governor_ids = _local(source, registry, approved, base_pin, witnesses,
                                          checkpoint, checkpoint_pin, roster)
                 if cp["generation"] != prior_generation + 1 or local_heads[:-1] != heads:
                     raise EvidenceRejected("local history is not exact published successor")
@@ -207,7 +208,7 @@ def reconcile(path, local, registry, base_checkpoint, base_pin, witnesses, root,
                                   publication_id, roster, external_generation, external_receipt_pin)
             with closing(mixed.durable._connect(local, True)) as source:
                 source.execute("BEGIN")
-                cp, local_heads = _local(source, registry, approved, base_pin, witnesses,
+                cp, local_heads, local_governor_ids = _local(source, registry, approved, base_pin, witnesses,
                                          checkpoint, checkpoint_pin, roster)
                 shared = 0
                 for a, b in zip(heads, local_heads):
@@ -235,4 +236,6 @@ def reconcile(path, local, registry, base_checkpoint, base_pin, witnesses, root,
     return {"status": status, "local_generation": cp["generation"],
             "external_generation": external_generation, "shared_generation":
             approved["generation"] + shared - 1, "receipt": receipt,
-            "receipt_digest": external_receipt_pin, "decision": "HOLD", "authorization": "DENY"}
+            "receipt_digest": external_receipt_pin, "local_head": local_heads[-1],
+            "external_head": heads[-1], "external_checkpoint_pin": pins[-1],
+            "local_governor_ids": local_governor_ids, "decision": "HOLD", "authorization": "DENY"}
