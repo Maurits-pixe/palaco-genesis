@@ -12,7 +12,7 @@ Existing local directory required. UNC roots and final directory/file reparse po
 
 Output distinguishes ChallengeConsumedInLocalLedger=true from LedgerRollbackProtectionVerified=false. DeviceProvenanceVerified, AntiRollbackVerified and RuntimeAuthorized remain false. A consumption record is not a grant. Issue/use scripts write public local evidence only and perform no TPM/network/key-enrollment operation.
 
-Ten scenario checks cover successful use/replay, invalid-signature no-consume, changed policy, corrupt issuance, partial-spent retention, random distinct challenges, explicit deletion/rollback limit, actual concurrent fresh-process CLI use (one winner), subsequent process replay refusal and JSON limits. Existing183 attestation cases and previous Windows suites stay in regression coverage. Tests use disposable filesystem roots/software keys.
+Eleven scenario checks cover successful use/replay, invalid-signature no-consume, changed policy, corrupt issuance, partial-spent retention, random distinct challenges, explicit deletion/rollback limit, standalone issuance/consumption, actual concurrent fresh-process CLI use (one winner), subsequent process replay refusal and JSON limits. Existing183 attestation cases and previous Windows suites stay in regression coverage. Tests use disposable filesystem roots/software keys.
 
 AI-review through three lenses: TRIAS — local consumption cannot activate/approve runtime, no cleanup bypass exposed; ORACLE — one-use is demonstrated within retained local state only, with whole-ledger rollback explicitly unprotected; MENTOR — exact records/verify-before-create avoid consuming challenges on bad signatures while preserving uncertain write evidence. Dissent: production anti-rollback and TPM enrollment stay HOLD.
 

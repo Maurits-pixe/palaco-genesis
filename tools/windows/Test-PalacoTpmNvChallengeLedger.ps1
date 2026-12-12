@@ -90,6 +90,30 @@ try {
     $again = $ledger::VerifyAndConsume($case.Root, $case.Message, $case.Signature, $case.Issued.Policy)
     Assert-True (-not $again.LedgerRollbackProtectionVerified) 'restored ledger limitation'
     $count++
+    # Exercise the standalone random issuance frontend before concurrency tests.
+    $case = New-Case
+    function Quote-IssuePath([string]$Path) { return "'" + $Path.Replace("'", "''") + "'" }
+    $issuer = Join-Path $PSScriptRoot 'New-PalacoTpmNvChallenge.ps1'
+    $issueCommand = '& ' + (Quote-IssuePath $issuer) +
+        ' -ChallengeLedgerDirectory ' + (Quote-IssuePath $case.Root) +
+        ' -QualifiedSignerHex ' + (Hex $signer) + ' -NvNameHex ' + (Hex $nv) +
+        ' -RsaModulusHex ' + (Hex $public.Modulus) +
+        ' -MinimumCounter 7 -ExpectedResetCount 3 -ExpectedRestartCount 4'
+    $issueEncoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($issueCommand))
+    $issueOutput = & (Get-Process -Id $PID).Path -NoProfile -NonInteractive -EncodedCommand $issueEncoded
+    Assert-True ($LASTEXITCODE -eq 0) 'issuer process exit'
+    $issuedJson = ($issueOutput -join [Environment]::NewLine) | ConvertFrom-Json
+    Assert-True ($issuedJson.ChallengeHex.Length -eq 64 -and -not $issuedJson.RuntimeAuthorized) 'issuer JSON'
+    [byte[]]$issuedNonce = Unhex $issuedJson.ChallengeHex
+    [byte[]]$issuedMessage = $case.Message.Clone()
+    [Array]::Copy($issuedNonce, 0, $issuedMessage, 44, 32)
+    [byte[]]$issuedSignature = @(0,0x14,0,0x0b,1,0) + $rsa.SignData($issuedMessage,
+        [System.Security.Cryptography.HashAlgorithmName]::SHA256,
+        [System.Security.Cryptography.RSASignaturePadding]::Pkcs1)
+    $issuedPolicy = [Palaco.WindowsTpm.NvAttestationPolicy]::new($signer, $nv, $issuedNonce, $public.Modulus, 7, 3, 4)
+    $issuerReview = $ledger::VerifyAndConsume($case.Root, $issuedMessage, $issuedSignature, $issuedPolicy)
+    Assert-True ($issuerReview.ChallengeId -ceq $issuedJson.ChallengeId) 'issued CLI record consumable'
+    $count++
     # Actual fresh-process concurrent use and subsequent replay through the CLI.
     $case = New-Case
     $attestPath = Join-Path $case.Root 'attest.bin'; $signaturePath = Join-Path $case.Root 'signature.bin'
