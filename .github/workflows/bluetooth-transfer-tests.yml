@@ -166,6 +166,20 @@ jobs:
         working-directory: tools/bluetooth_transfer
         run: python -m unittest -v test_witness_publication_archive_receipt_attestation_endpoint_registry_v171
 
+  bluetooth-governor-succession-v172:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install reviewed Ed25519 dependency
+        run: python -m pip install "cryptography>=44,<49"
+      - name: Verify governor and endpoint succession
+        working-directory: tools/bluetooth_transfer
+        run: python -m unittest -v test_witness_publication_archive_receipt_attestation_governor_succession_v172
+
   bluetooth-stdlib-tests:
     runs-on: ubuntu-latest
     timeout-minutes: 120
