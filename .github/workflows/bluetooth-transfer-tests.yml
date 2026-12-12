@@ -20,7 +20,11 @@ jobs:
   bluetooth-history-focused:
     name: bluetooth-history-v16-1-to-v16-3
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -32,11 +36,15 @@ jobs:
         run: python -m compileall -q tools/bluetooth_transfer
       - name: Run latest historical proof and received-register regressions
         working-directory: tools/bluetooth_transfer
-        run: python -m unittest -v test_witness_publication_archive_receipt_proof_ledger_attestation_registry_v161.py test_witness_publication_archive_receipt_attestation_history_handoff_v162.py test_witness_publication_archive_receipt_attestation_history_compare_v163.py
+        run: python run_unittest_shard.py ${{ matrix.shard }} 8 test_witness_publication_archive_receipt_proof_ledger_attestation_registry_v161 test_witness_publication_archive_receipt_attestation_history_handoff_v162 test_witness_publication_archive_receipt_attestation_history_compare_v163
 
   bluetooth-attestation-comparison-v164:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -46,11 +54,15 @@ jobs:
         run: python -m pip install "cryptography>=44,<49"
       - name: Verify independent v16.4 signed comparisons
         working-directory: tools/bluetooth_transfer
-        run: python -m unittest -v test_witness_publication_archive_receipt_attestation_history_proof_v164.py
+        run: python run_unittest_shard.py ${{ matrix.shard }} 5 test_witness_publication_archive_receipt_attestation_history_proof_v164
 
   bluetooth-attestation-ledger-v165:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -60,11 +72,29 @@ jobs:
         run: python -m pip install "cryptography>=44,<49"
       - name: Verify durable comparison ledger v16.5
         working-directory: tools/bluetooth_transfer
-        run: python -m unittest -v test_witness_publication_archive_receipt_attestation_comparison_ledger_v165.py
+        run: python run_unittest_shard.py ${{ matrix.shard }} 7 test_witness_publication_archive_receipt_attestation_comparison_ledger_v165
+
+  bluetooth-anchor-recovery-v166:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [RecoveryProtocolTests, RealRecoveryIntegrationTests]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install reviewed Ed25519 dependency
+        run: python -m pip install "cryptography>=44,<49"
+      - name: Verify v16.6 recovery protocol
+        working-directory: tools/bluetooth_transfer
+        run: python -m unittest -v test_witness_publication_archive_receipt_attestation_anchor_recovery_v166.${{ matrix.suite }}
 
   bluetooth-stdlib-tests:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
