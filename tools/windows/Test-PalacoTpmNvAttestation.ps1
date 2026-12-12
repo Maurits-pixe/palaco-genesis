@@ -17,8 +17,7 @@ function Set-U64([byte[]]$Buffer, [int]$Offset, [uint64]$Value) {
     if ([BitConverter]::IsLittleEndian) { [Array]::Reverse($bytes) }
     [Array]::Copy($bytes, 0, $Buffer, $Offset, 8)
 }
-$rsa = [System.Security.Cryptography.RSA]::Create()
-$rsa.KeySize = 2048
+$rsa = [System.Security.Cryptography.RSACng]::new(2048)
 try {
     $public = $rsa.ExportParameters($false)
     [byte[]]$signer = @(0,0x0b) + (New-Object byte[] 32)
@@ -97,5 +96,36 @@ try {
     $challenge[0] = 99
     $null = $verifier::Verify($message, $signature, $policy)
     $count++
+    # Verify the standalone bounded-file/JSON entry point in a fresh process.
+    $root = Join-Path ([System.IO.Path]::GetTempPath()) ('palaco-nv062-' + [guid]::NewGuid().ToString('N'))
+    $null = [System.IO.Directory]::CreateDirectory($root)
+    try {
+        $attestPath = Join-Path $root 'attest.bin'
+        $signaturePath = Join-Path $root 'signature.bin'
+        [System.IO.File]::WriteAllBytes($attestPath, $message)
+        [System.IO.File]::WriteAllBytes($signaturePath, [byte[]]$signature)
+        function Hex-Bytes([byte[]]$Bytes) { return [BitConverter]::ToString($Bytes).Replace('-', '').ToLowerInvariant() }
+        function Quote-Path([string]$Path) { return "'" + $Path.Replace("'", "''") + "'" }
+        $entry = Join-Path $PSScriptRoot 'Verify-PalacoTpmNvAttestation.ps1'
+        # Challenge input array was mutated above; reconstruct the independent original.
+        [byte[]]$originalChallenge = New-Object byte[] 32
+        $originalChallenge[0] = 11
+        $command = '& ' + (Quote-Path $entry) +
+            ' -AttestationPath ' + (Quote-Path $attestPath) +
+            ' -SignaturePath ' + (Quote-Path $signaturePath) +
+            ' -QualifiedSignerHex ' + (Hex-Bytes $signer) +
+            ' -NvNameHex ' + (Hex-Bytes $nv) +
+            ' -ChallengeHex ' + (Hex-Bytes $originalChallenge) +
+            ' -RsaModulusHex ' + (Hex-Bytes $public.Modulus) +
+            ' -MinimumCounter 7 -ExpectedResetCount 3 -ExpectedRestartCount 4'
+        $encoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($command))
+        $executable = (Get-Process -Id $PID).Path
+        $output = & $executable -NoProfile -NonInteractive -EncodedCommand $encoded
+        Assert-True ($LASTEXITCODE -eq 0) 'standalone verifier exit'
+        $json = ($output -join [Environment]::NewLine) | ConvertFrom-Json
+        Assert-True ($json.CounterDecimal -ceq '42' -and $json.ChallengeBound) 'standalone JSON'
+        Assert-True (-not $json.DeviceProvenanceVerified -and -not $json.RuntimeAuthorized) 'standalone held limits'
+        $count++
+    } finally { [System.IO.Directory]::Delete($root, $true) }
     Write-Output "PASS: $count signed NV attestation cases; software fixture key, TPM provenance NOT VERIFIED."
 } finally { $rsa.Dispose() }
