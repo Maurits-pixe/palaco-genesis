@@ -17,6 +17,23 @@ permissions:
   actions: read
 
 jobs:
+  bluetooth-history-focused:
+    name: bluetooth-history-v16-1-to-v16-3
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install reviewed Ed25519 dependency
+        run: python -m pip install "cryptography>=44,<49"
+      - name: Compile latest history modules and tests
+        run: python -m compileall -q tools/bluetooth_transfer
+      - name: Run latest historical proof and received-register regressions
+        working-directory: tools/bluetooth_transfer
+        run: python -m unittest -v test_witness_publication_archive_receipt_proof_ledger_attestation_registry_v161.py test_witness_publication_archive_receipt_attestation_history_handoff_v162.py test_witness_publication_archive_receipt_attestation_history_compare_v163.py
+
   bluetooth-stdlib-tests:
     runs-on: ubuntu-latest
     timeout-minutes: 15
