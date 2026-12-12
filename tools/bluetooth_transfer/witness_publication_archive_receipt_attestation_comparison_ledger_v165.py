@@ -194,7 +194,7 @@ def connect(path: Path, read_only: bool) -> sqlite3.Connection:
 
 def _check_schema(con: sqlite3.Connection) -> None:
     schema = con.execute(
-        "SELECT type,name,sql FROM sqlite_master WHERE name NOT LIKE 'sqlite_%'"
+        "SELECT type,name,sql FROM sqlite_master WHERE name NOT GLOB 'sqlite_*'"
     ).fetchall()
     if schema != [("table", "attestation_comparisons", SCHEMA.rstrip(";"))]:
         raise EvidenceRejected("unexpected ledger schema, triggers or views")
@@ -295,7 +295,8 @@ def append(path: Path, independently_pinned_prior_head: str,
                 "INSERT INTO attestation_comparisons VALUES (?,?,?,?,?,?)",
                 (seq, digest(raw), verified["proof_digest"],
                  verified["archive_pair_digest"], nonce, raw))
-            _check_schema(con)
+            _replay(con, independent_event_digest, seq,
+                    [*prior_original_sources, original], trusted_archivists)
             con.execute("COMMIT")
         except sqlite3.IntegrityError as exc:
             if con.in_transaction:

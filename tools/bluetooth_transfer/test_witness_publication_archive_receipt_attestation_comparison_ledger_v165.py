@@ -158,7 +158,7 @@ class DurableSignedProofLedgerAttestationRegistryTests(unittest.TestCase):
 
     def test_unexpected_trigger_rejected_before_append(self):
         with sqlite3.connect(self.path) as con:
-            con.execute("CREATE TRIGGER unexpected AFTER INSERT ON attestation_comparisons "
+            con.execute("CREATE TRIGGER sqliteXunexpected AFTER INSERT ON attestation_comparisons "
                         "BEGIN DELETE FROM attestation_comparisons; END")
         with self.assertRaises(EvidenceRejected):
             self.store()
