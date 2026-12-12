@@ -104,7 +104,7 @@ class SegmentedTests(unittest.TestCase):
 
     def test_bool_index_denied(self):
         with self.assertRaises(EvidenceRejected):
-            self.accept(0,index=False)
+            transfer.accept(**self.inputs(),index=False,ciphertext=self.frames[0])
 
     def test_concurrent_duplicate(self):
         with ThreadPoolExecutor(max_workers=2) as pool:
