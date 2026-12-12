@@ -48,6 +48,20 @@ jobs:
         working-directory: tools/bluetooth_transfer
         run: python -m unittest -v test_witness_publication_archive_receipt_attestation_history_proof_v164.py
 
+  bluetooth-attestation-ledger-v165:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install reviewed Ed25519 dependency
+        run: python -m pip install "cryptography>=44,<49"
+      - name: Verify durable comparison ledger v16.5
+        working-directory: tools/bluetooth_transfer
+        run: python -m unittest -v test_witness_publication_archive_receipt_attestation_comparison_ledger_v165.py
+
   bluetooth-stdlib-tests:
     runs-on: ubuntu-latest
     timeout-minutes: 15
