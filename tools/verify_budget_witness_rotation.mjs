@@ -969,6 +969,84 @@ export function runDualTimeWitness373(){
   }finally{for(const d of dirs386)rmSync(d,{recursive:true,force:true});}
   assert.deepEqual([accepted386,denied386,interrupted386],[4,16,2]);
   console.log('RESOURCE-REPLAY-UNIFIED-PUBLICATION v386 accepted=4 denied=16 interrupted=2 publishers=2 authorization=DENY');
+  // v387: historical v386 publications stay immutable across publisher succession.
+  const U387=(kind,v)=>Buffer.from('PALACO-PUBLICATION-SUCCESSION-v387\0'+kind+'\0'+JSON.stringify(v));
+  const groups387=[publishers386,...Array.from({length:2},()=>[0,1].map(()=>generateKeyPairSync('ed25519')))];
+  const roster387=groups387.map(g=>g.map(k=>der(k.publicKey)));
+  const checkpoint387=generateKeyPairSync('ed25519'),cpId387=der(checkpoint387.publicKey);
+  const reserved387=[...roots386,anchorId386,cpId387];
+  assert.equal(new Set([...reserved387,...roster387.flat()]).size,new Set(roots386).size+8);
+  const history387=Buffer.from(JSON.stringify([snapshots386[2].map(b=>b.toString('hex')),anchors386.map(b=>b.toString('hex'))]));
+  const historyPin387=sha(history387);
+  const eq387=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+  const quorum387=(ks,body,ps)=>Array.isArray(ps)&&ps.length===2&&ks.every((k,c)=>ok(k,body,ps[c]));
+  function historical387(raw){
+    if(!Buffer.isBuffer(raw)||raw.length>65536||sha(raw)!==historyPin387)throw Error('v387 historical floor');
+    const a=JSON.parse(raw);if(!Array.isArray(a)||a.length!==2||!raw.equals(Buffer.from(JSON.stringify(a)))||a[0].length!==2||a[1].length!==3)throw Error('v387 historical shape');
+    const logs=a[0].map(h=>JSON.parse(Buffer.from(h,'hex')));let prior=[null,null];
+    for(let i=0;i<3;i++){
+      const entries=logs.map(l=>l[i]),token=entries[0][0][7],body=body386(i,pins385[i],prior,token);
+      if(!entries.every((r,c)=>eq387(r[0],body)&&ok(keys386[c],D386('receipt',[c,body]),r[1])))throw Error('v387 historical receipt');
+      if(i===0?token!==null:!ok(writerIds383[i-1],unifiedMessage385(config384,pins385[i-1],pins385[i]),token))throw Error('v387 historical writer');
+      prior=entries.map(entryHead386);
+      const cp=JSON.parse(Buffer.from(a[1][i],'hex'));
+      if(!eq387(cp[0],[scope379,i,pins385[i].digest,prior,keys386,anchorId386])||!ok(anchorId386,D386('checkpoint',cp[0]),cp[1]))throw Error('v387 historical checkpoint');
+    }
+    if(!logs.every(l=>l.length===3))throw Error('v387 historical count');return prior;
+  }
+  const root387={generation:0,head:sha(U387('root',[scope379,historyPin387,keys386,anchorId386,cpId387])),active:keys386,revoked:[]};
+  const body387=(s,next)=>[scope379,s.generation,s.head,historyPin387,s.active,s.revoked,next,cpId387];
+  const receipt387=(s,h,next,c)=>U387('receipt',[scope379,s.generation+1,h,historyPin387,c,next[c]]);
+  function propose387(s,outgoing,incoming){
+    const next=incoming.map(k=>der(k.publicKey)),body=body387(s,next),out=outgoing.map(k=>sig(k.privateKey,U387('outgoing',body))),inc=incoming.map(k=>sig(k.privateKey,U387('incoming',body)));
+    const h=sha(U387('rotation',[body,out,inc]));return [next,out,inc,incoming.map((k,c)=>sig(k.privateKey,receipt387(s,h,next,c)))];
+  }
+  function advance387(s,r){
+    if(!Array.isArray(r)||r.length!==4||!Array.isArray(r[0])||r[0].length!==2)throw Error('v387 shape');
+    const [next,out,inc,receipts]=r;next.forEach(key);
+    if(new Set(next).size!==2||next.some(k=>[...reserved387,...s.active,...s.revoked].includes(k)))throw Error('v387 policy');
+    const body=body387(s,next);
+    if(!quorum387(s.active,U387('outgoing',body),out)||!quorum387(next,U387('incoming',body),inc))throw Error('v387 succession proof');
+    const h=sha(U387('rotation',[body,out,inc]));
+    if(!Array.isArray(receipts)||receipts.length!==2||!next.every((k,c)=>ok(k,receipt387(s,h,next,c),receipts[c])))throw Error('v387 receipt proof');
+    return {generation:s.generation+1,head:sha(U387('entry',[h,receipts])),active:next.slice(),revoked:[...s.revoked,...s.active]};
+  }
+  const states387=[root387],records387=[];
+  for(let i=0;i<2;i++){const r=propose387(states387[i],groups387[i],groups387[i+1]);records387.push(r);states387.push(advance387(states387[i],r));}
+  const cpBody387=s=>U387('checkpoint',[scope379,s.generation,s.head,historyPin387,s.active,s.revoked,cpId387]);
+  const pins387=states387.map(s=>Object.freeze({generation:s.generation,head:s.head,history:historyPin387}));
+  const proofs387=states387.map(s=>sig(checkpoint387.privateKey,cpBody387(s)));
+  const archives387=states387.map((_,i)=>Buffer.from(JSON.stringify(records387.slice(0,i))));
+  function recover387(raw,pin,proof,historical=history387){
+    if(!Buffer.isBuffer(raw)||raw.length>32768)throw Error('v387 size');
+    const records=JSON.parse(raw);if(!Array.isArray(records)||records.length>8||!raw.equals(Buffer.from(JSON.stringify(records))))throw Error('v387 canonical');
+    if(!pin||pin.history!==historyPin387||pin.generation!==records.length)throw Error('v387 floor');
+    historical387(historical);let s=root387;for(const r of records)s=advance387(s,r);
+    if(s.head!==pin.head)throw Error('v387 floor');if(!ok(cpId387,cpBody387(s),proof))throw Error('v387 checkpoint');
+    return Object.freeze({generation:s.generation,head:s.head,revoked:Object.freeze(s.revoked.map(fp)),historical:'VERIFIED',authorization:'DENY',decision:'QUARANTINE'});
+  }
+  let accepted387=0,denied387=0;const deny387=(fn,reason)=>{assert.throws(fn,reason);denied387++;};
+  for(let i=0;i<3;i++){const r=recover387(archives387[i],pins387[i],proofs387[i]);assert.deepEqual(r.revoked,roster387.slice(0,i).flat().map(fp));assert.equal(r.authorization,'DENY');accepted387++;}
+  const p387=pins387[2],s387=states387[1],b387=archives387[2];
+  const mutate387=(fn,reason)=>{const a=structuredClone(records387);fn(a);deny387(()=>recover387(Buffer.from(JSON.stringify(a)),p387,proofs387[2]),reason);};
+  deny387(()=>recover387(archives387[1],p387,proofs387[1]),/v387 floor/);
+  deny387(()=>recover387(b387,{...p387,head:root387.head},proofs387[2]),/v387 floor/);
+  deny387(()=>recover387(b387,p387,proofs387[1]),/v387 checkpoint/);
+  deny387(()=>recover387(b387,p387,proofs387[2],Buffer.from('[]')), /v387 historical floor/);
+  mutate387(a=>a[1][0]=keys386,/v387 policy/);
+  mutate387(a=>a[1][0]=[roster387[2][0],roster387[2][0]],/v387 policy/);
+  mutate387(a=>a[1][0]=[anchorId386,roster387[2][1]],/v387 policy/);
+  mutate387(a=>a[1][1][0]='00'.repeat(64),/v387 succession proof/);
+  mutate387(a=>a[1][2].reverse(),/v387 succession proof/);
+  mutate387(a=>a[1][3][0]='00'.repeat(64),/v387 receipt proof/);
+  mutate387(a=>a[1][3][0]=sig(publishers386[0].privateKey,receipt387(s387,sha(U387('rotation',[body387(s387,a[1][0]),a[1][1],a[1][2]])),a[1][0],0)),/v387 receipt proof/);
+  mutate387(a=>a.reverse(),/v387 succession proof/);
+  const fork387=propose387(root387,groups387[0],groups387[2]),forkState387=advance387(root387,fork387);
+  deny387(()=>recover387(Buffer.from(JSON.stringify([fork387])),pins387[1],sig(checkpoint387.privateKey,cpBody387(forkState387))),/v387 floor/);
+  deny387(()=>recover387(Buffer.concat([b387,Buffer.from(' ')]),p387,proofs387[2]),/v387 canonical/);
+  deny387(()=>recover387(Buffer.alloc(32769),p387,proofs387[2]),/v387 size/);
+  assert.equal(sha(history387),historyPin387);assert.deepEqual([accepted387,denied387,states387[2].revoked.length],[3,15,4]);
+  console.log('RESOURCE-REPLAY-PUBLICATION-SUCCESSION v387 accepted=3 denied=15 rotations=2 retired=4 authorization=DENY');
 }
 const capsulePin377=t=>Buffer.from('PALACO-COLD-CAPSULE-PIN-v377\0'+JSON.stringify([t.session,t.initial,t.registryId,t.clockIds,t.anchorIds,t.custodyIds,t.floorId,t.recoveryIds,t.registry,t.baseline,t.epoch,t.head,t.rotation,t.digest]));
 // v377: public-key-only cold recovery. The trust configuration is not read from the capsule.
