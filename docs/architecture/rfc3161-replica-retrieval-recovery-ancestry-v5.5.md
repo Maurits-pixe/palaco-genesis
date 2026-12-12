@@ -1,0 +1,9 @@
+# PALACO INDUSTRIE v5.5 — Replica retrieval & recovery ancestry
+
+GO-13 DRAFT / HOLD / DENY. No merge, deployment, authorization, trusted time or quarantine clearance.
+
+The new module reads actual canonical v5.4 snapshot files from explicitly authorized local paths or trusted mounted storage. Each file must be regular, nonempty, at most 16 MiB, and match the independently supplied v5.4 snapshot digest after signed receipt verification. Distinct device/inode pairs are required; final-component symlinks are refused. Parent directories and mounts must be trusted by the caller. The file-descriptor check detects common concurrent changes but does not prove enduring custody. No external servers, live network transport, fresh challenge service or replication process are provisioned. Distinct files do not establish independent administration or off-host persistence.
+
+The ancestry verifier first validates the signed v5.4 recovery chain and then replays each v5.0 publication history. Every later candidate must retain the exact verified history prefix, origin pins and prior evidence packages (conservative: even harmless changes to prior signature packages are refused). Equal histories are idempotent and do not count as progress. Independent authentication and retention of pins, signer roots and freshness challenges remain caller responsibilities. The implementation does not prove global completeness or release eligibility.
+
+Ten regression methods cover actual local file reads, altered bytes, missing files, aliases, symlinks, size limits, nonce mismatch, signed idempotent ancestry, forged chain signatures and prefix comparison including a real verified competing history. The positive strict-extension predicate test uses a synthetic extra item, not an end-to-end signed extension. Dedicated CI runs these tests alongside v1.7–v5.4.

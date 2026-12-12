@@ -1,0 +1,3713 @@
+{
+  "schema_version": "10.0.0",
+  "base_commit": "3ca5993093ce4191a25f9b578d8f38ba7fbb9f0b",
+  "base_tree": "ddcf139402a9098b986970204f5f94d04b3a1808",
+  "authorization": "DENY",
+  "release": "HOLD",
+  "files": [
+    {
+      "path": ".gitattributes",
+      "mode": "100644",
+      "git_blob_sha1": "9b9416bc124c9e81571c97bdd3731d4667f0c60d",
+      "size": 96
+    },
+    {
+      "path": ".github/FUNDING.yml",
+      "mode": "100644",
+      "git_blob_sha1": "ab0b2da00aa61fe47c224bb85639c6bf5fa62156",
+      "size": 932
+    },
+    {
+      "path": ".github/workflows/ci.yml",
+      "mode": "100644",
+      "git_blob_sha1": "a07232aeac79a4a0ea73519a1298f3a4297f76bf",
+      "size": 790
+    },
+    {
+      "path": ".github/workflows/citadel-a1.yml",
+      "mode": "100644",
+      "git_blob_sha1": "7b752d5d239a2dce5afdfc27060028f9e045573e",
+      "size": 841
+    },
+    {
+      "path": ".github/workflows/document-exchange.yml",
+      "mode": "100644",
+      "git_blob_sha1": "0aec3cb03092a53fa76cb08ae1f2a42271ebfa8a",
+      "size": 584
+    },
+    {
+      "path": ".github/workflows/integration-registry.yml",
+      "mode": "100644",
+      "git_blob_sha1": "78ed5e6f410e95822a1b36ecb9055aae87ab9c37",
+      "size": 11679
+    },
+    {
+      "path": ".github/workflows/palaco-ci.yml",
+      "mode": "100644",
+      "git_blob_sha1": "434e8bb1d14ba1613342442a4629ee0b6b14159b",
+      "size": 738
+    },
+    {
+      "path": ".github/workflows/registry-contract.yml",
+      "mode": "100644",
+      "git_blob_sha1": "3784532def0cba62a4d6ba8532c517acd1865eec",
+      "size": 593
+    },
+    {
+      "path": ".github/workflows/session-ledger-security.yml",
+      "mode": "100644",
+      "git_blob_sha1": "ea67c322b4d0697f30509f4f728546412d4fe8ec",
+      "size": 22020
+    },
+    {
+      "path": ".gitignore",
+      "mode": "100644",
+      "git_blob_sha1": "b83d22266ac8aa2f8df2edef68082c789727841d",
+      "size": 9
+    },
+    {
+      "path": "Cargo.lock",
+      "mode": "100644",
+      "git_blob_sha1": "8323841559b0860e193da425a05448d6f0add853",
+      "size": 16785
+    },
+    {
+      "path": "Cargo.toml",
+      "mode": "100644",
+      "git_blob_sha1": "b34c3befdabdb7c0ec6bb9e79edf7fc3b6e5cdd9",
+      "size": 2115
+    },
+    {
+      "path": "README.md",
+      "mode": "100644",
+      "git_blob_sha1": "71e3eebfd0f525d9a76ce69483ebbf1ca7eeefa3",
+      "size": 3458
+    },
+    {
+      "path": "apps/README.md",
+      "mode": "100644",
+      "git_blob_sha1": "39821093af479109af995a19e8ea712cb49ad2a2",
+      "size": 96
+    },
+    {
+      "path": "apps/palaco-web/README.md",
+      "mode": "100644",
+      "git_blob_sha1": "1ff42cfefb619680864eaf7aa2d9d10cfe7c2771",
+      "size": 50
+    },
+    {
+      "path": "apps/rio-mobile/README.md",
+      "mode": "100644",
+      "git_blob_sha1": "4a16d722a10439c2049af0b779cc73aad76581d4",
+      "size": 50
+    },
+    {
+      "path": "apps/rio-web/README.md",
+      "mode": "100644",
+      "git_blob_sha1": "738498bd7150bea7849c3ab4ce11d5949619b44f",
+      "size": 44
+    },
+    {
+      "path": "crates/palaco-audit/Cargo.toml",
+      "mode": "100644",
+      "git_blob_sha1": "1e21f269f4911b2d06aa79421fc35edd1592551f",
+      "size": 656
+    },
+    {
+      "path": "crates/palaco-audit/src/lib.rs",
+      "mode": "100644",
+      "git_blob_sha1": "11f3efc5aed7cc1025478ca2b4247f5ba9c58937",
+      "size": 5501
+    },
+    {
+      "path": "crates/palaco-citadel-contracts/Cargo.toml",
+      "mode": "100644",
+      "git_blob_sha1": "731d24aa187b1c2cb09d53fbabc013ffa19271a3",
+      "size": 343
+    },
+    {
+      "path": "crates/palaco-citadel-contracts/src/bin/citadel-a1-canonical.rs",
+      "mode": "100644",
+      "git_blob_sha1": "e23f31ae2277f3d5cfef86b0ce4d6b25b75e5d5e",
+      "size": 1279
+    },
+    {
+      "path": "crates/palaco-citadel-contracts/src/bin/citadel-a1.rs",
+      "mode": "100644",
+      "git_blob_sha1": "5470457cd0260184f01840ee1cdb1f44c7735d02",
+      "size": 1010
+    },
+    {
+      "path": "crates/palaco-citadel-contracts/src/lib.rs",
+      "mode": "100644",
+      "git_blob_sha1": "2b99cebe11cb053ae95f13ed7b1254bb11fb71d7",
+      "size": 17698
+    },
+    {
+      "path": "crates/palaco-citadel-contracts/tests/a1.rs",
+      "mode": "100644",
+      "git_blob_sha1": "2f27ca114f196a1e782cdbffef2127d0916e329c",
+      "size": 3375
+    },
+    {
+      "path": "crates/palaco-citadel/Cargo.toml",
+      "mode": "100644",
+      "git_blob_sha1": "e235f7ca72c540a2e955e935f01b045745e38508",
+      "size": 681
+    },
+    {
+      "path": "crates/palaco-citadel/src/lib.rs",
+      "mode": "100644",
+      "git_blob_sha1": "8e4d96e81c9835c9ffd4d010dd76c63f9e21c2be",
+      "size": 21370
+    },
+    {
+      "path": "crates/palaco-constitution/Cargo.toml",
+      "mode": "100644",
+      "git_blob_sha1": "f066be8a7eb06e0d3d4c0e3734239b372db343f3",
+      "size": 296
+    },
+    {
+      "path": "crates/palaco-constitution/src/lib.rs",
+      "mode": "100644",
+      "git_blob_sha1": "0bc314b984856a6702c694d3cb2a6187c4f6d9a4",
+      "size": 7977
+    },
+    {
+      "path": "crates/palaco-errors/Cargo.toml",
+      "mode": "100644",
+      "git_blob_sha1": "000c3d357dfebdf64c462812667f67c1b8ca1360",
+      "size": 312
+    },
+    {
+      "path": "crates/palaco-errors/src/lib.rs",
+      "mode": "100644",
+      "git_blob_sha1": "470bdedeabafc6b56c59b1b393286ce9c212af7a",
+      "size": 334
+    },
+    {
+      "path": "crates/palaco-eventbus/Cargo.toml",
+      "mode": "100644",
+      "git_blob_sha1": "eb6451e83b2ab77386f3a5917f106a14105e8640",
+      "size": 180
+    },
+    {
+      "path": "crates/palaco-eventbus/src/lib.rs",
+      "mode": "100644",
+      "git_blob_sha1": "2bb675d7c21f1cda1e1d5271a94c01b016f9f3df",
+      "size": 78
+    },
+    {
+      "path": "crates/palaco-events/Cargo.toml",
+      "mode": "100644",
+      "git_blob_sha1": "6368c106a8db86fea04cf0a4ecdde62aa533476b",
+      "size": 319
+    },
+    {
+      "path": "crates/palaco-events/src/lib.rs",
+      "mode": "100644",
+      "git_blob_sha1": "a851bb3216750175352e11b227bf6ca3eccd63c0",
+      "size": 351
+    },
+    {
+      "path": "crates/palaco-evidence/Cargo.toml",
+      "mode": "100644",
+      "git_blob_sha1": "8b578d946770739eab733dd350596afcac389cdf",
+      "size": 480
+    },
+    {
+      "path": "crates/palaco-evidence/src/lib.rs",
+      "mode": "100644",
+      "git_blob_sha1": "4d4a07051a312b17dd10818ccdfc6cb27dfbc1c8",
+      "size": 5380
+    },
+    {
+      "path": "crates/palaco-evolution/Cargo.toml",
+      "mode": "100644",
+      "git_blob_sha1": "b957b3da2d1aa4221ee661708a281458eab2a1ad",
+      "size": 181
+    },
+    {
+      "path": "crates/palaco-evolution/src/lib.rs",
+      "mode": "100644",
+      "git_blob_sha1": "2bb675d7c21f1cda1e1d5271a94c01b016f9f3df",
+      "size": 78
+    },
+    {
+      "path": "crates/palaco-federation/Cargo.toml",
+      "mode": "100644",
+      "git_blob_sha1": "3cd48e35bba7a212720268488cca8667f964068a",
+      "size": 182
+    },
+    {
+      "path": "crates/palaco-federation/src/lib.rs",
+      "mode": "100644",
+      "git_blob_sha1": "2bb675d7c21f1cda1e1d5271a94c01b016f9f3df",
+      "size": 78
+    },
+    {
+      "path": "crates/palaco-foundation/Cargo.toml",
+      "mode": "100644",
+      "git_blob_sha1": "c21a434590c296408edf7f6025baf50702f97f7e",
+      "size": 224
+    },
+    {
+      "path": "crates/palaco-foundation/src/errors.rs",
+      "mode": "100644",
+      "git_blob_sha1": "37d1251027cec46014a375b1adda75f4c648144e",
+      "size": 1128
+    },
+    {
+      "path": "crates/palaco-foundation/src/evidence.rs",
+      "mode": "100644",
+      "git_blob_sha1": "7db3ff037b2e740cf49148ed299b1b9dc7aaaee3",
+      "size": 2972
+    },
+    {
+      "path": "crates/palaco-foundation/src/identity.rs",
+      "mode": "100644",
+      "git_blob_sha1": "3639a8d94d219b32154f6fbedb8e8ebd061dfa7f",
+      "size": 1247
+    },
+    {
+      "path": "crates/palaco-foundation/src/lib.rs",
+      "mode": "100644",
+      "git_blob_sha1": "f1dacec94f503b9def0a7e1aa0fa7dd727adbca7",
+      "size": 3263
+    },
+    {
+      "path": "crates/palaco-foundation/src/prelude.rs",
+      "mode": "100644",
+      "git_blob_sha1": "10e072160ae89c82679025796709163f5e5bf1c5",
+      "size": 133
+    },
+    {
+      "path": "crates/palaco-foundation/src/traits.rs",
+      "mode": "100644",
+      "git_blob_sha1": "c020ba5055fa34dca479115c69a6a8d5e64035b8",
+      "size": 627
+    },
+    {
+      "path": "crates/palaco-foundation/src/types.rs",
+      "mode": "100644",
+      "git_blob_sha1": "a3fb938252ecacd9c94d584de8a313e9f6de2483",
+      "size": 1407
+    },
+    {
+      "path": "crates/palaco-harbor/Cargo.toml",
+      "mode": "100644",
+      "git_blob_sha1": "e572fe10ed8140427eb728dfd0561e5399f5b33f",
+      "size": 174
+    },
+    {
+      "path": "crates/palaco-harbor/src/lib.rs",
+      "mode": "100644",
+      "git_blob_sha1": "9c6f1dc8da728cc530be464719246e928b4ebc13",
+      "size": 6750
+    },
+    {
+      "path": "crates/palaco-intelligence/Cargo.toml",
+      "mode": "100644",
+      "git_blob_sha1": "3ef4da5f832063c7bc37a431bb76a58e6becc7e6",
+      "size": 184
+    },
+    {
+      "path": "crates/palaco-intelligence/src/lib.rs",
+      "mode": "100644",
+      "git_blob_sha1": "2bb675d7c21f1cda1e1d5271a94c01b016f9f3df",
+      "size": 78
+    },
+    {
+      "path": "crates/palaco-knowledge/Cargo.toml",
+      "mode": "100644",
+      "git_blob_sha1": "d711293c09822d6134737ea32307bfa5ea3fbfaa",
+      "size": 375
+    },
+    {
+      "path": "crates/palaco-knowledge/src/lib.rs",
+      "mode": "100644",
+      "git_blob_sha1": "6d31dcc1fbc3a3366a0e7a53600435b9e5d638b9",
+      "size": 965
+    },
+    {
+      "path": "crates/palaco-monetary-contracts/Cargo.toml",
+      "mode": "100644",
+      "git_blob_sha1": "38f9671146606a860214acaa3f387dde91ef57c1",
+      "size": 161
+    },
+    {
+      "path": "crates/palaco-monetary-contracts/src/lib.rs",
+      "mode": "100644",
+      "git_blob_sha1": "971a789fe283d1bf3d27eadad352cdbecde35ad2",
+      "size": 41178
+    },
+    {
+      "path": "crates/palaco-observatory/Cargo.toml",
+      "mode": "100644",
+      "git_blob_sha1": "63b8b1e06aa4e45dbbb89e7faa13363ea7b69264",
+      "size": 706
+    },
+    {
+      "path": "crates/palaco-observatory/src/lib.rs",
+      "mode": "100644",
+      "git_blob_sha1": "f59bb47226ed348b69111fc713380a80cb5182a0",
+      "size": 10841
+    },
+    {
+      "path": "crates/palaco-oracle/Cargo.toml",
+      "mode": "100644",
+      "git_blob_sha1": "e10d91720a04f7985ede5f06bc334ef1aa91744b",
+      "size": 524
+    },
+    {
+      "path": "crates/palaco-oracle/src/lib.rs",
+      "mode": "100644",
+      "git_blob_sha1": "a6142a2925d7566c4bc0b7ef826557ecd26e2706",
+      "size": 5477
+    },
+    {
+      "path": "crates/palaco-quay/Cargo.toml",
+      "mode": "100644",
+      "git_blob_sha1": "c0f0f587b8901c5c33f10b47f71db2d376b60af8",
+      "size": 168
+    },
+    {
+      "path": "crates/palaco-quay/src/lib.rs",
+      "mode": "100644",
+      "git_blob_sha1": "2bb675d7c21f1cda1e1d5271a94c01b016f9f3df",
+      "size": 78
+    },
+    {
+      "path": "crates/palaco-rio-core/Cargo.toml",
+      "mode": "100644",
+      "git_blob_sha1": "b36720ab4d6880e3c57abd846626e52d370bb283",
+      "size": 738
+    },
+    {
+      "path": "crates/palaco-rio-core/src/conversation.rs",
+      "mode": "100644",
+      "git_blob_sha1": "f3a14a4a4e4b5820e9f6ff72836ed48b0d97daee",
+      "size": 9899
+    },
+    {
+      "path": "crates/palaco-rio-core/src/event.rs",
+      "mode": "100644",
+      "git_blob_sha1": "a9593553f8156912e355fabf31fac279c46eb157",
+      "size": 50426
+    },
+    {
+      "path": "crates/palaco-rio-core/src/lib.rs",
+      "mode": "100644",
+      "git_blob_sha1": "b416af45e9cdfaecea95dfb141f0e83e141e7fa5",
+      "size": 12627
+    },
+    {
+      "path": "crates/palaco-rio-core/src/persistence.rs",
+      "mode": "100644",
+      "git_blob_sha1": "a7419cd3ea23d97e66b44fc6babe894b92711800",
+      "size": 19286
+    },
+    {
+      "path": "crates/palaco-rio-core/src/session.rs",
+      "mode": "100644",
+      "git_blob_sha1": "782eada79e3cf70682babc91bdadb44783360487",
+      "size": 3933
+    },
+    {
+      "path": "crates/palaco-rio-core/src/verification.rs",
+      "mode": "100644",
+      "git_blob_sha1": "c54645a339730241faf0ad1fe67abd44e1890d93",
+      "size": 61801
+    },
+    {
+      "path": "crates/palaco-runtime/Cargo.toml",
+      "mode": "100644",
+      "git_blob_sha1": "9d05d8aa192e27be65b5b183dc96fc5a40d7f98e",
+      "size": 690
+    },
+    {
+      "path": "crates/palaco-runtime/src/lib.rs",
+      "mode": "100644",
+      "git_blob_sha1": "6c5cabd495bc5e4f556c5863a5c15cb77a4dfaf8",
+      "size": 6030
+    },
+    {
+      "path": "crates/palaco-trias/Cargo.toml",
+      "mode": "100644",
+      "git_blob_sha1": "c49ca3937ff88a81ff1167d764275eadef0b17b8",
+      "size": 606
+    },
+    {
+      "path": "crates/palaco-trias/src/lib.rs",
+      "mode": "100644",
+      "git_blob_sha1": "ebc5c8e3619e524cbb6d4adc26f9f6e12c65c725",
+      "size": 7613
+    },
+    {
+      "path": "crates/palaco-types/Cargo.toml",
+      "mode": "100644",
+      "git_blob_sha1": "f5e97cf2af4c63cec9720bfdf82aa0e8e8186039",
+      "size": 280
+    },
+    {
+      "path": "crates/palaco-types/src/lib.rs",
+      "mode": "100644",
+      "git_blob_sha1": "f54aeb53d8d785ea79692d22efa223459b271077",
+      "size": 228
+    },
+    {
+      "path": "database/README.md",
+      "mode": "100644",
+      "git_blob_sha1": "aa91bb734b8c0c927850170920990711f2c0eb19",
+      "size": 124
+    },
+    {
+      "path": "database/migrations/0001_pad_record_001.sql",
+      "mode": "100644",
+      "git_blob_sha1": "8811d5bcd546e1b5b7e49ca1a2c9dcb95ce17410",
+      "size": 13218
+    },
+    {
+      "path": "database/migrations/README.md",
+      "mode": "100644",
+      "git_blob_sha1": "04ec6bfe81b5f0ad8964bf38ab3c724124e54329",
+      "size": 530
+    },
+    {
+      "path": "database/schema/README.md",
+      "mode": "100644",
+      "git_blob_sha1": "218108c548af58b13b49e1bbe061acae47369518",
+      "size": 43
+    },
+    {
+      "path": "database/seeds/README.md",
+      "mode": "100644",
+      "git_blob_sha1": "28783f6ca143cbf691c5cf5b1200fe6d672f2b0a",
+      "size": 41
+    },
+    {
+      "path": "docs/.gitkeep",
+      "mode": "100644",
+      "git_blob_sha1": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
+      "size": 0
+    },
+    {
+      "path": "docs/BOTERHAM-AUDIT-REWARDS-SANDBOX.md",
+      "mode": "100644",
+      "git_blob_sha1": "d702926717786a84e810afbeb3220e17e42cd9e0",
+      "size": 1081
+    },
+    {
+      "path": "docs/BOTERHAM-INTEGRATION.md",
+      "mode": "100644",
+      "git_blob_sha1": "6c5b5eca4da1b668368294c0f99d289622cf55f8",
+      "size": 870
+    },
+    {
+      "path": "docs/BOTERHAM-MONETARY-JOURNAL.md",
+      "mode": "100644",
+      "git_blob_sha1": "0d130d132161b01d483254b1c742dff23304a175",
+      "size": 2748
+    },
+    {
+      "path": "docs/BOTERHAM-SANDBOX.md",
+      "mode": "100644",
+      "git_blob_sha1": "d540feac00438e91a3fe1a292b8f2280aa96a67d",
+      "size": 905
+    },
+    {
+      "path": "docs/MONETARY-REGISTRY-SANDBOX.md",
+      "mode": "100644",
+      "git_blob_sha1": "5256e717502c970da7a7a6985a84972b4cfca43b",
+      "size": 1821
+    },
+    {
+      "path": "docs/PALACO-GENESIS-MONETARY.md",
+      "mode": "100644",
+      "git_blob_sha1": "af604d4bcc01a53e7a9f2957ba45702654d45cf9",
+      "size": 1652
+    },
+    {
+      "path": "docs/architecture/archive-content-availability-v0.1.md",
+      "mode": "100644",
+      "git_blob_sha1": "1dc9c9dd7dfad205c39b141edf0c7c02443db4da",
+      "size": 1730
+    },
+    {
+      "path": "docs/architecture/archive-sampling-evidence-ledger-v0.1.md",
+      "mode": "100644",
+      "git_blob_sha1": "fdab3fe91b76775943c012ecdae733f60f0469fd",
+      "size": 1844
+    },
+    {
+      "path": "docs/architecture/atomic-reviewer-replay-v0.1.md",
+      "mode": "100644",
+      "git_blob_sha1": "a09da6e82f82a4a564efd2e0de48961625e436c2",
+      "size": 1463
+    },
+    {
+      "path": "docs/architecture/checkpoint-recovery-assessment-v0.1.md",
+      "mode": "100644",
+      "git_blob_sha1": "8de05b58d92f5a0288d9033e136af4466f072c44",
+      "size": 1627
+    },
+    {
+      "path": "docs/architecture/core-workspace-notes.md",
+      "mode": "100644",
+      "git_blob_sha1": "ed3be87c8f376a0688e72c93678a813e1a0ef32c",
+      "size": 1226
+    },
+    {
+      "path": "docs/architecture/custody-ack-audit-chain-v0.1.md",
+      "mode": "100644",
+      "git_blob_sha1": "6d54ed39904b7c48966a8a7d4cb89bdb43851108",
+      "size": 1344
+    },
+    {
+      "path": "docs/architecture/custody-ack-witness-quorum-v0.1.md",
+      "mode": "100644",
+      "git_blob_sha1": "9bb040c7c6b7cce2ced2d6379391a19daea41aba",
+      "size": 1473
+    },
+    {
+      "path": "docs/architecture/custody-anchor-handoff-v0.1.md",
+      "mode": "100644",
+      "git_blob_sha1": "cecd71ee2a761cab7d814d2efe3d85e1e1913042",
+      "size": 1708
+    },
+    {
+      "path": "docs/architecture/custody-statement-ledger-v0.1.md",
+      "mode": "100644",
+      "git_blob_sha1": "4fe5691a1fa8c62aad69613bd047390ed9057ddc",
+      "size": 1796
+    },
+    {
+      "path": "docs/architecture/custody-witness-registry-v0.1.md",
+      "mode": "100644",
+      "git_blob_sha1": "4309221bf04a5ce3e7099b772ae73a4aec070521",
+      "size": 1733
+    },
+    {
+      "path": "docs/architecture/delegation-evidence-handoff-v0.1.md",
+      "mode": "100644",
+      "git_blob_sha1": "ebe138937659cb2c7a74e4ba217165a7bdd6110f",
+      "size": 1427
+    },
+    {
+      "path": "docs/architecture/delegation-history-witness-checkpoint-v0.1.md",
+      "mode": "100644",
+      "git_blob_sha1": "768edf83b717df8582b58f8ea4b1e023ea485dff",
+      "size": 1504
+    },
+    {
+      "path": "docs/architecture/delegation-receipt-archive-v0.1.md",
+      "mode": "100644",
+      "git_blob_sha1": "f117126520f41fcc48616b484c5d45490abcc611",
+      "size": 1600
+    },
+    {
+      "path": "docs/architecture/delegation-receipt-audit-chain-v0.1.md",
+      "mode": "100644",
+      "git_blob_sha1": "74429bfa07d15f2e5ad143629c4c2c80810c90ae",
+      "size": 1470
+    },
+    {
+      "path": "docs/architecture/engine-complete-assembly.md",
+      "mode": "100644",
+      "git_blob_sha1": "bdf11f5a377f3106785a6b909de3b30e2492d1f0",
+      "size": 724
+    },
+    {
+      "path": "docs/architecture/external-archive-custody-claim-v0.1.md",
+      "mode": "100644",
+      "git_blob_sha1": "35884cfc1efe759de887c95dd0295b8259aa9cd6",
+      "size": 1664
+    },
+    {
+      "path": "docs/architecture/historical-fork-witness-trust-v2.2.md",
+      "mode": "100644",
+      "git_blob_sha1": "a2d87b0eaa88a62540a94f50caa1d0c7d4e3aff4",
+      "size": 2867
+    },
+    {
+      "path": "docs/architecture/historical-timestamp-receipts-v2.4.md",
+      "mode": "100644",
+      "git_blob_sha1": "87c782d340af61581db96405f23244b045e80ae1",
+      "size": 2830
+    },
+    {
+      "path": "docs/architecture/historical-witness-observation-evidence-v2.3.md",
+      "mode": "100644",
+      "git_blob_sha1": "d3b126a5af7bb3d54b37e97160f93d89a1644439",
+      "size": 2311
+    },
+    {
+      "path": "docs/architecture/integration-registry-v0.1.md",
+      "mode": "100644",
+      "git_blob_sha1": "84e2083982c252b14be86febb9fc45b61708c89e",
+      "size": 2227
+    },
+    {
+      "path": "docs/architecture/local-audit-chain-v0.1.md",
+      "mode": "100644",
+      "git_blob_sha1": "c15ac4523f4ee96038c01883ed99853c51129bfc",
+      "size": 1280
+    },
+    {
+      "path": "docs/architecture/local-checkpoint-registry-v0.1.md",
+      "mode": "100644",
+      "git_blob_sha1": "48d22a644d9bb84ad6a22d26edca470c4914c501",
+      "size": 1523
+    },
+    {
+      "path": "docs/architecture/local-evidence-intake-v0.1.md",
+      "mode": "100644",
+      "git_blob_sha1": "2c62636e7039ba3532e69e4c3fddce8e54ba3af5",
+      "size": 2008
+    },
+    {
+      "path": "docs/architecture/local-replay-index-v0.1.md",
+      "mode": "100644",
+      "git_blob_sha1": "73e96520c840fdb997b6c448bd3d4766fd50b01a",
+      "size": 1735
+    },
+    {
+      "path": "docs/architecture/local-reviewer-revision-floor-v0.1.md",
+      "mode": "100644",
+      "git_blob_sha1": "ec9946c5019754ef9427c8e85c8ca2bb4002e161",
+      "size": 1147
+    },
+    {
+      "path": "docs/architecture/multi-sample-archive-availability-v0.1.md",
+      "mode": "100644",
+      "git_blob_sha1": "88d0c9a2bfd5921688de7582bfa1ccf15aea6f81",
+      "size": 1577
+    },
+    {
+      "path": "docs/architecture/offline-review-anchor-handoff-v0.1.md",
+      "mode": "100644",
+      "git_blob_sha1": "2d07d9fb7736c4ca5cd45745bd305a5bb3943f0f",
+      "size": 1430
+    },
+    {
+      "path": "docs/architecture/organization-authority-evidence-v0.1.md",
+      "mode": "100644",
+      "git_blob_sha1": "b3995d84c632c0c6bdfca016afee131648fba44d",
+      "size": 1650
+    },
+    {
+      "path": "docs/architecture/organization-delegation-history-v0.1.md",
+      "mode": "100644",
+      "git_blob_sha1": "aa645496dbc2b9747eb91c7ee3869f6a2203bee6",
+      "size": 1531
+    },
+    {
+      "path": "docs/architecture/organization-identity-evidence-v0.1.md",
+      "mode": "100644",
+      "git_blob_sha1": "50a2a18bade362f05e52fafceeaba73110cde091",
+      "size": 1276
+    },
+    {
+      "path": "docs/architecture/receipt-audit-chain-v0.1.md",
+      "mode": "100644",
+      "git_blob_sha1": "e90879eceb1b8990bc552d7437fa39bb9b44d361",
+      "size": 1234
+    },
+    {
+      "path": "docs/architecture/receipt-custody-policy-v0.1.md",
+      "mode": "100644",
+      "git_blob_sha1": "47bc11af41420def555ccd191e1cbf76e9750256",
+      "size": 1510
+    },
+    {
+      "path": "docs/architecture/recovery-review-dossier-v0.1.md",
+      "mode": "100644",
+      "git_blob_sha1": "09edbf6d84228b5dd71d6ff0545294a8a0671263",
+      "size": 1375
+    },
+    {
+      "path": "docs/architecture/review-checkpoint-history-v0.1.md",
+      "mode": "100644",
+      "git_blob_sha1": "f1735b3c0ab1b16220fcd7ea8c82232774682abd",
+      "size": 1177
+    },
+    {
+      "path": "docs/architecture/review-session-fork-witness-attestation-v2.0.md",
+      "mode": "100644",
+      "git_blob_sha1": "b94c646bdb0ac323ef9500ff879ba844b3807598",
+      "size": 2688
+    },
+    {
+      "path": "docs/architecture/review-session-ledger-succession-v1.7.md",
+      "mode": "100644",
+      "git_blob_sha1": "d1489b8c379ecd518dfc9a862b225e0b8c5f27d0",
+      "size": 2201
+    },
+    {
+      "path": "docs/architecture/review-session-succession-evidence-v1.8.md",
+      "mode": "100644",
+      "git_blob_sha1": "3cc5f6a7f555b2c2aa6844c52891510de1907279",
+      "size": 2283
+    },
+    {
+      "path": "docs/architecture/review-session-successor-fork-v1.9.md",
+      "mode": "100644",
+      "git_blob_sha1": "d7f6654bef52dfd23a59872f1fe4e2b55a634bbf",
+      "size": 1484
+    },
+    {
+      "path": "docs/architecture/reviewer-gated-replay-v0.1.md",
+      "mode": "100644",
+      "git_blob_sha1": "0545da409a06a7313c23356cdd03e084605abfaa",
+      "size": 1290
+    },
+    {
+      "path": "docs/architecture/revision-gated-replay-v0.1.md",
+      "mode": "100644",
+      "git_blob_sha1": "051102f02cb5b341f35b76c9bb910c2fc45862ec",
+      "size": 1263
+    },
+    {
+      "path": "docs/architecture/rfc3161-archive-publication-history-v4.2.md",
+      "mode": "100644",
+      "git_blob_sha1": "d928e8b149f72688af4bb4b1e65d10b269c71a9a",
+      "size": 3715
+    },
+    {
+      "path": "docs/architecture/rfc3161-archive-receipt-custody-challenge-v4.3.md",
+      "mode": "100644",
+      "git_blob_sha1": "226421688df82e1b55de7c2a2738e05cdd84a836",
+      "size": 3649
+    },
+    {
+      "path": "docs/architecture/rfc3161-authenticated-quarantine-distribution-v7.7.md",
+      "mode": "100644",
+      "git_blob_sha1": "4567a87ce87e92b14489b3b3e88f6d98ddf78606",
+      "size": 1807
+    },
+    {
+      "path": "docs/architecture/rfc3161-authenticated-quarantine-receiver-v7.8.md",
+      "mode": "100644",
+      "git_blob_sha1": "b671193e2849cfa214650730a305a6347c398d83",
+      "size": 2272
+    },
+    {
+      "path": "docs/architecture/rfc3161-authenticated-replica-recovery-extension-v5.6.md",
+      "mode": "100644",
+      "git_blob_sha1": "3da1cb38a089e2cbef7b7e63efe2b59f3df18afc",
+      "size": 2231
+    },
+    {
+      "path": "docs/architecture/rfc3161-authenticated-temporal-replica-recovery-v6.8.md",
+      "mode": "100644",
+      "git_blob_sha1": "30700dfed759622252192cd6e90d159761e6f3e1",
+      "size": 2128
+    },
+    {
+      "path": "docs/architecture/rfc3161-authority-federation-checkpoint-v9.3.md",
+      "mode": "100644",
+      "git_blob_sha1": "bfaa1514533fc0d3707ef96b705ac32efbdb911f",
+      "size": 1838
+    },
+    {
+      "path": "docs/architecture/rfc3161-authority-federation-continuity-v9.4.md",
+      "mode": "100644",
+      "git_blob_sha1": "f851066d9ceb82db65a255c9aaab6a1dc710e3ad",
+      "size": 1798
+    },
+    {
+      "path": "docs/architecture/rfc3161-bilateral-sender-finalization-v8.1.md",
+      "mode": "100644",
+      "git_blob_sha1": "f9493b2e7949eb7bd268fc556804378ac55c75a3",
+      "size": 1849
+    },
+    {
+      "path": "docs/architecture/rfc3161-checkpoint-chain-publication-attestation-v4.1.md",
+      "mode": "100644",
+      "git_blob_sha1": "05cade2d5c3a743eaa43d59047c0bf8fbfc9c940",
+      "size": 3634
+    },
+    {
+      "path": "docs/architecture/rfc3161-checkpoint-publication-incidents-v5.9.md",
+      "mode": "100644",
+      "git_blob_sha1": "a02fa5c0869a312e9da403cefae90e9c83ae9cc2",
+      "size": 2199
+    },
+    {
+      "path": "docs/architecture/rfc3161-cms-ecdsa-signer-verification-v2.7.md",
+      "mode": "100644",
+      "git_blob_sha1": "406431b3a024108b1b62caa8e9393953b73ca342",
+      "size": 2879
+    },
+    {
+      "path": "docs/architecture/rfc3161-compact-successor-revocation-v8.6.md",
+      "mode": "100644",
+      "git_blob_sha1": "b0d09fe45fe144b6307fc4c117f4c636ef3fdd3d",
+      "size": 1827
+    },
+    {
+      "path": "docs/architecture/rfc3161-constitutional-checkpoint-authority-v6.0.md",
+      "mode": "100644",
+      "git_blob_sha1": "15bb4af2af22d852fae6075cbb59b77c4d224af8",
+      "size": 2307
+    },
+    {
+      "path": "docs/architecture/rfc3161-constitutional-role-succession-v6.3.md",
+      "mode": "100644",
+      "git_blob_sha1": "32be342bcd6620cbbf6a27d184d438dfaa470ae9",
+      "size": 2109
+    },
+    {
+      "path": "docs/architecture/rfc3161-constitutional-temporal-anchoring-v6.5.md",
+      "mode": "100644",
+      "git_blob_sha1": "d46d63e318a3eb7a5fb6f8c861a6da3e68540544",
+      "size": 1699
+    },
+    {
+      "path": "docs/architecture/rfc3161-constitutional-writer-admission-v6.1.md",
+      "mode": "100644",
+      "git_blob_sha1": "622ad6cbe35c2067c69f7ed2ed4757e7a641a50f",
+      "size": 2586
+    },
+    {
+      "path": "docs/architecture/rfc3161-cross-register-handoff-conflicts-v7.4.md",
+      "mode": "100644",
+      "git_blob_sha1": "38459578be929422fa44bbf90ec23b8c19c5c76a",
+      "size": 1890
+    },
+    {
+      "path": "docs/architecture/rfc3161-cross-register-quarantine-enforcement-v7.5.md",
+      "mode": "100644",
+      "git_blob_sha1": "e4129b3af42913533ebe64096ccfc4c994d970dd",
+      "size": 2123
+    },
+    {
+      "path": "docs/architecture/rfc3161-der-envelope-preflight-v2.5.md",
+      "mode": "100644",
+      "git_blob_sha1": "a3703a5e3eab4ff28f89cf389de589694ab0dee1",
+      "size": 2821
+    },
+    {
+      "path": "docs/architecture/rfc3161-durable-archive-incident-recovery-v5.3.md",
+      "mode": "100644",
+      "git_blob_sha1": "a083ccb6e4f0a6c38e207c26d2e3e5da3cb23647",
+      "size": 4438
+    },
+    {
+      "path": "docs/architecture/rfc3161-durable-constitutional-succession-v6.4.md",
+      "mode": "100644",
+      "git_blob_sha1": "79dddd7eb3c9ea1228ee8f25a182b90728bf18f7",
+      "size": 2165
+    },
+    {
+      "path": "docs/architecture/rfc3161-durable-dual-tsa-evidence-v6.6.md",
+      "mode": "100644",
+      "git_blob_sha1": "2830baaa76dea8ae90312b9f4789e11758f3f14d",
+      "size": 2045
+    },
+    {
+      "path": "docs/architecture/rfc3161-durable-recovery-checkpoint-publication-v7.2.md",
+      "mode": "100644",
+      "git_blob_sha1": "c46c06647ad4316fa3fbe90ef185f72912232efa",
+      "size": 2292
+    },
+    {
+      "path": "docs/architecture/rfc3161-durable-remote-replica-evidence-v5.7.md",
+      "mode": "100644",
+      "git_blob_sha1": "a8e2672044b408b004004cf9079750091bb71835",
+      "size": 2049
+    },
+    {
+      "path": "docs/architecture/rfc3161-egress-checkpoint-publication-succession-v4.9.md",
+      "mode": "100644",
+      "git_blob_sha1": "e9a40efe23ece5698f516693d675433301c9e0cc",
+      "size": 4448
+    },
+    {
+      "path": "docs/architecture/rfc3161-egress-publication-cross-archive-checkpoints-v5.1.md",
+      "mode": "100644",
+      "git_blob_sha1": "43b6442a80a29f478dfd2dd8e84b1f7c8dc4ef17",
+      "size": 4293
+    },
+    {
+      "path": "docs/architecture/rfc3161-egress-publication-custody-freshness-v5.2.md",
+      "mode": "100644",
+      "git_blob_sha1": "9d5d10f50c8c2c34d0421db1d778b7113d786e56",
+      "size": 4559
+    },
+    {
+      "path": "docs/architecture/rfc3161-egress-publication-witness-history-v5.0.md",
+      "mode": "100644",
+      "git_blob_sha1": "ea0f4ab47fa71ee52afc1cd57f5107f26e1d1023",
+      "size": 4630
+    },
+    {
+      "path": "docs/architecture/rfc3161-federation-evidence-receipt-v9.5.1.md",
+      "mode": "100644",
+      "git_blob_sha1": "10e50e23c5e191373893d8e983d10f296681ba74",
+      "size": 886
+    },
+    {
+      "path": "docs/architecture/rfc3161-federation-evidence-receipt-v9.5.md",
+      "mode": "100644",
+      "git_blob_sha1": "af4e84ee573ac636289e54e105cf9d4e10840e09",
+      "size": 1752
+    },
+    {
+      "path": "docs/architecture/rfc3161-federation-merkle-aggregation-v9.8.md",
+      "mode": "100644",
+      "git_blob_sha1": "cb80bcf107dc9801206fcb521f15987f2063cd04",
+      "size": 1839
+    },
+    {
+      "path": "docs/architecture/rfc3161-federation-receipt-registry-v9.6.md",
+      "mode": "100644",
+      "git_blob_sha1": "481bb202ee194637ac3d1687d60f5e2ca7bf6d59",
+      "size": 1614
+    },
+    {
+      "path": "docs/architecture/rfc3161-federation-recursive-root-v9.9.md",
+      "mode": "100644",
+      "git_blob_sha1": "667a587615a4bf04410173a8b5f6c41b04a7b1a4",
+      "size": 1647
+    },
+    {
+      "path": "docs/architecture/rfc3161-federation-shard-reconciliation-v9.7.md",
+      "mode": "100644",
+      "git_blob_sha1": "253bbbc2d7f89e4ed95e8d29c6ae8db162eb241d",
+      "size": 1773
+    },
+    {
+      "path": "docs/architecture/rfc3161-historical-recovery-attestation-succession-v7.1.md",
+      "mode": "100644",
+      "git_blob_sha1": "834ff12c6d04242aa3f3fe9fa48b1384b11bdfc8",
+      "size": 1849
+    },
+    {
+      "path": "docs/architecture/rfc3161-historical-time-roster-checkpoint-chain-v4.0.md",
+      "mode": "100644",
+      "git_blob_sha1": "5cd1933466f3c172ecc517efd0620b22b3a77809",
+      "size": 3451
+    },
+    {
+      "path": "docs/architecture/rfc3161-historical-time-roster-checkpoints-v3.9.md",
+      "mode": "100644",
+      "git_blob_sha1": "fd0d619dc013d881fd14ea780e2cee3efb9850ef",
+      "size": 3798
+    },
+    {
+      "path": "docs/architecture/rfc3161-incident-replica-recovery-continuity-v5.4.md",
+      "mode": "100644",
+      "git_blob_sha1": "44145281419e51668fc9d74a66e53506019b1551",
+      "size": 4316
+    },
+    {
+      "path": "docs/architecture/rfc3161-independent-governance-roles-v6.2.md",
+      "mode": "100644",
+      "git_blob_sha1": "03844f8ace53d4aecbfaf9536e44ce873e5e73f7",
+      "size": 1876
+    },
+    {
+      "path": "docs/architecture/rfc3161-independent-recovery-attestation-v7.0.md",
+      "mode": "100644",
+      "git_blob_sha1": "2cadb8ea5e98509dac1ea0e69c4d9da447eebcb9",
+      "size": 2088
+    },
+    {
+      "path": "docs/architecture/rfc3161-independent-time-window-witness-quorum-v3.7.md",
+      "mode": "100644",
+      "git_blob_sha1": "91cdffe6ca85d94edc053da7b3f96f57db9be2d0",
+      "size": 3432
+    },
+    {
+      "path": "docs/architecture/rfc3161-managed-distribution-admission-v8.0.md",
+      "mode": "100644",
+      "git_blob_sha1": "52c0f02e0a6bcc2c7c7f59d7594dcc28373b8e6f",
+      "size": 2031
+    },
+    {
+      "path": "docs/architecture/rfc3161-ocsp-crl-consistency-v2.9.md",
+      "mode": "100644",
+      "git_blob_sha1": "9f6a5eb8b7bbad01fab19a7ba83e22801b6de89e",
+      "size": 3122
+    },
+    {
+      "path": "docs/architecture/rfc3161-publication-witness-trust-succession-v3.3.md",
+      "mode": "100644",
+      "git_blob_sha1": "cf179cc522346a16ea0dc32bf27793f757e8412f",
+      "size": 3206
+    },
+    {
+      "path": "docs/architecture/rfc3161-quarantine-replication-v7.6.md",
+      "mode": "100644",
+      "git_blob_sha1": "0d9c7c5a5234060f428703e5db8b41fff6191b88",
+      "size": 2105
+    },
+    {
+      "path": "docs/architecture/rfc3161-recovery-publication-witness-succession-v7.3.md",
+      "mode": "100644",
+      "git_blob_sha1": "61d49109c684fe218c50f0658d7168752a5ef1a2",
+      "size": 1950
+    },
+    {
+      "path": "docs/architecture/rfc3161-remote-archive-egress-trust-checkpoints-v4.8.md",
+      "mode": "100644",
+      "git_blob_sha1": "c9a316cabee86df463c7b48a09db2e1ea2fa903f",
+      "size": 3916
+    },
+    {
+      "path": "docs/architecture/rfc3161-remote-archive-egress-trust-v4.5.md",
+      "mode": "100644",
+      "git_blob_sha1": "029e1cdd1773b15135c757072513c12a94c05d1b",
+      "size": 4150
+    },
+    {
+      "path": "docs/architecture/rfc3161-remote-archive-retrieval-v4.4.md",
+      "mode": "100644",
+      "git_blob_sha1": "63e3ded39bd069e413a8fb9da0b4f9fea736811b",
+      "size": 4138
+    },
+    {
+      "path": "docs/architecture/rfc3161-remote-archive-trust-history-v4.7.md",
+      "mode": "100644",
+      "git_blob_sha1": "804252af503c9fea4f132b005b968c6df2e30469",
+      "size": 3975
+    },
+    {
+      "path": "docs/architecture/rfc3161-remote-archive-trust-succession-v4.6.md",
+      "mode": "100644",
+      "git_blob_sha1": "5f4b2fa2c4da7cf940a85608a4dc5a110e6ae8fb",
+      "size": 3781
+    },
+    {
+      "path": "docs/architecture/rfc3161-replica-retrieval-recovery-ancestry-v5.5.md",
+      "mode": "100644",
+      "git_blob_sha1": "a9cd348f72713986de4a5c03c1b19a4c5b898e9c",
+      "size": 1852
+    },
+    {
+      "path": "docs/architecture/rfc3161-retrieval-journal-checkpoints-v5.8.md",
+      "mode": "100644",
+      "git_blob_sha1": "8ebaa96d89b0d19cd0948699627f4b26cd943e21",
+      "size": 2127
+    },
+    {
+      "path": "docs/architecture/rfc3161-revocation-history-checkpoints-v3.1.md",
+      "mode": "100644",
+      "git_blob_sha1": "8309e788be327be1aa399f49a639486d9f0c56ca",
+      "size": 2951
+    },
+    {
+      "path": "docs/architecture/rfc3161-revocation-publication-witnesses-v3.2.md",
+      "mode": "100644",
+      "git_blob_sha1": "a0d423c9113140574b04f88664f9f5ab9eb8ef35",
+      "size": 2935
+    },
+    {
+      "path": "docs/architecture/rfc3161-revocation-succession-v3.0.md",
+      "mode": "100644",
+      "git_blob_sha1": "c129b6d9e8435c80894c46bda9d19ecfc468acbe",
+      "size": 3032
+    },
+    {
+      "path": "docs/architecture/rfc3161-runtime-authority-lock-v9.2.md",
+      "mode": "100644",
+      "git_blob_sha1": "b052d70ae5ce6af6b771b17283a9eb5c4e86ba2a",
+      "size": 1598
+    },
+    {
+      "path": "docs/architecture/rfc3161-runtime-denial-attestation-v8.8.md",
+      "mode": "100644",
+      "git_blob_sha1": "ea31ab8715e0e8cec074b117b616a169dd50307f",
+      "size": 1959
+    },
+    {
+      "path": "docs/architecture/rfc3161-runtime-evidence-continuity-v8.9.md",
+      "mode": "100644",
+      "git_blob_sha1": "9d4b16ec6a7cad3e29b0efdc71b253648bd84572",
+      "size": 1952
+    },
+    {
+      "path": "docs/architecture/rfc3161-runtime-generation-handoff-v9.0.md",
+      "mode": "100644",
+      "git_blob_sha1": "3b76ff8e3c2a89f056afe00988fca652da764371",
+      "size": 1807
+    },
+    {
+      "path": "docs/architecture/rfc3161-runtime-trust-rotation-v9.1.md",
+      "mode": "100644",
+      "git_blob_sha1": "ef1510452c92a709fcf4a1c2a9791f34eb4e162f",
+      "size": 1899
+    },
+    {
+      "path": "docs/architecture/rfc3161-sender-authorization-receiver-reconciliation-v7.9.md",
+      "mode": "100644",
+      "git_blob_sha1": "d964231b2688fe648bcdd05eaa49459afb7c61a0",
+      "size": 1992
+    },
+    {
+      "path": "docs/architecture/rfc3161-sender-succession-archive-v8.2.md",
+      "mode": "100644",
+      "git_blob_sha1": "0368cb557bf5c39740719985a15999bd5d5d7b11",
+      "size": 1701
+    },
+    {
+      "path": "docs/architecture/rfc3161-successor-checkpoint-continuity-v8.5.md",
+      "mode": "100644",
+      "git_blob_sha1": "7fde5bdeb07f5164bdd00a35df81d753756530c4",
+      "size": 1964
+    },
+    {
+      "path": "docs/architecture/rfc3161-successor-cross-registry-checkpoint-v8.4.md",
+      "mode": "100644",
+      "git_blob_sha1": "fc0c745bab73bb4aa350974f9907bce2b93e31db",
+      "size": 1574
+    },
+    {
+      "path": "docs/architecture/rfc3161-successor-revocation-gate-v8.7.md",
+      "mode": "100644",
+      "git_blob_sha1": "df2983d3d511eb5a4c601936ade8cfd1603a74c5",
+      "size": 1851
+    },
+    {
+      "path": "docs/architecture/rfc3161-temporal-evidence-replication-v6.7.md",
+      "mode": "100644",
+      "git_blob_sha1": "da2ed5012918f4fbe3869bf597d61c9fa74eea71",
+      "size": 1955
+    },
+    {
+      "path": "docs/architecture/rfc3161-time-witness-roster-continuity-v3.8.md",
+      "mode": "100644",
+      "git_blob_sha1": "678b901af7face08371825755521682a9ea0e1b2",
+      "size": 3629
+    },
+    {
+      "path": "docs/architecture/rfc3161-tsa-certificate-crl-gate-v2.8.md",
+      "mode": "100644",
+      "git_blob_sha1": "0094a81dc31f20591d70524333bf3cdac26ba586",
+      "size": 3128
+    },
+    {
+      "path": "docs/architecture/rfc3161-tsa-time-policy-chronology-v3.6.md",
+      "mode": "100644",
+      "git_blob_sha1": "d56ded6f2610f6e043f987e1728f700cb1c8d617",
+      "size": 3219
+    },
+    {
+      "path": "docs/architecture/rfc3161-tstinfo-cms-preflight-v2.6.md",
+      "mode": "100644",
+      "git_blob_sha1": "45bb2dfe98ca348f26136bfa2334edb5c0905084",
+      "size": 2382
+    },
+    {
+      "path": "docs/architecture/rfc3161-unique-sender-successor-registry-v8.3.md",
+      "mode": "100644",
+      "git_blob_sha1": "6ac5a23d5224e7ca3cf044ee240e2e2bd8542a11",
+      "size": 1696
+    },
+    {
+      "path": "docs/architecture/rfc3161-verified-temporal-reconstruction-v6.9.md",
+      "mode": "100644",
+      "git_blob_sha1": "284e25a664e4a0eddf0e45d865cd4743bccdb1da",
+      "size": 1997
+    },
+    {
+      "path": "docs/architecture/rfc3161-witness-signature-timestamp-binding-v3.5.md",
+      "mode": "100644",
+      "git_blob_sha1": "3d261a40b35d257c907df061ed3497a8e0e8efc0",
+      "size": 3408
+    },
+    {
+      "path": "docs/architecture/rfc3161-witness-signing-time-claims-v3.4.md",
+      "mode": "100644",
+      "git_blob_sha1": "276742ad4d96354d98d3bb9bcd47b94ad34155b4",
+      "size": 3984
+    },
+    {
+      "path": "docs/architecture/sampling-checkpoint-succession-v0.1.md",
+      "mode": "100644",
+      "git_blob_sha1": "8877b72ef8884822663b3dada109356da77ef82b",
+      "size": 1514
+    },
+    {
+      "path": "docs/architecture/sampling-handoff-receipt-ledger-v0.1.md",
+      "mode": "100644",
+      "git_blob_sha1": "fb74489973edb8f7f8001fc1200b20f08e0b5183",
+      "size": 44733
+    },
+    {
+      "path": "docs/architecture/sampling-succession-evidence-handoff-v0.1.md",
+      "mode": "100644",
+      "git_blob_sha1": "cd5d11d737b76c2189ea62d7749b4d6fe56ed5c0",
+      "size": 1534
+    },
+    {
+      "path": "docs/architecture/signed-audit-checkpoint-v0.1.md",
+      "mode": "100644",
+      "git_blob_sha1": "66796b8a0676040d3c846f6fda8f27d837477ee9",
+      "size": 1215
+    },
+    {
+      "path": "docs/architecture/signed-custody-ack-anchor-v0.1.md",
+      "mode": "100644",
+      "git_blob_sha1": "a59304844975a58537cbdc16a79178f94814d04b",
+      "size": 1220
+    },
+    {
+      "path": "docs/architecture/signed-custody-ledger-anchor-v0.1.md",
+      "mode": "100644",
+      "git_blob_sha1": "89f5c4cafbc4cfa6f77e76e71970df6004178cca",
+      "size": 1162
+    },
+    {
+      "path": "docs/architecture/signed-custody-statement-v0.1.md",
+      "mode": "100644",
+      "git_blob_sha1": "216e578038d4624e98be9c7ea2dbf545b30ed382",
+      "size": 1513
+    },
+    {
+      "path": "docs/architecture/signed-delegation-receipt-audit-anchor-v0.1.md",
+      "mode": "100644",
+      "git_blob_sha1": "01ca33c219076012a7565c3f423036f5f5e615bf",
+      "size": 1581
+    },
+    {
+      "path": "docs/architecture/signed-evidence-envelope-v0.1.md",
+      "mode": "100644",
+      "git_blob_sha1": "bf7ab3c829450569170d000013d5fbef00b999db",
+      "size": 1212
+    },
+    {
+      "path": "docs/architecture/signed-handoff-receipt-v0.1.md",
+      "mode": "100644",
+      "git_blob_sha1": "6501ddf663cc4f253a2818fa510cc84de5f01b83",
+      "size": 1508
+    },
+    {
+      "path": "docs/architecture/signed-receipt-chain-anchor-v0.1.md",
+      "mode": "100644",
+      "git_blob_sha1": "d9176229da350cfb9b180079f3c046534eed4235",
+      "size": 1216
+    },
+    {
+      "path": "docs/architecture/signed-recovery-review-v0.1.md",
+      "mode": "100644",
+      "git_blob_sha1": "ba8911d7be46289974906691c221adc9f06d075a",
+      "size": 1220
+    },
+    {
+      "path": "docs/architecture/signed-replay-pipeline-v0.1.md",
+      "mode": "100644",
+      "git_blob_sha1": "2121dd7a70a6dc2aee2664c8609291ed363174c8",
+      "size": 1121
+    },
+    {
+      "path": "docs/architecture/signed-review-history-anchor-v0.1.md",
+      "mode": "100644",
+      "git_blob_sha1": "9117724b23b114778db2b5873379ae6f735bd270",
+      "size": 1441
+    },
+    {
+      "path": "docs/architecture/signed-review-register-checkpoint-v0.1.md",
+      "mode": "100644",
+      "git_blob_sha1": "3b308a5c53c7e853b4297f2c47f89fbd5321bcc4",
+      "size": 1291
+    },
+    {
+      "path": "docs/architecture/signed-review-replay-register-v0.1.md",
+      "mode": "100644",
+      "git_blob_sha1": "f9a2648fcc701938b97faaf44c101f21e75a1cc0",
+      "size": 1294
+    },
+    {
+      "path": "docs/architecture/signed-reviewer-registry-v0.1.md",
+      "mode": "100644",
+      "git_blob_sha1": "85b7dee884bb327d7129073061f454cfe360da76",
+      "size": 1184
+    },
+    {
+      "path": "docs/architecture/signed-sampling-ledger-checkpoint-v0.1.md",
+      "mode": "100644",
+      "git_blob_sha1": "ea26866c67f3d1d674104b22a2a75ceb667087d4",
+      "size": 1688
+    },
+    {
+      "path": "docs/architecture/witness-registry-succession-v0.1.md",
+      "mode": "100644",
+      "git_blob_sha1": "41498c84b10d91a3e7bd842f42e1e331f8a18954",
+      "size": 1440
+    },
+    {
+      "path": "docs/architecture/witness-trust-registry-continuity-v2.1.md",
+      "mode": "100644",
+      "git_blob_sha1": "4f06649fc2751bffbe900cf4428fcba5ac31c491",
+      "size": 2748
+    },
+    {
+      "path": "docs/books/Foundation/README.md",
+      "mode": "100644",
+      "git_blob_sha1": "712a68d789dd479835c78e37a29d3dae13f2edc7",
+      "size": 81
+    },
+    {
+      "path": "docs/books/PAS/README.md",
+      "mode": "100644",
+      "git_blob_sha1": "f5bfe61e8a22d1339e587181dfa5108056bd3cd3",
+      "size": 67
+    },
+    {
+      "path": "docs/books/PCS/README.md",
+      "mode": "100644",
+      "git_blob_sha1": "d68b26f79cfe01126b237c47a6ec8c9fec19455e",
+      "size": 67
+    },
+    {
+      "path": "docs/books/PDP/README.md",
+      "mode": "100644",
+      "git_blob_sha1": "04ba967a0132d2b2587b98e8ee2385c3dbd25ff6",
+      "size": 67
+    },
+    {
+      "path": "docs/books/PIS/README.md",
+      "mode": "100644",
+      "git_blob_sha1": "52a9c9e92dd71a7b8b15c4db5673234d10faabaf",
+      "size": 67
+    },
+    {
+      "path": "docs/books/POS/README.md",
+      "mode": "100644",
+      "git_blob_sha1": "2c01c9517bc24735be5cf25b35852379c79bfefa",
+      "size": 67
+    },
+    {
+      "path": "docs/books/README.md",
+      "mode": "100644",
+      "git_blob_sha1": "260b0d3f9e6760f29bb7b3b206c05b4c22d97ed9",
+      "size": 172
+    },
+    {
+      "path": "docs/foundation/engineering-baseline-v1.md",
+      "mode": "100644",
+      "git_blob_sha1": "088e08664fea23802a9d69eaad58663a82c5511d",
+      "size": 23346
+    },
+    {
+      "path": "docs/pri-045-github-repository-bootstrap.md",
+      "mode": "100644",
+      "git_blob_sha1": "5beb320c581077178eb1a3a3b538a80aa7d5d934",
+      "size": 4288
+    },
+    {
+      "path": "docs/reference/repository-structure.md",
+      "mode": "100644",
+      "git_blob_sha1": "bf747c18a94e7880160974f3780068bfb65b9714",
+      "size": 1344
+    },
+    {
+      "path": "docs/rio/PAD-MIG-001.md",
+      "mode": "100644",
+      "git_blob_sha1": "00a7ef3064db7d29b2a0aae6e66559ffa8cd3439",
+      "size": 4170
+    },
+    {
+      "path": "docs/rio/PAD-RECORD-001.md",
+      "mode": "100644",
+      "git_blob_sha1": "e463639d33f9a8041a7446927891d3777989dccb",
+      "size": 3781
+    },
+    {
+      "path": "docs/rio/RIO-CONVERSATION-001.md",
+      "mode": "100644",
+      "git_blob_sha1": "9c9ab95d97eaa35457e6e78a93aaecaeffc19199",
+      "size": 4182
+    },
+    {
+      "path": "docs/rio/RIO-EVENT-PERSISTENCE-001.md",
+      "mode": "100644",
+      "git_blob_sha1": "4263bdca2ce2fb029dd0aa869c8eb256eff47bca",
+      "size": 2435
+    },
+    {
+      "path": "docs/rio/RIO-IMPLEMENTATION-FORENSIC-001.md",
+      "mode": "100644",
+      "git_blob_sha1": "75f30c16098713c12b695dd8b4a598dd4e9801ba",
+      "size": 5561
+    },
+    {
+      "path": "docs/rio/RIO-PERSISTENCE-ADAPTER-001.md",
+      "mode": "100644",
+      "git_blob_sha1": "ada1aa7e3f67a961095b60c0f0c9a427ba159dc8",
+      "size": 2280
+    },
+    {
+      "path": "docs/rio/RIO-RUNTIME-001.md",
+      "mode": "100644",
+      "git_blob_sha1": "5b948e7c7ba4622865e50a1d378a8435eac67be6",
+      "size": 2718
+    },
+    {
+      "path": "ecosystem/README.md",
+      "mode": "100644",
+      "git_blob_sha1": "9397fd637ae1468694405607dfb9a3b6393aab0a",
+      "size": 1527
+    },
+    {
+      "path": "ecosystem/boundary-contract.v0.1.json",
+      "mode": "100644",
+      "git_blob_sha1": "ffdd2b0962267103830712fad316b2b9fd89f895",
+      "size": 2076
+    },
+    {
+      "path": "ecosystem/document-exchange.mjs",
+      "mode": "100644",
+      "git_blob_sha1": "fadd226c6e798b6a1e0b06f31a729e7f32d07f3f",
+      "size": 4645
+    },
+    {
+      "path": "ecosystem/document-exchange.test.mjs",
+      "mode": "100644",
+      "git_blob_sha1": "549ee74cc01383d1d9827ebb528e9885242c525e",
+      "size": 3544
+    },
+    {
+      "path": "ecosystem/integration-registry.v0.1.json",
+      "mode": "100644",
+      "git_blob_sha1": "bf21c6a55d06cdccb2ba72dba107464dce2c742e",
+      "size": 2219
+    },
+    {
+      "path": "ecosystem/integration.json",
+      "mode": "100644",
+      "git_blob_sha1": "b20ec23ce007a5c7ca722fa37bef051df8402d59",
+      "size": 273
+    },
+    {
+      "path": "ecosystem/offline-recovery-policy.v0.1.json",
+      "mode": "100644",
+      "git_blob_sha1": "e46b9ad0b0e15b7ddd055e598084be6e79cef4ee",
+      "size": 1012
+    },
+    {
+      "path": "ecosystem/participant.mjs",
+      "mode": "100644",
+      "git_blob_sha1": "6e5a7087c3e236abea528b1bbc7e91e073e1c1a2",
+      "size": 371
+    },
+    {
+      "path": "ecosystem/participant.test.mjs",
+      "mode": "100644",
+      "git_blob_sha1": "ed0106fbf7d9853b0622843f176c5d0cb1e30dd8",
+      "size": 729
+    },
+    {
+      "path": "engine/README.md",
+      "mode": "100644",
+      "git_blob_sha1": "0082543c9060e5f9fde06195c3fd6f259013ea0a",
+      "size": 332
+    },
+    {
+      "path": "engine/rio-agents/README.md",
+      "mode": "100644",
+      "git_blob_sha1": "3c0ffa6d7cc108755da1ef5f5a8644f0d07a2fe3",
+      "size": 51
+    },
+    {
+      "path": "engine/rio-core/README.md",
+      "mode": "100644",
+      "git_blob_sha1": "7ba45ce5214d8ea4f6407caa52208e9c4cfc4b69",
+      "size": 47
+    },
+    {
+      "path": "engine/rio-identity/README.md",
+      "mode": "100644",
+      "git_blob_sha1": "2f2c8f6389475cf4b97db24aa130c75d2a655370",
+      "size": 55
+    },
+    {
+      "path": "engine/rio-memory/README.md",
+      "mode": "100644",
+      "git_blob_sha1": "988aa2ad703587a6714d4bbe625b7189564e27dc",
+      "size": 51
+    },
+    {
+      "path": "engine/rio-provenance/README.md",
+      "mode": "100644",
+      "git_blob_sha1": "ce642d3d670de825cc6301461eed5da6fce2fcfb",
+      "size": 59
+    },
+    {
+      "path": "engine/rio-qna/README.md",
+      "mode": "100644",
+      "git_blob_sha1": "2fbd10a4e168ba44f18efe9d946e50ea7266bdc5",
+      "size": 45
+    },
+    {
+      "path": "engine/rio-special-agent/README.md",
+      "mode": "100644",
+      "git_blob_sha1": "fc09f47ffbe68e1248030b1b86107d1ab49c75d2",
+      "size": 65
+    },
+    {
+      "path": "engine/rio-trias/README.md",
+      "mode": "100644",
+      "git_blob_sha1": "8a809419890e82b6574aa415486514144a9bf9c0",
+      "size": 49
+    },
+    {
+      "path": "release-registry/ERA-INTEGRATION.md",
+      "mode": "100644",
+      "git_blob_sha1": "9cbdc4231e82dc5a40e009200d33f52933838f52",
+      "size": 4038
+    },
+    {
+      "path": "release-registry/README.md",
+      "mode": "100644",
+      "git_blob_sha1": "3a06836d0bdc503af74b043dfc4edb17bf0d3f1e",
+      "size": 7680
+    },
+    {
+      "path": "release-registry/THREAT-MODEL.md",
+      "mode": "100644",
+      "git_blob_sha1": "95b4068f8082ed2ba47cbe26a9d82c0838a3522f",
+      "size": 3521
+    },
+    {
+      "path": "release-registry/contract.json",
+      "mode": "100644",
+      "git_blob_sha1": "d0820f5e46a94411265dcd85c37341c09f0467a2",
+      "size": 841
+    },
+    {
+      "path": "release-registry/contract.sha256",
+      "mode": "100644",
+      "git_blob_sha1": "32c5774a87306fa0339ecbbf5590eddf18c82957",
+      "size": 80
+    },
+    {
+      "path": "release-registry/era_boundary.py",
+      "mode": "100644",
+      "git_blob_sha1": "b7b543589cc2d7c5b0e5a139c6e1cc0bca100493",
+      "size": 1584
+    },
+    {
+      "path": "release-registry/evidence/README.md",
+      "mode": "100644",
+      "git_blob_sha1": "287e1368313bcf1f36350e1f239037df4c11bef7",
+      "size": 2834
+    },
+    {
+      "path": "release-registry/evidence/cross-repository-check.json",
+      "mode": "100644",
+      "git_blob_sha1": "19e5e2e466c655e8fa5c178f3af38086b2f1e575",
+      "size": 6043
+    },
+    {
+      "path": "release-registry/evidence/era-storage-tests-2026-09-26.json",
+      "mode": "100644",
+      "git_blob_sha1": "5800fee589620e4261827ffc05571331ebd38f2f",
+      "size": 6296
+    },
+    {
+      "path": "release-registry/evidence/publications.json",
+      "mode": "100644",
+      "git_blob_sha1": "35f62eea251afb59296ba0157e14258902a1dd97",
+      "size": 14937
+    },
+    {
+      "path": "release-registry/evidence/qa-report-original.md",
+      "mode": "100644",
+      "git_blob_sha1": "c402d2ba83e6a04ffbe763932ba138a2c70b051b",
+      "size": 2913
+    },
+    {
+      "path": "release-registry/evidence/reproducibility-2026-09-26/README.md",
+      "mode": "100644",
+      "git_blob_sha1": "3f91c3d73ce634264b9c6acab68100c72bdb9f74",
+      "size": 8698
+    },
+    {
+      "path": "release-registry/evidence/reproducibility-2026-09-26/reproduction.json",
+      "mode": "100644",
+      "git_blob_sha1": "91af0dac9b4a469b2507917ad3b58b7647276de7",
+      "size": 12286
+    },
+    {
+      "path": "release-registry/evidence/review-handoff-2026-09-26/SHA256SUMS",
+      "mode": "100644",
+      "git_blob_sha1": "6d1d40a96c43a6c9e544c134d57d1e76270edb7d",
+      "size": 77
+    },
+    {
+      "path": "release-registry/evidence/review-handoff-2026-09-26/handoff.md",
+      "mode": "100644",
+      "git_blob_sha1": "b6b55d531d9fc3b0f1cc9e4feef24ce2e049ecc5",
+      "size": 7815
+    },
+    {
+      "path": "release-registry/evidence/rio-freshness-baseline.json",
+      "mode": "100644",
+      "git_blob_sha1": "76496d682a4993b2387b9bbe39d98349e4f38b83",
+      "size": 836
+    },
+    {
+      "path": "release-registry/evidence/screenshots/citadel-1440.png",
+      "mode": "100644",
+      "git_blob_sha1": "65d1cb49684aff1439e67a346c78c18dab5bf419",
+      "size": 82609
+    },
+    {
+      "path": "release-registry/evidence/screenshots/citadel-390.png",
+      "mode": "100644",
+      "git_blob_sha1": "8e859b3bb49f98adf72939474a10b2f62868af1d",
+      "size": 41137
+    },
+    {
+      "path": "release-registry/evidence/screenshots/index.json",
+      "mode": "100644",
+      "git_blob_sha1": "fe86565e8539d74e6b61bc3bd73fbfb88b0a31da",
+      "size": 2380
+    },
+    {
+      "path": "release-registry/evidence/screenshots/palaco-1440.png",
+      "mode": "100644",
+      "git_blob_sha1": "3f4d2663542a11911228165f6212b4315839040b",
+      "size": 102973
+    },
+    {
+      "path": "release-registry/evidence/screenshots/palaco-390.png",
+      "mode": "100644",
+      "git_blob_sha1": "c1d5aa99446f8516eb692770994fdb8fd074ee6d",
+      "size": 24705
+    },
+    {
+      "path": "release-registry/evidence/screenshots/rio-1440.png",
+      "mode": "100644",
+      "git_blob_sha1": "0e60a859b8fb686a6a645d7389fb8e29db47ac44",
+      "size": 44440
+    },
+    {
+      "path": "release-registry/evidence/screenshots/rio-390.png",
+      "mode": "100644",
+      "git_blob_sha1": "290cd43d926d5195af2e7d90767d4c7908275942",
+      "size": 47451
+    },
+    {
+      "path": "release-registry/evidence/test-results.json",
+      "mode": "100644",
+      "git_blob_sha1": "1ea5d45bd6b425559d7aaeb671f554af05f58499",
+      "size": 3972
+    },
+    {
+      "path": "release-registry/freshness-panel.mjs",
+      "mode": "100644",
+      "git_blob_sha1": "ff80cd60286d7c05049ce610473dcd6f44f884d7",
+      "size": 1992
+    },
+    {
+      "path": "release-registry/integration.json",
+      "mode": "100644",
+      "git_blob_sha1": "8254d6ce31ec2de22ff9b0550b806a0d13d243d9",
+      "size": 449
+    },
+    {
+      "path": "release-registry/registry.py",
+      "mode": "100644",
+      "git_blob_sha1": "9664ade1318b179807fbe230556de3459b7dc420",
+      "size": 8838
+    },
+    {
+      "path": "release-registry/sqlite_journal.py",
+      "mode": "100644",
+      "git_blob_sha1": "01f3fc2f08a998b35f48d8d6f7491d2360ff5bc5",
+      "size": 5528
+    },
+    {
+      "path": "release-registry/test_contract.py",
+      "mode": "100644",
+      "git_blob_sha1": "70e6f110dffca059fc6fad61f572293e026b3d46",
+      "size": 605
+    },
+    {
+      "path": "release-registry/test_era_boundary.py",
+      "mode": "100644",
+      "git_blob_sha1": "2d6e50ab21a354b52c7d0bc417444d4ea2cbd067",
+      "size": 2647
+    },
+    {
+      "path": "release-registry/test_registry.py",
+      "mode": "100644",
+      "git_blob_sha1": "06ba18865929106eea90f1ac6852cba8468565b9",
+      "size": 7096
+    },
+    {
+      "path": "release-registry/test_sqlite_journal.py",
+      "mode": "100644",
+      "git_blob_sha1": "4f6bf05696d034d7b21333203d2ad887a4bb7fc4",
+      "size": 5128
+    },
+    {
+      "path": "runtime/palaco-kernel/Cargo.toml",
+      "mode": "100644",
+      "git_blob_sha1": "782d60d91ecb086d00883ecd7d6a446b6ecd629d",
+      "size": 644
+    },
+    {
+      "path": "runtime/palaco-kernel/src/lib.rs",
+      "mode": "100644",
+      "git_blob_sha1": "da0378e00fe2686212bb378de3fb7dc88f699408",
+      "size": 6329
+    },
+    {
+      "path": "rust-toolchain.toml",
+      "mode": "100644",
+      "git_blob_sha1": "85f36062a19af87c331c34b45a166a79d5270a06",
+      "size": 86
+    },
+    {
+      "path": "schemas/monetary/boterham-v0.1.json",
+      "mode": "100644",
+      "git_blob_sha1": "8f5caeb2ae0c2a4f676cd9f3ab4e6bebe595ba6c",
+      "size": 698
+    },
+    {
+      "path": "services/README.md",
+      "mode": "100644",
+      "git_blob_sha1": "e4dc2bb075d0ede51434ed5772d43cd1e7e54d54",
+      "size": 99
+    },
+    {
+      "path": "services/api/README.md",
+      "mode": "100644",
+      "git_blob_sha1": "53aa2abc390693fb4cd3d47c2f2e77cbf3a50fc5",
+      "size": 36
+    },
+    {
+      "path": "services/auth/README.md",
+      "mode": "100644",
+      "git_blob_sha1": "5ed44079a0ea0ac93a5e2688750df47d295ff48e",
+      "size": 38
+    },
+    {
+      "path": "services/events/README.md",
+      "mode": "100644",
+      "git_blob_sha1": "f1c2b4cfa3a540b1f9d1f4984117d25bf8e0ccea",
+      "size": 42
+    },
+    {
+      "path": "services/identity/README.md",
+      "mode": "100644",
+      "git_blob_sha1": "58485a4e410970afeb1a93fd4aae32e4e499ade4",
+      "size": 46
+    },
+    {
+      "path": "services/memory/README.md",
+      "mode": "100644",
+      "git_blob_sha1": "c089ec2cb3215e8a718858176adf3c05425e1f1d",
+      "size": 42
+    },
+    {
+      "path": "services/verification/README.md",
+      "mode": "100644",
+      "git_blob_sha1": "87278d803cc6bc947f38a0fe225e467b8fcf4855",
+      "size": 54
+    },
+    {
+      "path": "specs/AUTHORITY/README.md",
+      "mode": "100644",
+      "git_blob_sha1": "7aa5e941840582659d35c552a72a40b6a754fa4d",
+      "size": 287
+    },
+    {
+      "path": "specs/ENGINE-COMPLEET/README.md",
+      "mode": "100644",
+      "git_blob_sha1": "559fa6f4e84b05104eeb2a659521772f9bef5bde",
+      "size": 809
+    },
+    {
+      "path": "specs/ERA/README.md",
+      "mode": "100644",
+      "git_blob_sha1": "b62ad53e4ab8a9e41eb325cf3cdf088e05ee712c",
+      "size": 10881
+    },
+    {
+      "path": "specs/IDENTITY/README.md",
+      "mode": "100644",
+      "git_blob_sha1": "90ce9cc4146c86052aef443ab73d9b457f8e5336",
+      "size": 252
+    },
+    {
+      "path": "specs/MEMORY/README.md",
+      "mode": "100644",
+      "git_blob_sha1": "122bdf687dd072ecbab61a57360e76406bc8dc32",
+      "size": 262
+    },
+    {
+      "path": "specs/PROVENANCE/README.md",
+      "mode": "100644",
+      "git_blob_sha1": "02140d81d09d4248552d87cb48dac0e34dae5cea",
+      "size": 262
+    },
+    {
+      "path": "specs/PVB-011/README.md",
+      "mode": "100644",
+      "git_blob_sha1": "dd4458446e0d499d00ddda0d82bf3671779b57ba",
+      "size": 307
+    },
+    {
+      "path": "specs/README.md",
+      "mode": "100644",
+      "git_blob_sha1": "e753cfec085bc6d6e3fb7a1cc94d6171c350a742",
+      "size": 800
+    },
+    {
+      "path": "specs/RIO/README.md",
+      "mode": "100644",
+      "git_blob_sha1": "29184d06bd48b0078cfdb68417aebee37ce96570",
+      "size": 416
+    },
+    {
+      "path": "specs/TRIAS/README.md",
+      "mode": "100644",
+      "git_blob_sha1": "4b31c942ef0b4ee1dbec000653ea22636f0ebd32",
+      "size": 319
+    },
+    {
+      "path": "specs/citadel-a1/README.md",
+      "mode": "100644",
+      "git_blob_sha1": "bae994d056e369bfba5f24c67d276ecc287091f9",
+      "size": 10825
+    },
+    {
+      "path": "specs/citadel-a1/manifest.schema.json",
+      "mode": "100644",
+      "git_blob_sha1": "dd89de1705a6a3c107b39aa9520a85d877271ac5",
+      "size": 1200
+    },
+    {
+      "path": "specs/citadel-a1/record-envelope.schema.json",
+      "mode": "100644",
+      "git_blob_sha1": "6296beb376f68c21a7d78e2f121c2c9035063757",
+      "size": 3023
+    },
+    {
+      "path": "specs/citadel-a2/README.md",
+      "mode": "100644",
+      "git_blob_sha1": "b1c2c7bece1b4256527846afd0831a9530697ede",
+      "size": 5996
+    },
+    {
+      "path": "tests/.gitkeep",
+      "mode": "100644",
+      "git_blob_sha1": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
+      "size": 0
+    },
+    {
+      "path": "tests/test_archive_content_availability.py",
+      "mode": "100644",
+      "git_blob_sha1": "bd48a952f567c7a3382a98f969e07aa39ad8f37a",
+      "size": 7261
+    },
+    {
+      "path": "tests/test_archive_sampling_evidence_ledger.py",
+      "mode": "100644",
+      "git_blob_sha1": "4f4f21eb69d2a7e782b4d5c726088eec62db4c85",
+      "size": 7196
+    },
+    {
+      "path": "tests/test_atomic_reviewer_replay.py",
+      "mode": "100644",
+      "git_blob_sha1": "fea53228231ed0768dfca36c5d5e8313f14bd5a4",
+      "size": 7033
+    },
+    {
+      "path": "tests/test_boundary_contract.py",
+      "mode": "100644",
+      "git_blob_sha1": "7dde23ae8b8aa80999e13bb89c69da7c1f61f987",
+      "size": 4593
+    },
+    {
+      "path": "tests/test_checkpoint_recovery_assessment.py",
+      "mode": "100644",
+      "git_blob_sha1": "9ddb52f320281a9bab66de3123f73b4ef6e5d2ed",
+      "size": 5984
+    },
+    {
+      "path": "tests/test_custody_ack_audit_chain.py",
+      "mode": "100644",
+      "git_blob_sha1": "0ed5a4bbd7ef4826c9db93b06c3d7c1b0c06b00a",
+      "size": 5130
+    },
+    {
+      "path": "tests/test_custody_ack_witness_quorum.py",
+      "mode": "100644",
+      "git_blob_sha1": "5858e6adb4fc317bb14f30e982b2ef2476c868dd",
+      "size": 6035
+    },
+    {
+      "path": "tests/test_custody_anchor_handoff.py",
+      "mode": "100644",
+      "git_blob_sha1": "80af7508c523e6b9ff78edd5950e824e08dbf094",
+      "size": 6904
+    },
+    {
+      "path": "tests/test_custody_statement_ledger.py",
+      "mode": "100644",
+      "git_blob_sha1": "31d49566cf34e42db87dab7625b1c331e32a0794",
+      "size": 6457
+    },
+    {
+      "path": "tests/test_custody_witness_registry.py",
+      "mode": "100644",
+      "git_blob_sha1": "5976d7f60a3f3cb68cb4391ed58f022e52814692",
+      "size": 8640
+    },
+    {
+      "path": "tests/test_delegation_evidence_handoff.py",
+      "mode": "100644",
+      "git_blob_sha1": "4f89ffa1b1cb23db8c4291e256a2cd078b19ca24",
+      "size": 7664
+    },
+    {
+      "path": "tests/test_delegation_history_witness_checkpoint.py",
+      "mode": "100644",
+      "git_blob_sha1": "76131b41271c9ad331553cbf0ca681cef31a94d2",
+      "size": 9673
+    },
+    {
+      "path": "tests/test_delegation_receipt_archive.py",
+      "mode": "100644",
+      "git_blob_sha1": "310002e8295898ab494a896d3d60eb3960c4146e",
+      "size": 8831
+    },
+    {
+      "path": "tests/test_delegation_receipt_audit_chain.py",
+      "mode": "100644",
+      "git_blob_sha1": "0936d333ada83345b75ab0a27798bed7f51f6adc",
+      "size": 5990
+    },
+    {
+      "path": "tests/test_external_archive_custody_claim.py",
+      "mode": "100644",
+      "git_blob_sha1": "20fd70a51b267d108fedf13e0b45be4f200ecdab",
+      "size": 6245
+    },
+    {
+      "path": "tests/test_historical_fork_observation_evidence.py",
+      "mode": "100644",
+      "git_blob_sha1": "c9679f9fde86b46c4d6b5bd02349318dc7c01859",
+      "size": 6786
+    },
+    {
+      "path": "tests/test_historical_fork_witness_trust.py",
+      "mode": "100644",
+      "git_blob_sha1": "9035724b8286fcfd3345647a0626d990c6003d1c",
+      "size": 6819
+    },
+    {
+      "path": "tests/test_historical_timestamp_receipts.py",
+      "mode": "100644",
+      "git_blob_sha1": "15066bafb7af844db75cce3565375ed4fb97e38f",
+      "size": 7160
+    },
+    {
+      "path": "tests/test_integration_registry.py",
+      "mode": "100644",
+      "git_blob_sha1": "00c30b9f16be8216241f21938b5eae2aca07b627",
+      "size": 3739
+    },
+    {
+      "path": "tests/test_local_audit_chain.py",
+      "mode": "100644",
+      "git_blob_sha1": "eda5bcf44ffd63a38785ab8b15c74c12af5bc327",
+      "size": 4209
+    },
+    {
+      "path": "tests/test_local_checkpoint_registry.py",
+      "mode": "100644",
+      "git_blob_sha1": "fe4cb867c64cb539f0e68846a47da3289e594460",
+      "size": 4968
+    },
+    {
+      "path": "tests/test_local_evidence_intake.py",
+      "mode": "100644",
+      "git_blob_sha1": "288f4ac498a90990a2e6392d182a3a7dd1f3601b",
+      "size": 4414
+    },
+    {
+      "path": "tests/test_local_replay_index.py",
+      "mode": "100644",
+      "git_blob_sha1": "e22474e659cbfb5d9f22602c1812fbb686082ae0",
+      "size": 3519
+    },
+    {
+      "path": "tests/test_local_reviewer_revision_floor.py",
+      "mode": "100644",
+      "git_blob_sha1": "bf81df04f332cd19cbab83fb0b5a745cf8d5a395",
+      "size": 4369
+    },
+    {
+      "path": "tests/test_multi_sample_archive_availability.py",
+      "mode": "100644",
+      "git_blob_sha1": "25d1a3372cd45d1cdd6b251125251cb178caba57",
+      "size": 7575
+    },
+    {
+      "path": "tests/test_offline_recovery.py",
+      "mode": "100644",
+      "git_blob_sha1": "45041d68e492613a2e763ab3aaa825ca19b1e51b",
+      "size": 2897
+    },
+    {
+      "path": "tests/test_offline_review_anchor_handoff.py",
+      "mode": "100644",
+      "git_blob_sha1": "5a9097d7b3a56d4b2c31f16415e71ce0073743c2",
+      "size": 6045
+    },
+    {
+      "path": "tests/test_organization_authority_evidence.py",
+      "mode": "100644",
+      "git_blob_sha1": "dd03e1537acfa7daefd8f36bfce092cec21075f0",
+      "size": 7211
+    },
+    {
+      "path": "tests/test_organization_delegation_history.py",
+      "mode": "100644",
+      "git_blob_sha1": "fc67bfca01403530d826249f081e604585018714",
+      "size": 7561
+    },
+    {
+      "path": "tests/test_organization_identity_evidence.py",
+      "mode": "100644",
+      "git_blob_sha1": "78dcc6d43b51daf16de565541ed1d262319dedb3",
+      "size": 5531
+    },
+    {
+      "path": "tests/test_receipt_audit_chain.py",
+      "mode": "100644",
+      "git_blob_sha1": "a2a2cedbd67edc17566f56e5497e6076ad526302",
+      "size": 4695
+    },
+    {
+      "path": "tests/test_receipt_custody_policy.py",
+      "mode": "100644",
+      "git_blob_sha1": "81e09353d02fceb00ea5a83985dd825a7e4acf49",
+      "size": 6381
+    },
+    {
+      "path": "tests/test_recovery_review_dossier.py",
+      "mode": "100644",
+      "git_blob_sha1": "9b2962b9f27b52e2a3f265b613655ca214fd9a87",
+      "size": 5718
+    },
+    {
+      "path": "tests/test_review_checkpoint_history.py",
+      "mode": "100644",
+      "git_blob_sha1": "8ba8cf575947fe5fd893d1f860be6792d2f736a7",
+      "size": 5457
+    },
+    {
+      "path": "tests/test_review_session_fork_inspection.py",
+      "mode": "100644",
+      "git_blob_sha1": "083f12e01682b944a7d14335ebcec77f666f5984",
+      "size": 4283
+    },
+    {
+      "path": "tests/test_review_session_fork_witnesses.py",
+      "mode": "100644",
+      "git_blob_sha1": "8fc334cb4c1ad3b4e8c3e6f12e234e6e4062d201",
+      "size": 6798
+    },
+    {
+      "path": "tests/test_review_session_ledger_succession.py",
+      "mode": "100644",
+      "git_blob_sha1": "cb3b3432967359e755b57eaa2ba9989a566027e4",
+      "size": 4625
+    },
+    {
+      "path": "tests/test_review_session_succession_evidence.py",
+      "mode": "100644",
+      "git_blob_sha1": "17612c0cc688da973604ae116d9738511c994a3c",
+      "size": 5323
+    },
+    {
+      "path": "tests/test_reviewer_gated_replay.py",
+      "mode": "100644",
+      "git_blob_sha1": "ef217eb983724dfb6f8bbaff69661439b4d9d68d",
+      "size": 6590
+    },
+    {
+      "path": "tests/test_revision_gated_replay.py",
+      "mode": "100644",
+      "git_blob_sha1": "df78d7487adf29dfc466fbc2ec9efdaacfa6d781",
+      "size": 5881
+    },
+    {
+      "path": "tests/test_rfc3161_archive_publication_history.py",
+      "mode": "100644",
+      "git_blob_sha1": "4d6798687c7a2dfc70769cb8e6804dac209a2550",
+      "size": 8440
+    },
+    {
+      "path": "tests/test_rfc3161_archive_receipt_custody_challenge.py",
+      "mode": "100644",
+      "git_blob_sha1": "75f1575998074429020db8a85db25a8bbe0b9907",
+      "size": 7397
+    },
+    {
+      "path": "tests/test_rfc3161_authenticated_quarantine_distribution.py",
+      "mode": "100644",
+      "git_blob_sha1": "18b9abe6f3a25d23a5d9dbc1579bf4d795ca371f",
+      "size": 7711
+    },
+    {
+      "path": "tests/test_rfc3161_authenticated_quarantine_receiver.py",
+      "mode": "100644",
+      "git_blob_sha1": "eb133a3685370fa2f7ec170e1fdbed0af6f1ec2c",
+      "size": 7324
+    },
+    {
+      "path": "tests/test_rfc3161_authenticated_replica_recovery_extension.py",
+      "mode": "100644",
+      "git_blob_sha1": "1e3788804450d7610a7e40a3f67f0c3d489bfbfa",
+      "size": 11078
+    },
+    {
+      "path": "tests/test_rfc3161_authenticated_temporal_replica_recovery.py",
+      "mode": "100644",
+      "git_blob_sha1": "17af19f4eaa26c3d82053b0b346f6c714146d1bf",
+      "size": 8242
+    },
+    {
+      "path": "tests/test_rfc3161_authority_federation_checkpoint.py",
+      "mode": "100644",
+      "git_blob_sha1": "a2b7f63ee8ab87bde9a4f95f8387c80c717421e5",
+      "size": 8956
+    },
+    {
+      "path": "tests/test_rfc3161_authority_federation_continuity.py",
+      "mode": "100644",
+      "git_blob_sha1": "f0d5b7dc65e425932f986e67d6c4fa73c449bed4",
+      "size": 8357
+    },
+    {
+      "path": "tests/test_rfc3161_bilateral_sender_finalization.py",
+      "mode": "100644",
+      "git_blob_sha1": "bf17659f1762af2555bb2f30998078c2d9c09344",
+      "size": 8706
+    },
+    {
+      "path": "tests/test_rfc3161_checkpoint_chain_publication_attestation.py",
+      "mode": "100644",
+      "git_blob_sha1": "c7ddcc12ec7823344e999e733d189075b105ab1f",
+      "size": 7397
+    },
+    {
+      "path": "tests/test_rfc3161_checkpoint_publication_incidents.py",
+      "mode": "100644",
+      "git_blob_sha1": "54fc5a1003239b193a50f1a2e3078d754f8a1930",
+      "size": 7838
+    },
+    {
+      "path": "tests/test_rfc3161_cms_signer_verification.py",
+      "mode": "100644",
+      "git_blob_sha1": "47c6660cccebcf83f549a5f6b2bc4cbfb426abbb",
+      "size": 6718
+    },
+    {
+      "path": "tests/test_rfc3161_compact_successor_revocation.py",
+      "mode": "100644",
+      "git_blob_sha1": "5650e220678ed0fcf81667d460c8c4c274361397",
+      "size": 5597
+    },
+    {
+      "path": "tests/test_rfc3161_constitutional_checkpoint_authority.py",
+      "mode": "100644",
+      "git_blob_sha1": "de52c2a959ea6139325e2df75e6d24f88a07d523",
+      "size": 7601
+    },
+    {
+      "path": "tests/test_rfc3161_constitutional_role_succession.py",
+      "mode": "100644",
+      "git_blob_sha1": "74f6ab20ccc6ac289e849adc7acd7faef9c3e92d",
+      "size": 8362
+    },
+    {
+      "path": "tests/test_rfc3161_constitutional_temporal_anchoring.py",
+      "mode": "100644",
+      "git_blob_sha1": "f168d6ea6814806314e3cfbc34466a980da9e4c0",
+      "size": 8715
+    },
+    {
+      "path": "tests/test_rfc3161_constitutional_writer_admission.py",
+      "mode": "100644",
+      "git_blob_sha1": "693b9cab4d6b2a54b0bdac67f5f9bca2d3a1db44",
+      "size": 8435
+    },
+    {
+      "path": "tests/test_rfc3161_cross_register_handoff_conflicts.py",
+      "mode": "100644",
+      "git_blob_sha1": "4734c8941aa19bb81513c8d19701177ab880d6d6",
+      "size": 7074
+    },
+    {
+      "path": "tests/test_rfc3161_cross_register_quarantine_enforcement.py",
+      "mode": "100644",
+      "git_blob_sha1": "62ad6ed37ba9500e41836fd22890ddbde399b794",
+      "size": 6608
+    },
+    {
+      "path": "tests/test_rfc3161_durable_archive_incident_recovery.py",
+      "mode": "100644",
+      "git_blob_sha1": "54957c3075d96b24f973f7a3768ebd8a0faad439",
+      "size": 9362
+    },
+    {
+      "path": "tests/test_rfc3161_durable_constitutional_succession.py",
+      "mode": "100644",
+      "git_blob_sha1": "3b6f2d0bd62f6eb4374bc88c4a052c1f63def52c",
+      "size": 7494
+    },
+    {
+      "path": "tests/test_rfc3161_durable_dual_tsa_evidence.py",
+      "mode": "100644",
+      "git_blob_sha1": "7be9a3670de0ef7d7ec7a88182d956ee03f4964e",
+      "size": 5778
+    },
+    {
+      "path": "tests/test_rfc3161_durable_recovery_checkpoint_publication.py",
+      "mode": "100644",
+      "git_blob_sha1": "9650775c9d55631c4a2cda463a8ca10461fbf850",
+      "size": 8098
+    },
+    {
+      "path": "tests/test_rfc3161_durable_remote_replica_evidence.py",
+      "mode": "100644",
+      "git_blob_sha1": "0a207de3636534b5082f2b628b1875d5e9e93737",
+      "size": 6371
+    },
+    {
+      "path": "tests/test_rfc3161_egress_checkpoint_publication_succession.py",
+      "mode": "100644",
+      "git_blob_sha1": "44a5345a5e23421d6e6b3061023f38371ded99fc",
+      "size": 11284
+    },
+    {
+      "path": "tests/test_rfc3161_egress_publication_cross_archive_checkpoints.py",
+      "mode": "100644",
+      "git_blob_sha1": "8a303a4eacf5e12c2eb8b5119fae44c68ce7fdb1",
+      "size": 9413
+    },
+    {
+      "path": "tests/test_rfc3161_egress_publication_custody_freshness.py",
+      "mode": "100644",
+      "git_blob_sha1": "9cba539eb99fbc8ff76c1beeca5c8f7b30599c00",
+      "size": 9936
+    },
+    {
+      "path": "tests/test_rfc3161_egress_publication_history.py",
+      "mode": "100644",
+      "git_blob_sha1": "459a59f74de80b9c87b7fd8c299a1aa10a43e4aa",
+      "size": 13115
+    },
+    {
+      "path": "tests/test_rfc3161_envelope_preflight.py",
+      "mode": "100644",
+      "git_blob_sha1": "13448dbb1a834b6dddbb9f3aef661403ac8cdd06",
+      "size": 4961
+    },
+    {
+      "path": "tests/test_rfc3161_federation_evidence_receipt.py",
+      "mode": "100644",
+      "git_blob_sha1": "a9f74e5911bf312ee1c4b97d7af1d93ebfd46688",
+      "size": 6583
+    },
+    {
+      "path": "tests/test_rfc3161_federation_merkle_aggregation.py",
+      "mode": "100644",
+      "git_blob_sha1": "68459517a8e53a4658166fc00b25b227ae23bb1c",
+      "size": 6569
+    },
+    {
+      "path": "tests/test_rfc3161_federation_receipt_registry.py",
+      "mode": "100644",
+      "git_blob_sha1": "c00bfdeae32b2ac55715fbbd23850c12ba40e7db",
+      "size": 7429
+    },
+    {
+      "path": "tests/test_rfc3161_federation_recursive_root.py",
+      "mode": "100644",
+      "git_blob_sha1": "3e181e7f680fd25ede66ac02a52f545779ab2936",
+      "size": 7605
+    },
+    {
+      "path": "tests/test_rfc3161_federation_shard_reconciliation.py",
+      "mode": "100644",
+      "git_blob_sha1": "2beac3c385b8c57ea26dc2f3d235c6510f4a3902",
+      "size": 8293
+    },
+    {
+      "path": "tests/test_rfc3161_historical_recovery_attestation_succession.py",
+      "mode": "100644",
+      "git_blob_sha1": "05e74fd9e44e1403816c4395feaba0bbd9bec68a",
+      "size": 8270
+    },
+    {
+      "path": "tests/test_rfc3161_historical_time_roster_checkpoint_chain.py",
+      "mode": "100644",
+      "git_blob_sha1": "acb2322ccabb636da9dc05e59e62fb1fcd5aa069",
+      "size": 10082
+    },
+    {
+      "path": "tests/test_rfc3161_historical_time_roster_checkpoints.py",
+      "mode": "100644",
+      "git_blob_sha1": "93e345487be9b54632f067e2f76eea4366c77e7d",
+      "size": 8796
+    },
+    {
+      "path": "tests/test_rfc3161_incident_replica_recovery_continuity.py",
+      "mode": "100644",
+      "git_blob_sha1": "3a2f31369dbbb8e85bcc3807cc5f7550c3146257",
+      "size": 10467
+    },
+    {
+      "path": "tests/test_rfc3161_independent_governance_roles.py",
+      "mode": "100644",
+      "git_blob_sha1": "ad820e01471cb070cb07a2b9cdfe5317efc37a55",
+      "size": 7471
+    },
+    {
+      "path": "tests/test_rfc3161_independent_recovery_attestation.py",
+      "mode": "100644",
+      "git_blob_sha1": "02c75df59d0793e9ce1f84b4bfb9e8df75438915",
+      "size": 6396
+    },
+    {
+      "path": "tests/test_rfc3161_independent_time_window_witnesses.py",
+      "mode": "100644",
+      "git_blob_sha1": "f2983bd28501a03fd36eaf010836ec5e5e11e305",
+      "size": 6021
+    },
+    {
+      "path": "tests/test_rfc3161_managed_distribution_admission.py",
+      "mode": "100644",
+      "git_blob_sha1": "1738799f35e5646ea924683f548a5cb54c0673ee",
+      "size": 6164
+    },
+    {
+      "path": "tests/test_rfc3161_ocsp_crl_crosscheck.py",
+      "mode": "100644",
+      "git_blob_sha1": "32e6fd1e214ef1686ffea074b89af190aaba9cb2",
+      "size": 6528
+    },
+    {
+      "path": "tests/test_rfc3161_publication_witness_trust_succession.py",
+      "mode": "100644",
+      "git_blob_sha1": "8e22972dbc691268a260a824492b42e30220439f",
+      "size": 8525
+    },
+    {
+      "path": "tests/test_rfc3161_quarantine_replication.py",
+      "mode": "100644",
+      "git_blob_sha1": "95040468fa78cc1a0e254db1eb71ebb6dd8fef42",
+      "size": 6394
+    },
+    {
+      "path": "tests/test_rfc3161_recovery_publication_witness_succession.py",
+      "mode": "100644",
+      "git_blob_sha1": "fe7968c6467ca4cdb0e75f3d0577118dd1d9297d",
+      "size": 8592
+    },
+    {
+      "path": "tests/test_rfc3161_remote_archive_egress_assurance.py",
+      "mode": "100644",
+      "git_blob_sha1": "08929706205bda7d8e7857981a3164ba4dc93631",
+      "size": 9279
+    },
+    {
+      "path": "tests/test_rfc3161_remote_archive_retrieval.py",
+      "mode": "100644",
+      "git_blob_sha1": "04da3ce6487d6ba00af909a3d5cfc2e0f611fd0a",
+      "size": 8757
+    },
+    {
+      "path": "tests/test_rfc3161_remote_archive_trust_checkpoints.py",
+      "mode": "100644",
+      "git_blob_sha1": "6920b2c29ed49423dc806c3cc33439dac794fc36",
+      "size": 8041
+    },
+    {
+      "path": "tests/test_rfc3161_remote_archive_trust_history.py",
+      "mode": "100644",
+      "git_blob_sha1": "b458c8d5cf1016ae49d9058d9a7a45345fa8e5cd",
+      "size": 10007
+    },
+    {
+      "path": "tests/test_rfc3161_remote_archive_trust_succession.py",
+      "mode": "100644",
+      "git_blob_sha1": "560ec47cae55bb86eb5d96ad3e7e5944a065acd0",
+      "size": 8773
+    },
+    {
+      "path": "tests/test_rfc3161_replica_retrieval_recovery_ancestry.py",
+      "mode": "100644",
+      "git_blob_sha1": "ad06b28ccc4240e131ef9076689ff5bc9811da49",
+      "size": 6229
+    },
+    {
+      "path": "tests/test_rfc3161_retrieval_journal_checkpoints.py",
+      "mode": "100644",
+      "git_blob_sha1": "bd665b41658f444e460c58cf3dfd58ea8d427a89",
+      "size": 8357
+    },
+    {
+      "path": "tests/test_rfc3161_revocation_history_checkpoints.py",
+      "mode": "100644",
+      "git_blob_sha1": "ccc67f3f38951d6245b0328a8e12bedd35e39ec6",
+      "size": 7834
+    },
+    {
+      "path": "tests/test_rfc3161_revocation_publication_witnesses.py",
+      "mode": "100644",
+      "git_blob_sha1": "b163d534cc6cd9b53d287f0c14275b42b61493bd",
+      "size": 7114
+    },
+    {
+      "path": "tests/test_rfc3161_revocation_succession.py",
+      "mode": "100644",
+      "git_blob_sha1": "1e39c054974609f32c5e59967dc6aa71bdcdf109",
+      "size": 7533
+    },
+    {
+      "path": "tests/test_rfc3161_runtime_authority_lock.py",
+      "mode": "100644",
+      "git_blob_sha1": "f9e5051562bdf392c9552bc5f8931fbfcd85e727",
+      "size": 7673
+    },
+    {
+      "path": "tests/test_rfc3161_runtime_denial_attestation.py",
+      "mode": "100644",
+      "git_blob_sha1": "1db504440fe8ece728db55bd7a8a8952042c0195",
+      "size": 5577
+    },
+    {
+      "path": "tests/test_rfc3161_runtime_evidence_continuity.py",
+      "mode": "100644",
+      "git_blob_sha1": "7859568a197f716747eabb9d6ec2528d01ac3e82",
+      "size": 5274
+    },
+    {
+      "path": "tests/test_rfc3161_runtime_generation_handoff.py",
+      "mode": "100644",
+      "git_blob_sha1": "bf2111d371bfaed4daccb4c4229cd009deac03de",
+      "size": 6452
+    },
+    {
+      "path": "tests/test_rfc3161_runtime_trust_rotation.py",
+      "mode": "100644",
+      "git_blob_sha1": "5bd5bb4bf76d016f59520e814ecc1f531f6c6945",
+      "size": 5678
+    },
+    {
+      "path": "tests/test_rfc3161_sender_authorization_receiver_reconciliation.py",
+      "mode": "100644",
+      "git_blob_sha1": "34119d8cb936dd31c83700e5b2bf7ca39c2bdf06",
+      "size": 7071
+    },
+    {
+      "path": "tests/test_rfc3161_sender_succession_archive.py",
+      "mode": "100644",
+      "git_blob_sha1": "ab361185d752765cfe327cb28164a65855294487",
+      "size": 6682
+    },
+    {
+      "path": "tests/test_rfc3161_successor_checkpoint_continuity.py",
+      "mode": "100644",
+      "git_blob_sha1": "143c040ac0d71a07531cb97a3168f7bb16c2440c",
+      "size": 6868
+    },
+    {
+      "path": "tests/test_rfc3161_successor_cross_registry_checkpoint.py",
+      "mode": "100644",
+      "git_blob_sha1": "2c11af19837ddbd0ed759aa41441ed539d1e1836",
+      "size": 6101
+    },
+    {
+      "path": "tests/test_rfc3161_successor_revocation_gate.py",
+      "mode": "100644",
+      "git_blob_sha1": "1735122e81a099944aeaa13bf1d59f6e36099ae3",
+      "size": 5780
+    },
+    {
+      "path": "tests/test_rfc3161_temporal_evidence_replication.py",
+      "mode": "100644",
+      "git_blob_sha1": "3ad8eb65630ac448a42ccd49e61297e9bb9a0bf1",
+      "size": 6981
+    },
+    {
+      "path": "tests/test_rfc3161_time_witness_roster_continuity.py",
+      "mode": "100644",
+      "git_blob_sha1": "1857b1e827bb01acda8b4b94248cec78e9ff470d",
+      "size": 8607
+    },
+    {
+      "path": "tests/test_rfc3161_tsa_certificate_gate.py",
+      "mode": "100644",
+      "git_blob_sha1": "cfa48337f67156a41e5d923bdbc3e8beb9ccc0bb",
+      "size": 8075
+    },
+    {
+      "path": "tests/test_rfc3161_tsa_time_policy_review.py",
+      "mode": "100644",
+      "git_blob_sha1": "77d47003e76078098f2dae21ff87893ae670f7ff",
+      "size": 5750
+    },
+    {
+      "path": "tests/test_rfc3161_tstinfo_preflight.py",
+      "mode": "100644",
+      "git_blob_sha1": "e628003814680cba80ba92088619eec44d6dd653",
+      "size": 4818
+    },
+    {
+      "path": "tests/test_rfc3161_unique_sender_successor_registry.py",
+      "mode": "100644",
+      "git_blob_sha1": "8cb2386b808a36df3e6a8683c0d617c4b79d204e",
+      "size": 5855
+    },
+    {
+      "path": "tests/test_rfc3161_verified_temporal_reconstruction.py",
+      "mode": "100644",
+      "git_blob_sha1": "0006e7a807fe5a16f33f4c09b11d026020268bdc",
+      "size": 6116
+    },
+    {
+      "path": "tests/test_rfc3161_witness_signature_timestamp_binding.py",
+      "mode": "100644",
+      "git_blob_sha1": "f945bc65deb2f8349e9258ff3672aec55dc7ed58",
+      "size": 6492
+    },
+    {
+      "path": "tests/test_rfc3161_witness_signing_time_claims.py",
+      "mode": "100644",
+      "git_blob_sha1": "0b47d9c61fa0db060e28ca48d458089ea744b0b5",
+      "size": 9051
+    },
+    {
+      "path": "tests/test_sampling_checkpoint_succession.py",
+      "mode": "100644",
+      "git_blob_sha1": "962e70b0b1581532bdd27a5612765c606b85e2c3",
+      "size": 7620
+    },
+    {
+      "path": "tests/test_sampling_handoff_receipt_ledger.py",
+      "mode": "100644",
+      "git_blob_sha1": "9722be14faab28d8757bc0a71c094ac207908f92",
+      "size": 113767
+    },
+    {
+      "path": "tests/test_sampling_succession_evidence_handoff.py",
+      "mode": "100644",
+      "git_blob_sha1": "5a27d82f44583c252a540007abff85c71b94fc38",
+      "size": 8384
+    },
+    {
+      "path": "tests/test_signed_audit_checkpoint.py",
+      "mode": "100644",
+      "git_blob_sha1": "4c99412eae2a8ebc02480aab9b18a6a1337d7806",
+      "size": 4579
+    },
+    {
+      "path": "tests/test_signed_custody_ack_anchor.py",
+      "mode": "100644",
+      "git_blob_sha1": "c4ada6d1b46eae488923ae0d195b5ffc2d4ef208",
+      "size": 6436
+    },
+    {
+      "path": "tests/test_signed_custody_ledger_anchor.py",
+      "mode": "100644",
+      "git_blob_sha1": "57f01cae3b839876c7c7f597706a3771b57f5f02",
+      "size": 6300
+    },
+    {
+      "path": "tests/test_signed_custody_statement.py",
+      "mode": "100644",
+      "git_blob_sha1": "10c26a8e2d2d54c302b63d1bb00f9f84a7b11a88",
+      "size": 7598
+    },
+    {
+      "path": "tests/test_signed_delegation_receipt_audit_anchor.py",
+      "mode": "100644",
+      "git_blob_sha1": "a8ff26eb7d9da8f8b18fd4f3282458c4880e30af",
+      "size": 8360
+    },
+    {
+      "path": "tests/test_signed_evidence_envelope.py",
+      "mode": "100644",
+      "git_blob_sha1": "2e0b4c9491056241a5f096a1f7a570e37977d70d",
+      "size": 4568
+    },
+    {
+      "path": "tests/test_signed_handoff_receipt.py",
+      "mode": "100644",
+      "git_blob_sha1": "a89e4ffafaa1c08b261f0d110c4cab4c568b924f",
+      "size": 7560
+    },
+    {
+      "path": "tests/test_signed_receipt_chain_anchor.py",
+      "mode": "100644",
+      "git_blob_sha1": "2f412ead605502c90d81880b5a8fbf14d34078dc",
+      "size": 5501
+    },
+    {
+      "path": "tests/test_signed_recovery_review.py",
+      "mode": "100644",
+      "git_blob_sha1": "b12c0f069a5bc83ae7c71e7b1165564d0189588c",
+      "size": 6581
+    },
+    {
+      "path": "tests/test_signed_replay_pipeline.py",
+      "mode": "100644",
+      "git_blob_sha1": "01ec9ea5b27b9857b67750da160ac77d76804dc6",
+      "size": 4805
+    },
+    {
+      "path": "tests/test_signed_review_history_anchor.py",
+      "mode": "100644",
+      "git_blob_sha1": "7efe15a85b4dafd9694cbbf72a1d2fd6573d9b7a",
+      "size": 5469
+    },
+    {
+      "path": "tests/test_signed_review_register_checkpoint.py",
+      "mode": "100644",
+      "git_blob_sha1": "25336022383ca868c8736fcd7101a9f0f572063f",
+      "size": 4961
+    },
+    {
+      "path": "tests/test_signed_review_replay_register.py",
+      "mode": "100644",
+      "git_blob_sha1": "5c998007c8422a9749443a304da3ef966671fad8",
+      "size": 6854
+    },
+    {
+      "path": "tests/test_signed_reviewer_registry.py",
+      "mode": "100644",
+      "git_blob_sha1": "f997ca9933d88ade8278160fb9222d76269cd4ff",
+      "size": 4798
+    },
+    {
+      "path": "tests/test_signed_sampling_ledger_checkpoint.py",
+      "mode": "100644",
+      "git_blob_sha1": "041aec10dc9f0c50a5c658c00ca92fc8b4496294",
+      "size": 8326
+    },
+    {
+      "path": "tests/test_witness_registry_succession.py",
+      "mode": "100644",
+      "git_blob_sha1": "7fae8312d4cc4699f20634526fc56ca1476daa3c",
+      "size": 7333
+    },
+    {
+      "path": "tests/test_witness_trust_registry_continuity.py",
+      "mode": "100644",
+      "git_blob_sha1": "856a7c44bb57aa17df4a0c685b5bfd00d569f6dd",
+      "size": 6232
+    },
+    {
+      "path": "tools/archive_content_availability.py",
+      "mode": "100644",
+      "git_blob_sha1": "c9596ac4dbde6300f2009ad55e16cc7826a30fd4",
+      "size": 8275
+    },
+    {
+      "path": "tools/archive_sampling_evidence_ledger.py",
+      "mode": "100644",
+      "git_blob_sha1": "15ad2c28ed08f1ea59db8b503c20b67923b9a31a",
+      "size": 9038
+    },
+    {
+      "path": "tools/atomic_reviewer_replay.py",
+      "mode": "100644",
+      "git_blob_sha1": "dae3487c210154a6caa805749b3fb9ed4f8f4be8",
+      "size": 6656
+    },
+    {
+      "path": "tools/checkpoint_recovery_assessment.py",
+      "mode": "100644",
+      "git_blob_sha1": "26c8f5315c12fc57703cf7a338cb305d6ab8570d",
+      "size": 3878
+    },
+    {
+      "path": "tools/citadel_a1/generate_vector.py",
+      "mode": "100644",
+      "git_blob_sha1": "30e2b92189df1d72182a321d6f7ab1c669d6eb22",
+      "size": 2718
+    },
+    {
+      "path": "tools/citadel_a1/test_verify.py",
+      "mode": "100644",
+      "git_blob_sha1": "0a4a8c7754d254020e828e03fa530ef36ce33c83",
+      "size": 9637
+    },
+    {
+      "path": "tools/citadel_a1/verify.py",
+      "mode": "100644",
+      "git_blob_sha1": "8914a472dc0fbc699088a1a70f32d61300b5bf25",
+      "size": 9317
+    },
+    {
+      "path": "tools/custody_ack_audit_chain.py",
+      "mode": "100644",
+      "git_blob_sha1": "c878598dd76b0ede4a776d605bfb7a191df183e2",
+      "size": 5273
+    },
+    {
+      "path": "tools/custody_ack_witness_quorum.py",
+      "mode": "100644",
+      "git_blob_sha1": "ecf4d48c0cde7bfb4f9c86569e512e2e17fc03c5",
+      "size": 4005
+    },
+    {
+      "path": "tools/custody_anchor_handoff.py",
+      "mode": "100644",
+      "git_blob_sha1": "87de759543c01c33002831ff9d95fc525bc98ffa",
+      "size": 10571
+    },
+    {
+      "path": "tools/custody_statement_ledger.py",
+      "mode": "100644",
+      "git_blob_sha1": "1c2c26acdc4043383cee2de444830d5e50f14c86",
+      "size": 9911
+    },
+    {
+      "path": "tools/custody_witness_registry.py",
+      "mode": "100644",
+      "git_blob_sha1": "441d6622fee351881e791e0679fa51ef78abdd1a",
+      "size": 7849
+    },
+    {
+      "path": "tools/delegation_evidence_handoff.py",
+      "mode": "100644",
+      "git_blob_sha1": "46de354eebc2febf137318400f2da1c7850d9581",
+      "size": 11891
+    },
+    {
+      "path": "tools/delegation_history_witness_checkpoint.py",
+      "mode": "100644",
+      "git_blob_sha1": "91efb4c6436d96b35fe6112b0db6a235023cdc00",
+      "size": 8326
+    },
+    {
+      "path": "tools/delegation_receipt_archive.py",
+      "mode": "100644",
+      "git_blob_sha1": "f033a8b81cf5dabdd845d335546658d89a371b0b",
+      "size": 11310
+    },
+    {
+      "path": "tools/delegation_receipt_audit_chain.py",
+      "mode": "100644",
+      "git_blob_sha1": "c23e0e78634777c1babc3f114e6c4ecf9bee32dd",
+      "size": 5961
+    },
+    {
+      "path": "tools/external_archive_custody_claim.py",
+      "mode": "100644",
+      "git_blob_sha1": "8f35bb7a73125eb4c42e2d2a3047773fe35d43fb",
+      "size": 7087
+    },
+    {
+      "path": "tools/historical_fork_observation_evidence.py",
+      "mode": "100644",
+      "git_blob_sha1": "9c76427908a6ec047928d15ffa86b692863159db",
+      "size": 7387
+    },
+    {
+      "path": "tools/historical_fork_witness_trust.py",
+      "mode": "100644",
+      "git_blob_sha1": "5a07564074720a2e39efd9d989091aefa8823329",
+      "size": 5908
+    },
+    {
+      "path": "tools/historical_timestamp_receipts.py",
+      "mode": "100644",
+      "git_blob_sha1": "44e0fda27d0ddb00dc9a73852e9da77cd41cb3c1",
+      "size": 7201
+    },
+    {
+      "path": "tools/local_audit_chain.py",
+      "mode": "100644",
+      "git_blob_sha1": "9c8cfc80f4521a999829f9a3c848b2c56be92c22",
+      "size": 4609
+    },
+    {
+      "path": "tools/local_checkpoint_registry.py",
+      "mode": "100644",
+      "git_blob_sha1": "ce7a5b6fdc540edaf966af59c246272a61f2fa98",
+      "size": 4900
+    },
+    {
+      "path": "tools/local_evidence_intake.py",
+      "mode": "100644",
+      "git_blob_sha1": "73ffb12566f815b9b3b2ae9ac1cd5f537b32fb14",
+      "size": 4811
+    },
+    {
+      "path": "tools/local_replay_index.py",
+      "mode": "100644",
+      "git_blob_sha1": "84f4267e4aaf712309a66959b0d3513925359ecc",
+      "size": 3651
+    },
+    {
+      "path": "tools/local_reviewer_revision_floor.py",
+      "mode": "100644",
+      "git_blob_sha1": "4266a12a775e08154232879f58fcd1b9f8a2e635",
+      "size": 4931
+    },
+    {
+      "path": "tools/multi_sample_archive_availability.py",
+      "mode": "100644",
+      "git_blob_sha1": "15e070c25770268143dcea5c1c90e133cd763f6c",
+      "size": 5700
+    },
+    {
+      "path": "tools/offline_review_anchor_handoff.py",
+      "mode": "100644",
+      "git_blob_sha1": "77ec434610b482f91cae07ef90f366edc6bfbaa0",
+      "size": 5620
+    },
+    {
+      "path": "tools/organization_authority_evidence.py",
+      "mode": "100644",
+      "git_blob_sha1": "a33a548cdc5324ae16803c706ce07d6a32f02237",
+      "size": 6803
+    },
+    {
+      "path": "tools/organization_delegation_history.py",
+      "mode": "100644",
+      "git_blob_sha1": "eec36971c4d3568405d6b865d21a97d2d9a817fb",
+      "size": 8567
+    },
+    {
+      "path": "tools/organization_identity_evidence.py",
+      "mode": "100644",
+      "git_blob_sha1": "b3f5c45a42e6b3ab4bb04dda31d37da482ede5fe",
+      "size": 5494
+    },
+    {
+      "path": "tools/receipt_audit_chain.py",
+      "mode": "100644",
+      "git_blob_sha1": "3b2a76683cb30da3634e65768702683c040cd67d",
+      "size": 5423
+    },
+    {
+      "path": "tools/receipt_custody_policy.py",
+      "mode": "100644",
+      "git_blob_sha1": "e7152de801517e4662c7c2d6ff037d68014d5b4a",
+      "size": 5592
+    },
+    {
+      "path": "tools/recovery_review_dossier.py",
+      "mode": "100644",
+      "git_blob_sha1": "8aed8618900d0e1ef55d088b6207f43e661bf299",
+      "size": 4857
+    },
+    {
+      "path": "tools/review_checkpoint_history.py",
+      "mode": "100644",
+      "git_blob_sha1": "3c9826e7fec968b1b8d5fd453e2fb73e0f4e5de3",
+      "size": 6393
+    },
+    {
+      "path": "tools/review_session_fork_inspection.py",
+      "mode": "100644",
+      "git_blob_sha1": "87ccba7fb8bfc2a9f04e0d114064e240e02f7267",
+      "size": 3272
+    },
+    {
+      "path": "tools/review_session_fork_witnesses.py",
+      "mode": "100644",
+      "git_blob_sha1": "570d638dddfc4fedf07379232259c2648c9965b3",
+      "size": 6895
+    },
+    {
+      "path": "tools/review_session_ledger_succession.py",
+      "mode": "100644",
+      "git_blob_sha1": "846745bd9f4e717b1f63b220bae69ddf6f76b39c",
+      "size": 5041
+    },
+    {
+      "path": "tools/review_session_succession_evidence.py",
+      "mode": "100644",
+      "git_blob_sha1": "493fbdbc5498351ada0908fcbb7bddd745a10b01",
+      "size": 4560
+    },
+    {
+      "path": "tools/reviewer_gated_replay.py",
+      "mode": "100644",
+      "git_blob_sha1": "08ba80fd0c1958d7433c388696a3cc94736c6fff",
+      "size": 2868
+    },
+    {
+      "path": "tools/revision_gated_replay.py",
+      "mode": "100644",
+      "git_blob_sha1": "4f57179705c700516943f723fd891b5427ffd6ef",
+      "size": 2880
+    },
+    {
+      "path": "tools/rfc3161_archive_publication_history.py",
+      "mode": "100644",
+      "git_blob_sha1": "de743f9b8391fa9217e78296a626d57c03e95d77",
+      "size": 14685
+    },
+    {
+      "path": "tools/rfc3161_archive_receipt_custody_challenge.py",
+      "mode": "100644",
+      "git_blob_sha1": "489f3046f310d958c3842083e263390bb49521f7",
+      "size": 10168
+    },
+    {
+      "path": "tools/rfc3161_authenticated_quarantine_distribution.py",
+      "mode": "100644",
+      "git_blob_sha1": "4a32efe79f3b53453402520a8f61c6ec8d555bf1",
+      "size": 14649
+    },
+    {
+      "path": "tools/rfc3161_authenticated_quarantine_receiver.py",
+      "mode": "100644",
+      "git_blob_sha1": "a0c5aa28300744da20caff06bcaf6cd73b09aed9",
+      "size": 14411
+    },
+    {
+      "path": "tools/rfc3161_authenticated_replica_recovery_extension.py",
+      "mode": "100644",
+      "git_blob_sha1": "7278c2bee471cdc9e3821a8dd6e91cb900d7bb5e",
+      "size": 16011
+    },
+    {
+      "path": "tools/rfc3161_authenticated_temporal_replica_recovery.py",
+      "mode": "100644",
+      "git_blob_sha1": "1275133153ec502ea84931c48c4114d9467534c4",
+      "size": 14633
+    },
+    {
+      "path": "tools/rfc3161_authority_federation_checkpoint.py",
+      "mode": "100644",
+      "git_blob_sha1": "ead68bb13e24792035d21bcff3dbb8e1c62e42a9",
+      "size": 10925
+    },
+    {
+      "path": "tools/rfc3161_authority_federation_continuity.py",
+      "mode": "100644",
+      "git_blob_sha1": "47a63d515852d9f80929f2ac01a61c7382567277",
+      "size": 13978
+    },
+    {
+      "path": "tools/rfc3161_bilateral_sender_finalization.py",
+      "mode": "100644",
+      "git_blob_sha1": "cd5e7082ffdebdce199ee130391c4669e0ff681c",
+      "size": 11545
+    },
+    {
+      "path": "tools/rfc3161_checkpoint_chain_publication_attestation.py",
+      "mode": "100644",
+      "git_blob_sha1": "2f1d558abde19016fdd22b1db787e0a2b69c123c",
+      "size": 10223
+    },
+    {
+      "path": "tools/rfc3161_checkpoint_publication_incidents.py",
+      "mode": "100644",
+      "git_blob_sha1": "4d746e73ac47e0292b83ae08798b8ba7ecdbcc6f",
+      "size": 16893
+    },
+    {
+      "path": "tools/rfc3161_cms_signer_verification.py",
+      "mode": "100644",
+      "git_blob_sha1": "3707188dbdb7dbe329c10dc79e17b91ad4d3e5e2",
+      "size": 8664
+    },
+    {
+      "path": "tools/rfc3161_compact_successor_revocation.py",
+      "mode": "100644",
+      "git_blob_sha1": "4c91f5de32a1d6948464c83bfd7e403a32db7b37",
+      "size": 12259
+    },
+    {
+      "path": "tools/rfc3161_constitutional_checkpoint_authority.py",
+      "mode": "100644",
+      "git_blob_sha1": "c771b2143a9757c7cdc64c67a76dbc080546caaf",
+      "size": 10644
+    },
+    {
+      "path": "tools/rfc3161_constitutional_role_succession.py",
+      "mode": "100644",
+      "git_blob_sha1": "a3cfb1746c4cdc288adc1d72492ccdbb657cbf4a",
+      "size": 10546
+    },
+    {
+      "path": "tools/rfc3161_constitutional_temporal_anchoring.py",
+      "mode": "100644",
+      "git_blob_sha1": "13cecb59e30227fdb9b2055bb22cf0a4c5d5a318",
+      "size": 11129
+    },
+    {
+      "path": "tools/rfc3161_constitutional_writer_admission.py",
+      "mode": "100644",
+      "git_blob_sha1": "4417ec770fa782d5dbc9c8e4b84818c4b43ef4af",
+      "size": 15705
+    },
+    {
+      "path": "tools/rfc3161_cross_register_handoff_conflicts.py",
+      "mode": "100644",
+      "git_blob_sha1": "5556298743d66eb4d205dfd88728e5f00651f511",
+      "size": 12011
+    },
+    {
+      "path": "tools/rfc3161_cross_register_quarantine_enforcement.py",
+      "mode": "100644",
+      "git_blob_sha1": "b63e36ab9fae9bec63a87bb3e62563a2b8552e3f",
+      "size": 11079
+    },
+    {
+      "path": "tools/rfc3161_durable_archive_incident_recovery.py",
+      "mode": "100644",
+      "git_blob_sha1": "cd40bf183377603c752c84e82357ff153a2b5ba4",
+      "size": 14935
+    },
+    {
+      "path": "tools/rfc3161_durable_constitutional_succession.py",
+      "mode": "100644",
+      "git_blob_sha1": "bc0a4ed4eb2520c9feaffecf262607d1eade760d",
+      "size": 10744
+    },
+    {
+      "path": "tools/rfc3161_durable_dual_tsa_evidence.py",
+      "mode": "100644",
+      "git_blob_sha1": "c5c2761bef1e145b96203c96101d76cada3fa036",
+      "size": 10851
+    },
+    {
+      "path": "tools/rfc3161_durable_recovery_checkpoint_publication.py",
+      "mode": "100644",
+      "git_blob_sha1": "d37a495f441a1f650c3d83a425c93611fa1bfa6b",
+      "size": 11735
+    },
+    {
+      "path": "tools/rfc3161_durable_remote_replica_evidence.py",
+      "mode": "100644",
+      "git_blob_sha1": "f6db304e16df328d71dcdb8fee9352e47cb0021f",
+      "size": 12933
+    },
+    {
+      "path": "tools/rfc3161_egress_checkpoint_publication_succession.py",
+      "mode": "100644",
+      "git_blob_sha1": "f41a22409aed67399c457b916dbe0140a7b91833",
+      "size": 16951
+    },
+    {
+      "path": "tools/rfc3161_egress_publication_cross_archive_checkpoints.py",
+      "mode": "100644",
+      "git_blob_sha1": "aa8b29ba3ca433786d83e85f7e02f75051b59f7c",
+      "size": 12599
+    },
+    {
+      "path": "tools/rfc3161_egress_publication_custody_freshness.py",
+      "mode": "100644",
+      "git_blob_sha1": "a24abb29802ee16e955787f8a08a2c4bc07e64fb",
+      "size": 12816
+    },
+    {
+      "path": "tools/rfc3161_egress_publication_history.py",
+      "mode": "100644",
+      "git_blob_sha1": "b6b5dcdbfd41fd3094da5685a549dfc9ed857e68",
+      "size": 10863
+    },
+    {
+      "path": "tools/rfc3161_envelope_preflight.py",
+      "mode": "100644",
+      "git_blob_sha1": "64584e082539ea4adc11839ed5a430906593e781",
+      "size": 5464
+    },
+    {
+      "path": "tools/rfc3161_federation_evidence_receipt.py",
+      "mode": "100644",
+      "git_blob_sha1": "60a91b9bfcab718040789198babf8107656d8fa1",
+      "size": 15234
+    },
+    {
+      "path": "tools/rfc3161_federation_merkle_aggregation.py",
+      "mode": "100644",
+      "git_blob_sha1": "b6e90c27b33d0ff4b981a3410bbe93e77ef98b93",
+      "size": 12267
+    },
+    {
+      "path": "tools/rfc3161_federation_receipt_registry.py",
+      "mode": "100644",
+      "git_blob_sha1": "0f3355e3d2b8a1f6f31252fcea49282a080e3503",
+      "size": 13880
+    },
+    {
+      "path": "tools/rfc3161_federation_recursive_root.py",
+      "mode": "100644",
+      "git_blob_sha1": "2427532f6287033b827cbc007bb5b2bb14b767ca",
+      "size": 11826
+    },
+    {
+      "path": "tools/rfc3161_federation_shard_reconciliation.py",
+      "mode": "100644",
+      "git_blob_sha1": "4eb32b8aea64cfb990acdb49af12f865dd74970d",
+      "size": 12034
+    },
+    {
+      "path": "tools/rfc3161_historical_recovery_attestation_succession.py",
+      "mode": "100644",
+      "git_blob_sha1": "3d08758414ea61036eb92c8029dc7f891ff8525f",
+      "size": 9054
+    },
+    {
+      "path": "tools/rfc3161_historical_time_roster_checkpoint_chain.py",
+      "mode": "100644",
+      "git_blob_sha1": "84800f8a3f3d5726fc3c0260e743f5efaaa60268",
+      "size": 8246
+    },
+    {
+      "path": "tools/rfc3161_historical_time_roster_checkpoints.py",
+      "mode": "100644",
+      "git_blob_sha1": "09f7d3efe4c7c52557d74e6a18a4c1439cf2761b",
+      "size": 9104
+    },
+    {
+      "path": "tools/rfc3161_incident_replica_recovery_continuity.py",
+      "mode": "100644",
+      "git_blob_sha1": "44a05a7bd3d3a1e2552e6fd01538c76ec0e69539",
+      "size": 14444
+    },
+    {
+      "path": "tools/rfc3161_independent_governance_roles.py",
+      "mode": "100644",
+      "git_blob_sha1": "09f75d17dab40ea8497df7dca8bbb86ae3cd49f4",
+      "size": 12648
+    },
+    {
+      "path": "tools/rfc3161_independent_recovery_attestation.py",
+      "mode": "100644",
+      "git_blob_sha1": "b8f403beaa86c4b848b4ca6160eac48b40b1dae1",
+      "size": 11303
+    },
+    {
+      "path": "tools/rfc3161_independent_time_window_witnesses.py",
+      "mode": "100644",
+      "git_blob_sha1": "5417ce23ac73405159ed12cc9f5acf9106e0fa99",
+      "size": 8265
+    },
+    {
+      "path": "tools/rfc3161_managed_distribution_admission.py",
+      "mode": "100644",
+      "git_blob_sha1": "ab2dde76bb61264a9e7df93d665551b7d3fb54e1",
+      "size": 16093
+    },
+    {
+      "path": "tools/rfc3161_ocsp_crl_crosscheck.py",
+      "mode": "100644",
+      "git_blob_sha1": "c162f0c86e7209c3eaa8e7396e9edd4b94174953",
+      "size": 6231
+    },
+    {
+      "path": "tools/rfc3161_publication_witness_trust_succession.py",
+      "mode": "100644",
+      "git_blob_sha1": "3ec00d9fc0f60b1e2211898a78125dc929487045",
+      "size": 7342
+    },
+    {
+      "path": "tools/rfc3161_quarantine_replication.py",
+      "mode": "100644",
+      "git_blob_sha1": "6b90351de0f596d1f23361f4e63a208d72a4f775",
+      "size": 8523
+    },
+    {
+      "path": "tools/rfc3161_recovery_publication_witness_succession.py",
+      "mode": "100644",
+      "git_blob_sha1": "9f50e6758df44b539fc59b6c628697dd3a5c65e3",
+      "size": 12932
+    },
+    {
+      "path": "tools/rfc3161_remote_archive_egress_assurance.py",
+      "mode": "100644",
+      "git_blob_sha1": "97240ea89fd65072c20a5afd4cf3c42b329357df",
+      "size": 14779
+    },
+    {
+      "path": "tools/rfc3161_remote_archive_retrieval.py",
+      "mode": "100644",
+      "git_blob_sha1": "2bb9f15a39e6317a7f04f7068358bea50b04b733",
+      "size": 11032
+    },
+    {
+      "path": "tools/rfc3161_remote_archive_trust_checkpoints.py",
+      "mode": "100644",
+      "git_blob_sha1": "917b87fd150c6adac932c497e861a4c9ba9dca75",
+      "size": 10280
+    },
+    {
+      "path": "tools/rfc3161_remote_archive_trust_history.py",
+      "mode": "100644",
+      "git_blob_sha1": "025a03ac8987c003ff223bd09b4882a71e19237d",
+      "size": 9171
+    },
+    {
+      "path": "tools/rfc3161_remote_archive_trust_succession.py",
+      "mode": "100644",
+      "git_blob_sha1": "19a4dc2ad6d8feb9c431617160389fb3fc3bca3d",
+      "size": 11351
+    },
+    {
+      "path": "tools/rfc3161_replica_retrieval_recovery_ancestry.py",
+      "mode": "100644",
+      "git_blob_sha1": "93f18ba7e797a73a1228fe3f19c9a504070eb058",
+      "size": 6691
+    },
+    {
+      "path": "tools/rfc3161_retrieval_journal_checkpoints.py",
+      "mode": "100644",
+      "git_blob_sha1": "7d06ce9937afe9b5e22b8e96a8f93a5f7a492b84",
+      "size": 9143
+    },
+    {
+      "path": "tools/rfc3161_revocation_history_checkpoints.py",
+      "mode": "100644",
+      "git_blob_sha1": "3d64d59b751b16ae13f1165b22873f57d0580b9c",
+      "size": 8279
+    },
+    {
+      "path": "tools/rfc3161_revocation_publication_witnesses.py",
+      "mode": "100644",
+      "git_blob_sha1": "161af95e2f55e69613d6522d4df54cee82484c69",
+      "size": 7840
+    },
+    {
+      "path": "tools/rfc3161_revocation_succession.py",
+      "mode": "100644",
+      "git_blob_sha1": "557668ce8e7695e563579d2968792d4723cc2941",
+      "size": 6743
+    },
+    {
+      "path": "tools/rfc3161_runtime_authority_lock.py",
+      "mode": "100644",
+      "git_blob_sha1": "ea7ee1189b440245af67c7c70b5ac33bec32ebe6",
+      "size": 11819
+    },
+    {
+      "path": "tools/rfc3161_runtime_denial_attestation.py",
+      "mode": "100644",
+      "git_blob_sha1": "e7f3549d52e77805251a8134e157125757000f35",
+      "size": 10746
+    },
+    {
+      "path": "tools/rfc3161_runtime_evidence_continuity.py",
+      "mode": "100644",
+      "git_blob_sha1": "852766b41b6f0da08259e1ae95e7d813ce27e0f0",
+      "size": 13301
+    },
+    {
+      "path": "tools/rfc3161_runtime_generation_handoff.py",
+      "mode": "100644",
+      "git_blob_sha1": "9cbba984085f063b81ab59087cab469c347d5b7c",
+      "size": 11694
+    },
+    {
+      "path": "tools/rfc3161_runtime_trust_rotation.py",
+      "mode": "100644",
+      "git_blob_sha1": "5b984c76298c1ca6cb503dad1978316507b46504",
+      "size": 12675
+    },
+    {
+      "path": "tools/rfc3161_sender_authorization_receiver_reconciliation.py",
+      "mode": "100644",
+      "git_blob_sha1": "240f1384c3d12f31181640d06af6e7e50f833696",
+      "size": 11488
+    },
+    {
+      "path": "tools/rfc3161_sender_succession_archive.py",
+      "mode": "100644",
+      "git_blob_sha1": "4ed38361eacc35fd5739c2fd70eba964fdd56c27",
+      "size": 13434
+    },
+    {
+      "path": "tools/rfc3161_successor_checkpoint_continuity.py",
+      "mode": "100644",
+      "git_blob_sha1": "aa654beb4fa92d5a2cf64542874694d023bfd49d",
+      "size": 14616
+    },
+    {
+      "path": "tools/rfc3161_successor_cross_registry_checkpoint.py",
+      "mode": "100644",
+      "git_blob_sha1": "2024eba575cb43f5e163f70a3e751b0b5261a413",
+      "size": 11203
+    },
+    {
+      "path": "tools/rfc3161_successor_revocation_gate.py",
+      "mode": "100644",
+      "git_blob_sha1": "09d8e81e4a735de0cb7fc19c435f5c24aaae618a",
+      "size": 12234
+    },
+    {
+      "path": "tools/rfc3161_temporal_evidence_replication.py",
+      "mode": "100644",
+      "git_blob_sha1": "249c886db48ccbbb1d96ec64344324f9156d6c1e",
+      "size": 11867
+    },
+    {
+      "path": "tools/rfc3161_time_witness_roster_continuity.py",
+      "mode": "100644",
+      "git_blob_sha1": "8d7ac6ee175596f765fd4ef488242b1052e830ef",
+      "size": 8847
+    },
+    {
+      "path": "tools/rfc3161_tsa_certificate_gate.py",
+      "mode": "100644",
+      "git_blob_sha1": "a639bfcfb3a8e8bba746dda643255f6c1d7fe897",
+      "size": 8710
+    },
+    {
+      "path": "tools/rfc3161_tsa_time_policy_review.py",
+      "mode": "100644",
+      "git_blob_sha1": "f5b666f655ff8f57ae96b53582146e94e2b30cb6",
+      "size": 7729
+    },
+    {
+      "path": "tools/rfc3161_tstinfo_preflight.py",
+      "mode": "100644",
+      "git_blob_sha1": "8bc57d6699791754b8e121a7260be4adc8909acc",
+      "size": 7868
+    },
+    {
+      "path": "tools/rfc3161_unique_sender_successor_registry.py",
+      "mode": "100644",
+      "git_blob_sha1": "66bc740726d79fb1896b1b0290e366baaeb8b6f6",
+      "size": 10906
+    },
+    {
+      "path": "tools/rfc3161_verified_temporal_reconstruction.py",
+      "mode": "100644",
+      "git_blob_sha1": "7435f4d4d805bd59015b0e7875defbeb0d9348b9",
+      "size": 10275
+    },
+    {
+      "path": "tools/rfc3161_witness_signature_timestamp_binding.py",
+      "mode": "100644",
+      "git_blob_sha1": "acae96f51de041546f0f3f9bcc6532f0cacf719e",
+      "size": 4630
+    },
+    {
+      "path": "tools/rfc3161_witness_signing_time_claims.py",
+      "mode": "100644",
+      "git_blob_sha1": "3a17f8f40c17c9e27fc0c2f665dc9df9a23a1045",
+      "size": 8371
+    },
+    {
+      "path": "tools/sampling_checkpoint_succession.py",
+      "mode": "100644",
+      "git_blob_sha1": "e5e2f48154c7d08e8e3340f890d6d6c1f2377cbd",
+      "size": 9370
+    },
+    {
+      "path": "tools/sampling_handoff_receipt_ledger.py",
+      "mode": "100644",
+      "git_blob_sha1": "dd07f25eb9ba5f4ed6c773c23e197bfead48580f",
+      "size": 79831
+    },
+    {
+      "path": "tools/sampling_succession_evidence_handoff.py",
+      "mode": "100644",
+      "git_blob_sha1": "a6acf8eed8e9cfcdfbaf4afa781885cbbe7a3448",
+      "size": 9357
+    },
+    {
+      "path": "tools/signed_audit_checkpoint.py",
+      "mode": "100644",
+      "git_blob_sha1": "09004253f3d16fe84663320a84abcc50535b0166",
+      "size": 3977
+    },
+    {
+      "path": "tools/signed_custody_ack_anchor.py",
+      "mode": "100644",
+      "git_blob_sha1": "2b8f3cd8a2f1db3fa0833bb1683e45e42a819ed7",
+      "size": 4262
+    },
+    {
+      "path": "tools/signed_custody_ledger_anchor.py",
+      "mode": "100644",
+      "git_blob_sha1": "f18f75cf0a736765b6c13e312d37ca980192b475",
+      "size": 4303
+    },
+    {
+      "path": "tools/signed_custody_statement.py",
+      "mode": "100644",
+      "git_blob_sha1": "a207e3ea0d64b313e8b23ffc733197b4b230a63e",
+      "size": 7102
+    },
+    {
+      "path": "tools/signed_delegation_receipt_audit_anchor.py",
+      "mode": "100644",
+      "git_blob_sha1": "d4e3527163e36a0a092778e9e9b6faf127cf7eda",
+      "size": 7160
+    },
+    {
+      "path": "tools/signed_evidence_envelope.py",
+      "mode": "100644",
+      "git_blob_sha1": "a5715094482b132950b65803a00b0133b0055b68",
+      "size": 4618
+    },
+    {
+      "path": "tools/signed_handoff_receipt.py",
+      "mode": "100644",
+      "git_blob_sha1": "f14af5190a22921bdcc7539a0dcdd24a8c5fd127",
+      "size": 8099
+    },
+    {
+      "path": "tools/signed_receipt_chain_anchor.py",
+      "mode": "100644",
+      "git_blob_sha1": "8f3ac5b21491382306dda358a486a2cb90995d91",
+      "size": 4253
+    },
+    {
+      "path": "tools/signed_recovery_review.py",
+      "mode": "100644",
+      "git_blob_sha1": "b02e1f051b404fed530783bf171f834e40b6667d",
+      "size": 4624
+    },
+    {
+      "path": "tools/signed_replay_pipeline.py",
+      "mode": "100644",
+      "git_blob_sha1": "bb31a3e4cfd3d857ccce73f463182d9f285fae77",
+      "size": 2765
+    },
+    {
+      "path": "tools/signed_review_history_anchor.py",
+      "mode": "100644",
+      "git_blob_sha1": "7364ff8d0b446dfc6f89c72ef66126f7c1111d97",
+      "size": 4845
+    },
+    {
+      "path": "tools/signed_review_register_checkpoint.py",
+      "mode": "100644",
+      "git_blob_sha1": "effbe4b5c26e251915a38154725b394a3effb222",
+      "size": 5425
+    },
+    {
+      "path": "tools/signed_review_replay_register.py",
+      "mode": "100644",
+      "git_blob_sha1": "b94bff1bdcfd5176f9c4b434db38d628d336d7ef",
+      "size": 4794
+    },
+    {
+      "path": "tools/signed_reviewer_registry.py",
+      "mode": "100644",
+      "git_blob_sha1": "af2db2e4798d7cec08734c69b6ebcb6e80da0b35",
+      "size": 5881
+    },
+    {
+      "path": "tools/signed_sampling_ledger_checkpoint.py",
+      "mode": "100644",
+      "git_blob_sha1": "604da9e05d7b737dbd4b96683c82e93049472c9d",
+      "size": 7302
+    },
+    {
+      "path": "tools/validate_boundary_contract.py",
+      "mode": "100644",
+      "git_blob_sha1": "a3a1e2b369e02118857064c116ae6f1d61809af9",
+      "size": 4549
+    },
+    {
+      "path": "tools/validate_integration_registry.py",
+      "mode": "100644",
+      "git_blob_sha1": "7178e2370bd3acca712f09ad3b4a8d3b2f686ee9",
+      "size": 3646
+    },
+    {
+      "path": "tools/validate_offline_recovery.py",
+      "mode": "100644",
+      "git_blob_sha1": "ab8d36d712effc0ccdd86b38c7044e4f1bea3aeb",
+      "size": 3033
+    },
+    {
+      "path": "tools/witness_registry_succession.py",
+      "mode": "100644",
+      "git_blob_sha1": "d99a9ac30e453c22dc681a109ea7faf2b092e9bb",
+      "size": 8560
+    },
+    {
+      "path": "tools/witness_trust_registry_continuity.py",
+      "mode": "100644",
+      "git_blob_sha1": "223ed71f211047c36032f309e3c2c23fa7478335",
+      "size": 7731
+    },
+    {
+      "path": "verification/README.md",
+      "mode": "100644",
+      "git_blob_sha1": "3643b18ec51ad10a250774094686367caa73c7fa",
+      "size": 109
+    },
+    {
+      "path": "verification/citadel-a1/.gitattributes",
+      "mode": "100644",
+      "git_blob_sha1": "98fbad07d9546a9d95d236d0be6a83aa5bf6b4c3",
+      "size": 75
+    },
+    {
+      "path": "verification/citadel-a1/bundle.json",
+      "mode": "100644",
+      "git_blob_sha1": "0253904ed4da9548e82b03bb5593f667b9c87ade",
+      "size": 3573
+    },
+    {
+      "path": "verification/citadel-a1/expected.json",
+      "mode": "100644",
+      "git_blob_sha1": "98aad0592cb733d1fd427b050256d08382d97f62",
+      "size": 1044
+    },
+    {
+      "path": "verification/citadel-a1/frozen-sha256-v1.json",
+      "mode": "100644",
+      "git_blob_sha1": "5e90b5f36d543dfb9277fdcc1e3a0ac8c52110b8",
+      "size": 266
+    },
+    {
+      "path": "verification/citadel-a1/manifest.json",
+      "mode": "100644",
+      "git_blob_sha1": "188a184b7924be0fc2a7ca91d23556b33cf4ba59",
+      "size": 452
+    },
+    {
+      "path": "verification/constitutional/README.md",
+      "mode": "100644",
+      "git_blob_sha1": "ab6c36c423e9d63415b2223e9475338df5058e03",
+      "size": 63
+    },
+    {
+      "path": "verification/integration/README.md",
+      "mode": "100644",
+      "git_blob_sha1": "cf4982f01435e5229ee434f7e3a4d794e1081b4a",
+      "size": 57
+    },
+    {
+      "path": "verification/provenance/README.md",
+      "mode": "100644",
+      "git_blob_sha1": "9ecf23c8bb1a8e7eb28587187c068e6b73b1f1e8",
+      "size": 55
+    },
+    {
+      "path": "verification/security/README.md",
+      "mode": "100644",
+      "git_blob_sha1": "d3aa953aa7836208d277196d78b42e784391b5fe",
+      "size": 51
+    }
+  ],
+  "baseline_additions": [
+    "docs/architecture/constitutional-evidence-foundation-v10.0.json",
+    "docs/architecture/constitutional-evidence-foundation-v10.0.md",
+    "tests/test_constitutional_evidence_foundation.py",
+    "tools/verify_constitutional_evidence_foundation.py"
+  ],
+  "workflow": ".github/workflows/session-ledger-security.yml",
+  "predecessor_test_commands": [
+    "python -m unittest discover -s tests -p 'test_review_session_ledger_succession.py' -v",
+    "python -m unittest discover -s tests -p 'test_review_session_succession_evidence.py' -v",
+    "python -m unittest discover -s tests -p 'test_review_session_fork_inspection.py' -v",
+    "python -m unittest discover -s tests -p 'test_review_session_fork_witnesses.py' -v",
+    "python -m unittest discover -s tests -p 'test_witness_trust_registry_continuity.py' -v",
+    "python -m unittest discover -s tests -p 'test_historical_fork_witness_trust.py' -v",
+    "python -m unittest discover -s tests -p 'test_historical_fork_observation_evidence.py' -v",
+    "python -m unittest discover -s tests -p 'test_historical_timestamp_receipts.py' -v",
+    "python -m unittest discover -s tests -p 'test_rfc3161_envelope_preflight.py' -v",
+    "python -m unittest discover -s tests -p 'test_rfc3161_tstinfo_preflight.py' -v",
+    "python -m unittest discover -s tests -p 'test_rfc3161_cms_signer_verification.py' -v",
+    "python -m unittest discover -s tests -p 'test_rfc3161_tsa_certificate_gate.py' -v",
+    "python -m unittest discover -s tests -p 'test_rfc3161_ocsp_crl_crosscheck.py' -v",
+    "python -m unittest discover -s tests -p 'test_rfc3161_revocation_succession.py' -v",
+    "python -m unittest discover -s tests -p 'test_rfc3161_revocation_history_checkpoints.py' -v",
+    "python -m unittest discover -s tests -p 'test_rfc3161_revocation_publication_witnesses.py' -v",
+    "python -m unittest discover -s tests -p 'test_rfc3161_publication_witness_trust_succession.py' -v",
+    "python -m unittest discover -s tests -p 'test_rfc3161_witness_signing_time_claims.py' -v",
+    "python -m unittest discover -s tests -p 'test_rfc3161_witness_signature_timestamp_binding.py' -v",
+    "python -m unittest discover -s tests -p 'test_rfc3161_tsa_time_policy_review.py' -v",
+    "python -m unittest discover -s tests -p 'test_rfc3161_independent_time_window_witnesses.py' -v",
+    "python -m unittest discover -s tests -p 'test_rfc3161_time_witness_roster_continuity.py' -v",
+    "python -m unittest discover -s tests -p 'test_rfc3161_historical_time_roster_checkpoints.py' -v",
+    "python -m unittest discover -s tests -p 'test_rfc3161_historical_time_roster_checkpoint_chain.py' -v",
+    "python -m unittest discover -s tests -p 'test_rfc3161_checkpoint_chain_publication_attestation.py' -v",
+    "python -m unittest discover -s tests -p 'test_rfc3161_archive_publication_history.py' -v",
+    "python -m unittest discover -s tests -p 'test_rfc3161_archive_receipt_custody_challenge.py' -v",
+    "python -m unittest discover -s tests -p 'test_rfc3161_remote_archive_retrieval.py' -v",
+    "python -m unittest discover -s tests -p 'test_rfc3161_remote_archive_egress_assurance.py' -v",
+    "python -m unittest discover -s tests -p 'test_rfc3161_remote_archive_trust_succession.py' -v",
+    "python -m unittest discover -s tests -p 'test_rfc3161_remote_archive_trust_history.py' -v",
+    "python -m unittest discover -s tests -p 'test_rfc3161_remote_archive_trust_checkpoints.py' -v",
+    "python -m unittest discover -s tests -p 'test_rfc3161_egress_checkpoint_publication_succession.py' -v",
+    "python -m unittest discover -s tests -p 'test_rfc3161_egress_publication_history.py' -v",
+    "python -m unittest discover -s tests -p 'test_rfc3161_egress_publication_cross_archive_checkpoints.py' -v",
+    "python -m unittest discover -s tests -p 'test_rfc3161_egress_publication_custody_freshness.py' -v",
+    "python -m unittest discover -s tests -p 'test_rfc3161_durable_archive_incident_recovery.py' -v",
+    "python -m unittest discover -s tests -p 'test_rfc3161_incident_replica_recovery_continuity.py' -v",
+    "python -m unittest discover -s tests -p 'test_rfc3161_replica_retrieval_recovery_ancestry.py' -v",
+    "python -m unittest discover -s tests -p 'test_rfc3161_authenticated_replica_recovery_extension.py' -v",
+    "python -m unittest discover -s tests -p 'test_rfc3161_durable_remote_replica_evidence.py' -v",
+    "python -m unittest discover -s tests -p 'test_rfc3161_retrieval_journal_checkpoints.py' -v",
+    "python -m unittest discover -s tests -p 'test_rfc3161_checkpoint_publication_incidents.py' -v",
+    "python -m unittest discover -s tests -p 'test_rfc3161_constitutional_checkpoint_authority.py' -v",
+    "python -m unittest discover -s tests -p 'test_rfc3161_constitutional_writer_admission.py' -v",
+    "python -m unittest discover -s tests -p 'test_rfc3161_independent_governance_roles.py' -v",
+    "python -m unittest discover -s tests -p 'test_rfc3161_constitutional_role_succession.py' -v",
+    "python -m unittest discover -s tests -p 'test_rfc3161_durable_constitutional_succession.py' -v",
+    "python -m unittest discover -s tests -p 'test_rfc3161_constitutional_temporal_anchoring.py' -v",
+    "python -m unittest discover -s tests -p 'test_rfc3161_durable_dual_tsa_evidence.py' -v",
+    "python -m unittest discover -s tests -p 'test_rfc3161_temporal_evidence_replication.py' -v",
+    "python -m unittest discover -s tests -p 'test_rfc3161_authenticated_temporal_replica_recovery.py' -v",
+    "python -m unittest discover -s tests -p 'test_rfc3161_verified_temporal_reconstruction.py' -v",
+    "python -m unittest discover -s tests -p 'test_rfc3161_independent_recovery_attestation.py' -v",
+    "python -m unittest discover -s tests -p 'test_rfc3161_historical_recovery_attestation_succession.py' -v",
+    "python -m unittest discover -s tests -p 'test_rfc3161_durable_recovery_checkpoint_publication.py' -v",
+    "python -m unittest discover -s tests -p 'test_rfc3161_recovery_publication_witness_succession.py' -v",
+    "python -m unittest discover -s tests -p 'test_rfc3161_cross_register_handoff_conflicts.py' -v",
+    "python -m unittest discover -s tests -p 'test_rfc3161_cross_register_quarantine_enforcement.py' -v",
+    "python -m unittest discover -s tests -p 'test_rfc3161_quarantine_replication.py' -v",
+    "python -m unittest discover -s tests -p 'test_rfc3161_authenticated_quarantine_distribution.py' -v",
+    "python -m unittest discover -s tests -p 'test_rfc3161_authenticated_quarantine_receiver.py' -v",
+    "python -m unittest discover -s tests -p 'test_rfc3161_sender_authorization_receiver_reconciliation.py' -v",
+    "python -m unittest discover -s tests -p 'test_rfc3161_managed_distribution_admission.py' -v",
+    "python -m unittest discover -s tests -p 'test_rfc3161_bilateral_sender_finalization.py' -v",
+    "python -m unittest discover -s tests -p 'test_rfc3161_sender_succession_archive.py' -v",
+    "python -m unittest discover -s tests -p 'test_rfc3161_unique_sender_successor_registry.py' -v",
+    "python -m unittest discover -s tests -p 'test_rfc3161_successor_cross_registry_checkpoint.py' -v",
+    "python -m unittest discover -s tests -p 'test_rfc3161_successor_checkpoint_continuity.py' -v",
+    "python -m unittest discover -s tests -p 'test_rfc3161_compact_successor_revocation.py' -v",
+    "python -m unittest discover -s tests -p 'test_rfc3161_successor_revocation_gate.py' -v",
+    "python -m unittest discover -s tests -p 'test_rfc3161_runtime_denial_attestation.py' -v",
+    "python -m unittest discover -s tests -p 'test_rfc3161_runtime_evidence_continuity.py' -v",
+    "python -m unittest discover -s tests -p 'test_rfc3161_runtime_generation_handoff.py' -v",
+    "python -m unittest discover -s tests -p 'test_rfc3161_runtime_trust_rotation.py' -v",
+    "python -m unittest discover -s tests -p 'test_rfc3161_runtime_authority_lock.py' -v",
+    "python -m unittest discover -s tests -p 'test_rfc3161_authority_federation_checkpoint.py' -v",
+    "python -m unittest discover -s tests -p 'test_rfc3161_authority_federation_continuity.py' -v",
+    "python -m unittest discover -s tests -p 'test_rfc3161_federation_evidence_receipt.py' -v",
+    "python -m unittest discover -s tests -p 'test_rfc3161_federation_receipt_registry.py' -v",
+    "python -m unittest discover -s tests -p 'test_rfc3161_federation_shard_reconciliation.py' -v",
+    "python -m unittest discover -s tests -p 'test_rfc3161_federation_merkle_aggregation.py' -v",
+    "python -m unittest discover -s tests -p 'test_rfc3161_federation_recursive_root.py' -v"
+  ],
+  "scale": {
+    "mundo_count": 4444,
+    "citadels_per_mundo": 5,
+    "address_count": 22220,
+    "shard_size": 16,
+    "shard_count": 1389,
+    "last_shard_size": 12,
+    "fanout": 8
+  },
+  "required_external_gates": [
+    "authenticated_external_trust_roots",
+    "full_scale_cryptographic_replay",
+    "independent_trias_review",
+    "independent_oracle_review",
+    "independent_mentor_review",
+    "production_integration_and_operational_controls",
+    "explicit_go13_release_authorization"
+  ]
+}
