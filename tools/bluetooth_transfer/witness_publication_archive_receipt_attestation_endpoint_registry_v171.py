@@ -142,6 +142,11 @@ def _history(con):
     if (con.execute("PRAGMA page_count").fetchone()[0]
             * con.execute("PRAGMA page_size").fetchone()[0] > MAX_DB):
         raise EvidenceRejected("registry size limit exceeded")
+    return _read_history(con)
+
+
+def _read_history(con):
+    """Internal row validation; caller must verify schema and transaction."""
     rows = con.execute("SELECT generation,event_digest,nonce,payload FROM endpoint_events "
                        "ORDER BY generation LIMIT ?", (MAX_EVENTS + 1,)).fetchall()
     if len(rows) > MAX_EVENTS:

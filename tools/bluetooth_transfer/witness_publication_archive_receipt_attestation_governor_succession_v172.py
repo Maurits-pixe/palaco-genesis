@@ -131,8 +131,15 @@ def _snapshot(path, registry, checkpoint, checkpoint_pin, witnesses):
 def inspect(*, path, registry, checkpoint, checkpoint_pin, witnesses,
             extension, independent_generation, independent_head):
     """Replay the anchored base and mixed extension; never modify either."""
-    check_hex(independent_head)
     base, history = _snapshot(path, registry, checkpoint, checkpoint_pin, witnesses)
+    return _inspect_snapshot(base, history, registry, checkpoint_pin, witnesses,
+                             extension, independent_generation, independent_head)
+
+
+def _inspect_snapshot(base, history, registry, checkpoint_pin, witnesses,
+                      extension, independent_generation, independent_head):
+    """Internal replay of a base already verified in the caller's snapshot."""
+    check_hex(independent_head)
     offset = base["generation"]
     if (type(extension) is not tuple or type(independent_generation) is not int
             or not offset <= independent_generation <= endpoint.MAX_EVENTS
