@@ -1122,6 +1122,63 @@ export function runDualTimeWitness373(){
   }finally{for(const d of dirs389)rmSync(d,{recursive:true,force:true});}
   assert.deepEqual([accepted389,denied389],[4,16]);
   console.log('RESOURCE-REPLAY-CROSS-CUSTODY v389 accepted=4 denied=16 custodians=2 witnesses=2 authorization=DENY');
+  // v390: rotate the recovery quorum, keeping original v389 attestations historical.
+  const pairs390=[recovery389,...Array.from({length:3},()=>[0,1].map(()=>generateKeyPairSync('ed25519')))];
+  const ids390=pairs390.map(ps=>ps.map(k=>der(k.publicKey)));
+  const checkpoint390=generateKeyPairSync('ed25519'),cp390=der(checkpoint390.publicKey);
+  const fixed390={initial:cfg389,checkpoint:cp390,archive:pins389[2]};
+  const historical390=pins389.map((p,i)=>[p,proofs389[i]]);
+  const history390=sha(Buffer.from(JSON.stringify(historical390)));
+  const scope390=sha(domain390('scope',[scope379,context389,capsuleHash389,fixed390,history390]));
+  const root390={epoch:0,head:sha(domain390('root',[scope390,ids390[0]])),active:ids390[0],retired:[]};
+  const states390=[root390],chain390=[];
+  function propose390(s,outgoing,incoming){
+    const next=incoming.map(k=>der(k.publicKey)),body=[scope390,s.epoch,s.head,s.active,s.retired,next];
+    return [next,outgoing.map(k=>sig(k.privateKey,domain390('outgoing',body))),incoming.map(k=>sig(k.privateKey,domain390('incoming',body)))];
+  }
+  for(let i=0;i<2;i++){
+    const s=states390[i],r=propose390(s,pairs390[i],pairs390[i+1]),body=[scope390,s.epoch,s.head,s.active,s.retired,r[0]];
+    chain390.push(r);states390.push({epoch:i+1,head:sha(domain390('entry',[body,r])),active:r[0],retired:[...s.retired,...s.active]});
+  }
+  const pin390=s=>({epoch:s.epoch,head:s.head,history:history390});
+  const checkpointProof390=s=>sig(checkpoint390.privateKey,domain390('checkpoint',[scope390,s.epoch,s.head,s.active,s.retired]));
+  const activeProof390=(s,ks)=>ks.map(k=>sig(k.privateKey,domain390('active',[scope390,s.epoch,s.head,fixed390.archive.digest])));
+  const dirs390=[0,1].map(()=>mkdtempSync(join(tmpdir(),'palaco-recovery-v390-')));
+  const cold390=(chain,pin,cp,active,hist=historical390,fixed=fixed390)=>{
+    const c=spawnSync(process.execPath,[fileURLToPath(import.meta.url),'--cold-v390'],{input:JSON.stringify([capsule377.toString('hex'),ctx388,fixed,hist,chain,pin,cp,active,dirs390]),encoding:'utf8',timeout:15000,maxBuffer:1048576});
+    if(c.error)throw c.error;if(c.status!==0)throw Error(c.stderr);return JSON.parse(c.stdout);
+  };
+  let accepted390=0,denied390=0;
+  const deny390=(fn,reason)=>{assert.throws(fn,reason);denied390++;};
+  try{
+    for(let c=0;c<2;c++){
+      const fd=openSync(join(dirs390[c],'archive'),'wx',0o600);try{writeFileSync(fd,packages389[2][c]);fsyncSync(fd);}finally{closeSync(fd);}syncDir(dirs390[c]);
+    }
+    for(let i=0;i<3;i++){
+      const s=states390[i],r=cold390(chain390.slice(0,i),pin390(s),checkpointProof390(s),activeProof390(s,pairs390[i]));
+      assert.deepEqual(r.retiredRecovery,s.retired.map(fp));assert.equal(r.recoveryEpoch,i);assert.equal(r.authorization,'DENY');assert.equal(r.decision,'QUARANTINE');accepted390++;
+    }
+    const s=states390[2],p=pin390(s),cp=checkpointProof390(s),active=activeProof390(s,pairs390[2]);
+    const invoke=(chain=chain390,pin=p,checkpoint=cp,proof=active,hist=historical390,fixed=fixed390)=>cold390(chain,pin,checkpoint,proof,hist,fixed);
+    deny390(()=>invoke(chain390.slice(0,1)),/v390 floor/);
+    deny390(()=>invoke(chain390,{...p,head:root390.head}),/v390 floor/);
+    deny390(()=>invoke(chain390,p,checkpointProof390(states390[1])),/v390 checkpoint/);
+    deny390(()=>invoke(chain390,p,cp,activeProof390(s,pairs390[0])),/v390 active quorum/);
+    deny390(()=>invoke(chain390,p,cp,activeProof390(s,pairs390[1])),/v390 active quorum/);
+    deny390(()=>invoke(chain390,p,cp,[active[0],active[0]]),/v390 active quorum/);
+    deny390(()=>invoke(chain390,p,cp,active.slice().reverse()),/v390 active quorum/);
+    deny390(()=>invoke(chain390,p,cp,active,historical390.slice(1)),/v390 history floor/);
+    const badHistory=structuredClone(historical390);badHistory[0][1][0]='00'.repeat(64);
+    deny390(()=>invoke(chain390,{...p,history:sha(Buffer.from(JSON.stringify(badHistory)))},cp,active,badHistory),/v390 historical proof/);
+    for(const next of [ids390[0],[ids390[3][0],ids390[3][0]],[cfg389.custody[0],ids390[3][1]],[roster387[2][0],ids390[3][1]]]){
+      const r=structuredClone(chain390);r[1][0]=next;deny390(()=>invoke(r),/v390 rotation policy/);
+    }
+    const wrong=structuredClone(chain390);wrong[1][1][0]='00'.repeat(64);deny390(()=>invoke(wrong),/v390 rotation proof/);
+    const fork=propose390(root390,pairs390[0],pairs390[3]);deny390(()=>invoke([fork],pin390(states390[1])),/v390 floor/);
+    for(let c=0;c<2;c++)assert.deepEqual(readFileSync(join(dirs390[c],'archive')),packages389[2][c]);
+  }finally{for(const d of dirs390)rmSync(d,{recursive:true,force:true});}
+  assert.deepEqual([accepted390,denied390,states390[2].retired.length],[3,15,4]);
+  console.log('RESOURCE-REPLAY-RECOVERY-WITNESS v390 accepted=3 denied=15 rotations=2 retired=4 authorization=DENY');
 }
 const capsulePin377=t=>Buffer.from('PALACO-COLD-CAPSULE-PIN-v377\0'+JSON.stringify([t.session,t.initial,t.registryId,t.clockIds,t.anchorIds,t.custodyIds,t.floorId,t.recoveryIds,t.registry,t.baseline,t.epoch,t.head,t.rotation,t.digest]));
 // v377: public-key-only cold recovery. The trust configuration is not read from the capsule.
@@ -1451,7 +1508,7 @@ function verifyPublicationBytes388(capsule,ctx,pin,raw){
 const domain389=(kind,v)=>Buffer.from('PALACO-PUBLICATION-RECOVERY-v389\0'+kind+'\0'+JSON.stringify(v));
 const head389=r=>sha(domain389('head',r));
 const recoveryMessage389=(scope,p,c,context,capsule)=>domain389('recovery',[scope,p.generation,p.head,p.history,p.digest,p.receipts,c.custody,c.recovery,context,capsule]);
-function recoverCrossCustody389(capsule,ctx,pin,cfg,proof,dirs){
+function recoverCrossCustody389(capsule,ctx,pin,cfg,proof,dirs,inspect=null){
   const check=(v,m)=>{if(!v)throw Error('v389 '+m);},eq=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
   const scope=ctx.publication.scope,context=sha(Buffer.from(JSON.stringify(ctx))),capsuleHash=sha(capsule);
   check(Array.isArray(dirs)&&dirs.length===2&&dirs[0]!==dirs[1],'directories');
@@ -1474,6 +1531,37 @@ function recoverCrossCustody389(capsule,ctx,pin,cfg,proof,dirs){
     check(entries.every((r,c)=>Array.isArray(r)&&r.length===2&&eq(r[0],body)&&ok(cfg.custody[c],domain389('receipt',[c,body]),r[1])),'receipt proof');prior=entries.map(head389);last=body;
   }
   check(last[2]===pin.head&&last[4]===pin.digest&&eq(prior,pin.receipts),'receipt floor');
-  const recovered=verifyPublicationBytes388(capsule,ctx,pin,raw);return {...recovered,recovery:'VERIFIED'};
+  const recovered=verifyPublicationBytes388(capsule,ctx,pin,raw);if(inspect)inspect(raw);return {...recovered,recovery:'VERIFIED'};
 }
-if(process.argv[1]===fileURLToPath(import.meta.url)){if(process.argv[2]==='--cold-v389'){const [b,c,p,k,s,d]=JSON.parse(readFileSync(0,'utf8'));console.log(JSON.stringify(recoverCrossCustody389(Buffer.from(b,'hex'),c,p,k,s,d)));}else if(process.argv[2]==='--cold-v388'){const [b,c,p,d]=JSON.parse(readFileSync(0,'utf8'));console.log(JSON.stringify(recoverPublication388(Buffer.from(b,'hex'),c,p,d)));}else if(process.argv[2]==='--cas-v385'){const [d,b,t,c,p,n,a,s,x]=JSON.parse(readFileSync(0,'utf8'));console.log(JSON.stringify(casUnified385(d,Buffer.from(b,'hex'),t,c,p,n,Buffer.from(a,'hex'),s,x)));}else if(process.argv[2]==='--cas-v382'){const [d,b,t,p,n,c,x]=JSON.parse(readFileSync(0,'utf8'));console.log(JSON.stringify(casLedger382(d,Buffer.from(b,'hex'),t,p,n,Buffer.from(c,'hex'),x)));}else if(process.argv[2]==='--race-v382'){console.log(JSON.stringify(await raceLedger382(JSON.parse(readFileSync(0,'utf8')))));}else if(process.argv[2]==='--write-v381'){const [d,b,p]=JSON.parse(readFileSync(0,'utf8'));writeLedger381(d,Buffer.from(b,'hex'),p);}else if(process.argv[2]==='--cold-v380'){const [b,t,c,r,a,p,s]=JSON.parse(readFileSync(0,'utf8'));console.log(JSON.stringify(admitRotation380(Buffer.from(b,'hex'),t,c,r,a,p,s)));}else if(process.argv[2]==='--cold-v379'){const [b,t,c,p,s,d]=JSON.parse(readFileSync(0,'utf8'));console.log(JSON.stringify(admitCustody379(Buffer.from(b,'hex'),t,c,p,s,d)));}else if(process.argv[2]==='--cold-v378'){const [b,t,c,p,s]=JSON.parse(readFileSync(0,'utf8'));console.log(JSON.stringify(recoverRoots378(Buffer.from(b,'hex'),t,c,p,s)));}else if(process.argv[2]==='--cold-v377'){const [b,t]=JSON.parse(readFileSync(0,'utf8'));console.log(JSON.stringify(recoverCapsule377(Buffer.from(b,'hex'),t)));}else{runWitnessRotation371();runHistoricalChronology372();runDualTimeWitness373();}}
+// Review-only: historical attestations never substitute for the active recovery quorum.
+const domain390=(kind,v)=>Buffer.from('PALACO-RECOVERY-WITNESS-v390\0'+kind+'\0'+JSON.stringify(v));
+function recoverWitness390(capsule,ctx,fixed,historical,chain,pin,checkpoint,active,dirs){
+  const check=(v,m)=>{if(!v)throw Error('v390 '+m);},eq=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+  const {initial,archive}=fixed,scope=ctx.publication.scope,context=sha(Buffer.from(JSON.stringify(ctx))),cap=sha(capsule);
+  const quorum=(ks,b,ps)=>Array.isArray(ps)&&ps.length===2&&ks.every((k,c)=>ok(k,b,ps[c]));
+  check(pin&&Array.isArray(historical)&&historical.length===archive.generation+1&&historical.length<=9&&sha(Buffer.from(JSON.stringify(historical)))===pin.history,'history floor');
+  for(let i=0;i<historical.length;i++){
+    const r=historical[i];check(Array.isArray(r)&&r.length===2&&r[0].generation===i&&r[0].history===archive.history&&quorum(initial.recovery,recoveryMessage389(scope,r[0],initial,context,cap),r[1]),'historical proof');
+  }
+  check(eq(historical.at(-1)[0],archive),'historical floor');
+  let publisherKeys;
+  const recovered=recoverCrossCustody389(capsule,ctx,archive,initial,historical.at(-1)[1],dirs,raw=>{publisherKeys=JSON.parse(raw)[1].flatMap(r=>r[0]);});
+  // Reserve every public key already present in the trusted context and verified capsule,
+  // including retired publisher identities (fingerprints in the verified result).
+  const capData=JSON.parse(capsule),reserved=[...publisherKeys,...ctx.reserved,...ctx.publication.keys,ctx.publication.anchor,ctx.checkpoint,...initial.custody,...ctx.trust.initial,ctx.trust.registryId,...ctx.trust.clockIds,...ctx.trust.anchorIds,...ctx.trust.custodyIds,ctx.trust.floorId,...ctx.trust.recoveryIds,...capData[0].flatMap(r=>r[0]),...capData[4].flatMap(r=>r[0])];
+  key(fixed.checkpoint);check(![...reserved,...initial.recovery].includes(fixed.checkpoint)&&!recovered.revoked.includes(fp(fixed.checkpoint)),'roles');reserved.push(fixed.checkpoint);
+  const scope390=sha(domain390('scope',[scope,context,cap,fixed,pin.history]));
+  check(Array.isArray(chain)&&chain.length<=8&&Number.isInteger(pin.epoch)&&pin.epoch===chain.length&&hex(pin.head,64),'floor');
+  let keys=initial.recovery.slice(),retired=[],head=sha(domain390('root',[scope390,keys]));
+  for(let i=0;i<chain.length;i++){
+    const r=chain[i];check(Array.isArray(r)&&r.length===3&&Array.isArray(r[0])&&r[0].length===2,'rotation shape');
+    const [next,out,inc]=r;next.forEach(key);
+    check(new Set(next).size===2&&next.every(k=>![...reserved,...keys,...retired].includes(k)&&!recovered.revoked.includes(fp(k))),'rotation policy');
+    const body=[scope390,i,head,keys,retired,next];check(quorum(keys,domain390('outgoing',body),out)&&quorum(next,domain390('incoming',body),inc),'rotation proof');
+    head=sha(domain390('entry',[body,r]));retired=[...retired,...keys];keys=next.slice();
+  }
+  check(head===pin.head,'floor');check(ok(fixed.checkpoint,domain390('checkpoint',[scope390,pin.epoch,head,keys,retired]),checkpoint),'checkpoint');
+  check(quorum(keys,domain390('active',[scope390,pin.epoch,head,archive.digest]),active),'active quorum');
+  return {...recovered,recoveryEpoch:pin.epoch,retiredRecovery:retired.map(fp)};
+}
+if(process.argv[1]===fileURLToPath(import.meta.url)){if(process.argv[2]==='--cold-v390'){const [b,c,f,h,r,p,k,s,d]=JSON.parse(readFileSync(0,'utf8'));console.log(JSON.stringify(recoverWitness390(Buffer.from(b,'hex'),c,f,h,r,p,k,s,d)));}else if(process.argv[2]==='--cold-v389'){const [b,c,p,k,s,d]=JSON.parse(readFileSync(0,'utf8'));console.log(JSON.stringify(recoverCrossCustody389(Buffer.from(b,'hex'),c,p,k,s,d)));}else if(process.argv[2]==='--cold-v388'){const [b,c,p,d]=JSON.parse(readFileSync(0,'utf8'));console.log(JSON.stringify(recoverPublication388(Buffer.from(b,'hex'),c,p,d)));}else if(process.argv[2]==='--cas-v385'){const [d,b,t,c,p,n,a,s,x]=JSON.parse(readFileSync(0,'utf8'));console.log(JSON.stringify(casUnified385(d,Buffer.from(b,'hex'),t,c,p,n,Buffer.from(a,'hex'),s,x)));}else if(process.argv[2]==='--cas-v382'){const [d,b,t,p,n,c,x]=JSON.parse(readFileSync(0,'utf8'));console.log(JSON.stringify(casLedger382(d,Buffer.from(b,'hex'),t,p,n,Buffer.from(c,'hex'),x)));}else if(process.argv[2]==='--race-v382'){console.log(JSON.stringify(await raceLedger382(JSON.parse(readFileSync(0,'utf8')))));}else if(process.argv[2]==='--write-v381'){const [d,b,p]=JSON.parse(readFileSync(0,'utf8'));writeLedger381(d,Buffer.from(b,'hex'),p);}else if(process.argv[2]==='--cold-v380'){const [b,t,c,r,a,p,s]=JSON.parse(readFileSync(0,'utf8'));console.log(JSON.stringify(admitRotation380(Buffer.from(b,'hex'),t,c,r,a,p,s)));}else if(process.argv[2]==='--cold-v379'){const [b,t,c,p,s,d]=JSON.parse(readFileSync(0,'utf8'));console.log(JSON.stringify(admitCustody379(Buffer.from(b,'hex'),t,c,p,s,d)));}else if(process.argv[2]==='--cold-v378'){const [b,t,c,p,s]=JSON.parse(readFileSync(0,'utf8'));console.log(JSON.stringify(recoverRoots378(Buffer.from(b,'hex'),t,c,p,s)));}else if(process.argv[2]==='--cold-v377'){const [b,t]=JSON.parse(readFileSync(0,'utf8'));console.log(JSON.stringify(recoverCapsule377(Buffer.from(b,'hex'),t)));}else{runWitnessRotation371();runHistoricalChronology372();runDualTimeWitness373();}}
