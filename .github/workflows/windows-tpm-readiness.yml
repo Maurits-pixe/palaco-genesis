@@ -6,6 +6,7 @@ on:
       - orch-059-windows-tpm-readiness
       - orch-060-windows-tbs-counter-public
       - orch-061-windows-counter-value
+      - orch-062-nv-attestation-verifier
 permissions:
   contents: read
 jobs:
@@ -19,6 +20,7 @@ jobs:
           ./tools/windows/Test-PalacoTpmReadiness.ps1
           ./tools/windows/Test-PalacoTpmCounterPublic.ps1
           ./tools/windows/Test-PalacoTpmCounterValue.ps1
+          ./tools/windows/Test-PalacoTpmNvAttestation.ps1
   powershell-core:
     runs-on: windows-latest
     steps:
@@ -29,3 +31,4 @@ jobs:
           ./tools/windows/Test-PalacoTpmReadiness.ps1
           ./tools/windows/Test-PalacoTpmCounterPublic.ps1
           ./tools/windows/Test-PalacoTpmCounterValue.ps1
+          ./tools/windows/Test-PalacoTpmNvAttestation.ps1
