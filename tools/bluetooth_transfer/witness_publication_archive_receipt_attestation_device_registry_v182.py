@@ -113,6 +113,11 @@ def _replay(con,registry_id,governors,head,count):
     if (con.execute("PRAGMA page_count").fetchone()[0]
             * con.execute("PRAGMA page_size").fetchone()[0] > durable.MAX_DB):
         raise EvidenceRejected("device registry oversized")
+    return _read_events(con,registry_id,governors,head,count,_body,_apply)
+
+
+def _read_events(con,registry_id,governors,head,count,body_fn,apply_fn):
+    _anchor(head,count)
     rows = con.execute("SELECT sequence,event_digest,nonce,payload FROM device_events "
                        "ORDER BY sequence LIMIT ?",(MAX_EVENTS+1,)).fetchall()
     if len(rows) != count:
@@ -123,12 +128,12 @@ def _replay(con,registry_id,governors,head,count):
         if type(raw) is not bytes or not 0 < len(raw) <= 8192:
             raise EvidenceRejected("invalid device event bytes")
         doc = strictly_parse(raw,FIELDS)
-        body = _body(registry_id,governors,seq,previous,doc["nonce"],doc["action"],doc["evidence"])
+        body = body_fn(registry_id,governors,seq,previous,doc["nonce"],doc["action"],doc["evidence"])
         if (serialize({k:v for k,v in doc.items() if k != "signatures"}) != serialize(body)
                 or number != seq or digest(raw) != pin or nonce != body["nonce"] or nonce in nonces):
             raise EvidenceRejected("device registry index or binding mismatch")
         bundle._verify_signature(raw,doc,governors)
-        _apply(state,body)
+        apply_fn(state,body)
         previous = pin
         nonces.add(nonce)
     if previous != head:
