@@ -348,6 +348,20 @@ jobs:
         working-directory: tools/bluetooth_transfer
         run: python -m unittest -v test_witness_publication_archive_receipt_attestation_progress_anchors_v184
 
+  bluetooth-anchored-writes-v185:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install reviewed crypto dependency
+        run: python -m pip install "cryptography>=44,<49"
+      - name: Verify atomic anchored writes and durable progress ledger
+        working-directory: tools/bluetooth_transfer
+        run: python -m unittest -v test_witness_publication_archive_receipt_attestation_anchored_writes_v185
+
   bluetooth-stdlib-tests:
     runs-on: ubuntu-latest
     timeout-minutes: 120

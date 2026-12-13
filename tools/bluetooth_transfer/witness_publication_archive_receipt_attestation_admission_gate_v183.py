@@ -126,6 +126,14 @@ def device_event(path,registry_id,governors,keys,prior_head,prior_count,nonce,ac
 def reserve(path,registry_id,governors,keys,prior_head,prior_count,nonce,
             args,offer_raw,answer_raw,finish_raw,ephemeral,sender,receiver_key,
             header,header_pin,binding):
+    return _reserve_with(_append,path,registry_id,governors,keys,prior_head,prior_count,nonce,
+                         args,offer_raw,answer_raw,finish_raw,ephemeral,sender,receiver_key,
+                         header,header_pin,binding)
+
+
+def _reserve_with(append_fn,path,registry_id,governors,keys,prior_head,prior_count,nonce,
+                  args,offer_raw,answer_raw,finish_raw,ephemeral,sender,receiver_key,
+                  header,header_pin,binding):
     receiver = exchange._private(receiver_key)
     context = None
     def derive(state):
@@ -150,8 +158,8 @@ def reserve(path,registry_id,governors,keys,prior_head,prior_count,nonce,
                 "transcript":session.transcript,"header_digest":header_pin,
                 "offer_digest":digest(offer_raw),"answer_digest":digest(answer_raw),
                 "finish_digest":digest(finish_raw),"binding_digest":digest(binding)}
-    result = _append(path,registry_id,governors,keys,prior_head,prior_count,nonce,
-                     "RESERVE_SESSION",derive)
+    result = append_fn(path,registry_id,governors,keys,prior_head,prior_count,nonce,
+                       "RESERVE_SESSION",derive)
     return {**result,"context":context,"reservation_digest":result["head"]}
 
 
