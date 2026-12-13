@@ -387,11 +387,14 @@ jobs:
           - suite: constitutional_recovery_fork_checkpoint
             commands: |
               python -m unittest discover -s tests -p 'test_constitutional_recovery_fork_checkpoint.py' -v
+          - suite: constitutional_recovery_conflict_continuity
+            commands: |
+              python -m unittest discover -s tests -p 'test_constitutional_recovery_conflict_continuity.py' -v
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-          fetch-depth: 11
+          fetch-depth: 12
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
