@@ -390,6 +390,20 @@ jobs:
         working-directory: tools/bluetooth_transfer
         run: python -m unittest -v test_witness_publication_archive_receipt_attestation_progress_quarantine_v187
 
+  bluetooth-progress-recovery-v188:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install reviewed crypto dependency
+        run: python -m pip install "cryptography>=44,<49"
+      - name: Verify independent recovery attestation and historical continuity
+        working-directory: tools/bluetooth_transfer
+        run: python -m unittest -v test_witness_publication_archive_receipt_attestation_progress_recovery_v188
+
   bluetooth-stdlib-tests:
     runs-on: ubuntu-latest
     timeout-minutes: 120
