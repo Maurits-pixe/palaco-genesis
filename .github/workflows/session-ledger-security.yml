@@ -390,11 +390,14 @@ jobs:
           - suite: constitutional_recovery_conflict_continuity
             commands: |
               python -m unittest discover -s tests -p 'test_constitutional_recovery_conflict_continuity.py' -v
+          - suite: constitutional_conflict_evidence_custody
+            commands: |
+              python -m unittest discover -s tests -p 'test_constitutional_conflict_evidence_custody.py' -v
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-          fetch-depth: 12
+          fetch-depth: 13
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
