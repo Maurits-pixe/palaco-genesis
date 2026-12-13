@@ -396,11 +396,14 @@ jobs:
           - suite: constitutional_conflict_archive_publication
             commands: |
               python -m unittest discover -s tests -p 'test_constitutional_conflict_archive_publication.py' -v
+          - suite: constitutional_conflict_publication_registry
+            commands: |
+              python -m unittest discover -s tests -p 'test_constitutional_conflict_publication_registry.py' -v
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-          fetch-depth: 14
+          fetch-depth: 15
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
