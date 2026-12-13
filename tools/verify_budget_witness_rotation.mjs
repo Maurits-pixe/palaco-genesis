@@ -1280,6 +1280,58 @@ export function runDualTimeWitness373(){
   }finally{for(const d of dirs392)rmSync(d,{recursive:true,force:true});}
   assert.deepEqual([accepted392,denied392,states392[2].retired.length],[4,15,4]);
   console.log('RESOURCE-REPLAY-CHECKPOINT-SUCCESSION v392 accepted=4 denied=15 rotations=2 retired=4 copies=2 authorization=DENY');
+  // v393: inventory of the actually admitted v373-v392 key histories.
+  // Unused negative-test keys and independent v371/v372 fixtures are excluded.
+  const row393=(role,generations,retired,evidence)=>[role,generations,retired,sha(Buffer.from(JSON.stringify(evidence)))];
+  const rows393=[
+    row393('registry-checkpoint',[[registryId]],[],last.head),
+    row393('logical-clock',[clockIds],[],nextBundles.map(b=>b.floor)),
+    row393('journal-anchor',[anchorIds],[],nextBundles.map(b=>b.proof)),
+    row393('temporal-witness',[rosters[0],...rotations.map(r=>r[0])],last.revoked,last.head),
+    row393('temporal-custody',[custodyIds,...records375.map(r=>r[0])],states375[2].revoked,floor375[2]),
+    row393('temporal-floor',[[floorId]],[],signed375[2]),
+    row393('capsule-recovery',[recoveryIds,...chain378.map(r=>r[0])],revoked378,heads378[2]),
+    row393('checkpoint-custody',[keys379,...records380.map(r=>r[0])],state380.retired,pins380[2]),
+    row393('writer',writerIds383.map(k=>[k]),current383.revoked,floors384[2]),
+    row393('writer-recovery',[witnessIds383],[],floors384[2]),
+    row393('publication',[keys386,...records387.map(r=>r[0])],states387[2].revoked,pins387[2]),
+    row393('publication-anchor',[[anchorId386]],[],sha(anchors386[2])),
+    row393('publication-succession-anchor',[[cpId387]],[],proofs387[2]),
+    row393('cross-custody',[cfg389.custody],[],pins389[2]),
+    row393('archive-recovery',[cfg389.recovery,...chain390.map(r=>r[0])],states390[2].retired,pin390(states390[2])),
+    row393('recovery-succession-anchor',[[cp390]],[],checkpointProof390(states390[2])),
+    row393('revocation-checkpoint',[keys391,...chain392.map(r=>r[0])],states392[2].retired,pins392[2]),
+    row393('revocation-succession-anchor',[[cfg392.anchor]],[],cp392(states392[2]))
+  ];
+  // Edges denote declared verification prerequisites, not endorsement in both directions.
+  const edges393=[['temporal-witness','registry-checkpoint'],['temporal-custody','temporal-witness'],['temporal-custody','logical-clock'],['temporal-custody','journal-anchor'],['temporal-custody','temporal-floor'],['capsule-recovery','temporal-custody'],['checkpoint-custody','capsule-recovery'],['writer','writer-recovery'],['writer','checkpoint-custody'],['publication','writer'],['publication','publication-anchor'],['publication','publication-succession-anchor'],['cross-custody','publication'],['archive-recovery','cross-custody'],['archive-recovery','recovery-succession-anchor'],['revocation-checkpoint','archive-recovery'],['revocation-checkpoint','revocation-succession-anchor']];
+  const auditors393=[0,1].map(()=>generateKeyPairSync('ed25519')),auditIds393=auditors393.map(k=>der(k.publicKey));
+  const manifest393=[scope379,rows393,edges393],raw393=Buffer.from(JSON.stringify(manifest393)),pin393=sha(raw393);
+  const proof393=b=>auditors393.map(k=>sig(k.privateKey,graphMessage393(scope379,sha(b),auditIds393)));
+  const good393=proof393(raw393);let accepted393=0,denied393=0;
+  const run393=(b=raw393,p=pin393,proof=good393,ids=auditIds393)=>verifyGraph393(b,scope379,p,ids,proof);
+  const got393=run393();assert.equal(got393.authorization,'DENY');assert.equal(got393.roles,18);assert.equal(got393.keys,rows393.flatMap(r=>r[1].flat()).length);accepted393++;
+  const deny393=(fn,reason)=>{assert.throws(fn,reason);denied393++;};
+  const mutate393=(change,reason)=>{const a=structuredClone(manifest393);change(a);const b=Buffer.from(JSON.stringify(a));deny393(()=>run393(b,sha(b),proof393(b)),reason);};
+  mutate393(a=>a[1][1][1][0][0]=registryId,/v393 key reuse/);
+  mutate393(a=>a[1][3][1][2][0]=rosters[0][0],/v393 key reuse/);
+  mutate393(a=>a[1][3][2].pop(),/v393 revocation/);
+  mutate393(a=>a[1][0][2]=[registryId],/v393 revocation/);
+  mutate393(a=>a[1][0][0]=a[1][1][0],/v393 role/);
+  mutate393(a=>a[2].push(['registry-checkpoint','temporal-witness']),/v393 cycle/);
+  mutate393(a=>a[2].push(['registry-checkpoint','registry-checkpoint']),/v393 cycle/);
+  mutate393(a=>a[2].push(['registry-checkpoint','unknown']),/v393 edge/);
+  mutate393(a=>a[2].push(a[2][0]),/v393 edge/);
+  mutate393(a=>a[1][0][3]='bad',/v393 evidence/);
+  const altered393=structuredClone(manifest393);altered393[2].pop();const alteredBytes393=Buffer.from(JSON.stringify(altered393));
+  deny393(()=>run393(alteredBytes393,pin393,proof393(alteredBytes393)),/v393 floor/);
+  deny393(()=>run393(raw393,pin393,[good393[0],good393[0]]),/v393 quorum/);
+  deny393(()=>run393(raw393,pin393,good393,[registryId,auditIds393[1]]),/v393 auditor roles/);
+  deny393(()=>run393(Buffer.concat([raw393,Buffer.from(' ')]),sha(Buffer.concat([raw393,Buffer.from(' ')])),good393),/v393 canonical/);
+  deny393(()=>run393(Buffer.alloc(65537)),/v393 size/);
+  assert.deepEqual(run393(),got393);accepted393++;
+  assert.deepEqual([accepted393,denied393],[2,15]);
+  console.log('RESOURCE-REPLAY-TRUST-GRAPH v393 accepted=2 denied=15 roles='+got393.roles+' keys='+got393.keys+' retired='+got393.retired+' edges='+got393.edges+' authorization=DENY');
 }
 const capsulePin377=t=>Buffer.from('PALACO-COLD-CAPSULE-PIN-v377\0'+JSON.stringify([t.session,t.initial,t.registryId,t.clockIds,t.anchorIds,t.custodyIds,t.floorId,t.recoveryIds,t.registry,t.baseline,t.epoch,t.head,t.rotation,t.digest]));
 // v377: public-key-only cold recovery. The trust configuration is not read from the capsule.
@@ -1714,5 +1766,28 @@ function recoverCheckpoint392(capsule,ctx,cfg,pin,dirs){
   const extra=[cfg.anchor,...chain.flatMap(r=>r[0])];
   const result=recoverLedger391(capsule,ctx,cfg.ledger,cfg.base,dirs.slice(2,4),dirs.slice(4),extra);
   return {...result,checkpointEpoch:pin.epoch,retiredCheckpoints:retired.map(fp),checkpointSuccession:'VERIFIED'};
+}
+// Review-only graph validator. The expected digest and auditor keys must be pinned outside the manifest.
+const graphMessage393=(scope,digest,keys)=>Buffer.from('PALACO-CONSTITUTIONAL-TRUST-GRAPH-v393\0'+JSON.stringify([scope,digest,keys]));
+function verifyGraph393(raw,scope,pin,auditors,proof){
+  const check=(v,m)=>{if(!v)throw Error('v393 '+m);};
+  check(Buffer.isBuffer(raw)&&raw.length>0&&raw.length<=65536,'size');check(sha(raw)===pin,'floor');
+  const a=JSON.parse(raw);check(Array.isArray(a)&&a.length===3&&a[0]===scope&&raw.equals(Buffer.from(JSON.stringify(a))),'canonical');
+  const [,rows,edges]=a;check(Array.isArray(rows)&&rows.length>0&&rows.length<=64&&Array.isArray(edges)&&edges.length<=256,'shape');
+  const names=new Set(),used=new Set();let retired=0;
+  for(const r of rows){
+    check(Array.isArray(r)&&r.length===4,'role');const [name,gens,revoked,evidence]=r;
+    check(typeof name==='string'&&/^[a-z][a-z-]{0,63}$/.test(name)&&!names.has(name),'role');names.add(name);
+    check(hex(evidence,64),'evidence');check(Array.isArray(gens)&&gens.length>0&&gens.length<=9&&gens.every(g=>Array.isArray(g)&&g.length>0&&g.length<=2),'generation');
+    const width=gens[0].length;check(gens.every(g=>g.length===width),'generation');
+    for(const k of gens.flat()){key(k);check(!used.has(k),'key reuse');used.add(k);}
+    check(Array.isArray(revoked)&&JSON.stringify(revoked)===JSON.stringify(gens.slice(0,-1).flat()),'revocation');retired+=revoked.length;
+  }
+  const adjacency=new Map([...names].map(n=>[n,[]])),seen=new Set();
+  for(const e of edges){check(Array.isArray(e)&&e.length===2&&e.every(n=>names.has(n))&&!seen.has(JSON.stringify(e)),'edge');seen.add(JSON.stringify(e));adjacency.get(e[0]).push(e[1]);}
+  const visiting=new Set(),done=new Set();function visit(n){check(!visiting.has(n),'cycle');if(done.has(n))return;visiting.add(n);for(const d of adjacency.get(n))visit(d);visiting.delete(n);done.add(n);}for(const n of names)visit(n);
+  check(Array.isArray(auditors)&&auditors.length===2&&new Set(auditors).size===2&&auditors.every(k=>!used.has(k)),'auditor roles');auditors.forEach(key);
+  check(Array.isArray(proof)&&proof.length===2&&auditors.every((k,c)=>ok(k,graphMessage393(scope,pin,auditors),proof[c])),'quorum');
+  return Object.freeze({roles:names.size,keys:used.size,retired,edges:seen.size,authorization:'DENY',decision:'QUARANTINE'});
 }
 if(process.argv[1]===fileURLToPath(import.meta.url)){if(process.argv[2]==='--cold-v390'){const [b,c,f,h,r,p,k,s,d]=JSON.parse(readFileSync(0,'utf8'));console.log(JSON.stringify(recoverWitness390(Buffer.from(b,'hex'),c,f,h,r,p,k,s,d)));}else if(process.argv[2]==='--cold-v389'){const [b,c,p,k,s,d]=JSON.parse(readFileSync(0,'utf8'));console.log(JSON.stringify(recoverCrossCustody389(Buffer.from(b,'hex'),c,p,k,s,d)));}else if(process.argv[2]==='--cold-v388'){const [b,c,p,d]=JSON.parse(readFileSync(0,'utf8'));console.log(JSON.stringify(recoverPublication388(Buffer.from(b,'hex'),c,p,d)));}else if(process.argv[2]==='--cas-v385'){const [d,b,t,c,p,n,a,s,x]=JSON.parse(readFileSync(0,'utf8'));console.log(JSON.stringify(casUnified385(d,Buffer.from(b,'hex'),t,c,p,n,Buffer.from(a,'hex'),s,x)));}else if(process.argv[2]==='--cas-v382'){const [d,b,t,p,n,c,x]=JSON.parse(readFileSync(0,'utf8'));console.log(JSON.stringify(casLedger382(d,Buffer.from(b,'hex'),t,p,n,Buffer.from(c,'hex'),x)));}else if(process.argv[2]==='--race-v382'){console.log(JSON.stringify(await raceLedger382(JSON.parse(readFileSync(0,'utf8')))));}else if(process.argv[2]==='--write-v381'){const [d,b,p]=JSON.parse(readFileSync(0,'utf8'));writeLedger381(d,Buffer.from(b,'hex'),p);}else if(process.argv[2]==='--cold-v380'){const [b,t,c,r,a,p,s]=JSON.parse(readFileSync(0,'utf8'));console.log(JSON.stringify(admitRotation380(Buffer.from(b,'hex'),t,c,r,a,p,s)));}else if(process.argv[2]==='--cold-v379'){const [b,t,c,p,s,d]=JSON.parse(readFileSync(0,'utf8'));console.log(JSON.stringify(admitCustody379(Buffer.from(b,'hex'),t,c,p,s,d)));}else if(process.argv[2]==='--cold-v378'){const [b,t,c,p,s]=JSON.parse(readFileSync(0,'utf8'));console.log(JSON.stringify(recoverRoots378(Buffer.from(b,'hex'),t,c,p,s)));}else if(process.argv[2]==='--cold-v377'){const [b,t]=JSON.parse(readFileSync(0,'utf8'));console.log(JSON.stringify(recoverCapsule377(Buffer.from(b,'hex'),t)));}else{runWitnessRotation371();runHistoricalChronology372();runDualTimeWitness373();}}
