@@ -86,6 +86,10 @@ def _events(con):
 
 def _replay(con,roles,head,count,migration_pin,runtime_head):
     _schema(con)
+    return _replay_rows(con,roles,head,count,migration_pin,runtime_head)
+
+
+def _replay_rows(con,roles,head,count,migration_pin,runtime_head):
     check_hex(runtime_head)
     g,p,_,context,pc,_ = roles
     state = admission._replay_rows(con,g,context,head,count)
