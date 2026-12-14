@@ -1401,6 +1401,48 @@ export function runDualTimeWitness373(){
   assert.deepEqual(run395(rows395,p395),{...got393,edges:19,epoch:2,head:p395.head,policy:'VERIFIED'});accepted395++;
   assert.deepEqual([accepted395,denied395],[5,14]);
   console.log('RESOURCE-REPLAY-GRAPH-EVOLUTION v395 accepted=5 denied=14 roles=18 baselineEdges=17 finalEdges=19 authorization=DENY');
+  // v396: publish actual policy prefixes with two separate witness signatures.
+  const witnesses396=[0,1].map(()=>generateKeyPairSync('ed25519')),keys396=witnesses396.map(k=>der(k.publicKey));
+  const cfg396={policy:cfg395,keys:keys396},scope396=policyScope396(rebuilt394,cfg396);
+  function publish396(rows,states){
+    const receipts=[],checkpoints=[],frames=[],pins=[];let prior=null;
+    for(let i=0;i<states.length;i++){
+      const p=pin395(states[i]),cp=cp395(p),prefix=rows.slice(0,i);checkpoints.push(cp);
+      const body=[scope396,i,prior,p.head,p.graph,sha(Buffer.from(JSON.stringify(prefix))),sha(Buffer.from(JSON.stringify(cp)))];
+      const r=[body,witnesses396.map((k,c)=>sig(k.privateKey,domain396('receipt',[c,body])))];receipts.push(r);prior=sha(domain396('entry',r));
+      const raw=Buffer.from(JSON.stringify([prefix,checkpoints,receipts]));frames.push(raw);pins.push({epoch:i,head:prior,digest:sha(raw)});
+    }return {frames,pins};
+  }
+  const pub396=publish396(rows395,states395),fork396=publish396([fork1395.row,fork2395.row],[base395,fork1395.state,fork2395.state]);
+  const dirs396=[0,1].map(()=>mkdtempSync(join(tmpdir(),'palaco-policy-v396-')));
+  const put396=(c,b)=>writeLedger381(dirs396[c],b,'none'),both396=b=>{put396(0,b);put396(1,b);};
+  const read396=(p,cfg=cfg396)=>recoverPolicy396(rebuilt394,good393,cfg,p,dirs396);
+  let accepted396=0,denied396=0,crashes396=0;const deny396=(fn,reason)=>{assert.throws(fn,reason);denied396++;};
+  try{
+    for(let i=0;i<3;i++){put396(0,pub396.frames[i]);if(i)deny396(()=>read396(pub396.pins[i]),/v396 split view/);put396(1,pub396.frames[i]);const r=read396(pub396.pins[i]);assert.equal(r.edges,17+i);assert.equal(r.authorization,'DENY');accepted396++;}
+    const p=pub396.pins[2],restore=()=>both396(pub396.frames[2]);
+    both396(pub396.frames[1]);deny396(()=>read396(p),/v396 floor/);restore();
+    put396(1,fork396.frames[2]);deny396(()=>read396(p),/v396 split view/);
+    both396(fork396.frames[2]);deny396(()=>read396(p),/v396 floor/);assert.equal(read396(fork396.pins[2]).epoch,2);accepted396++;restore();
+    deny396(()=>read396({...p,head:pub396.pins[1].head}),/v396 head/);
+    deny396(()=>read396(p,{...cfg396,keys:[keys396[0],keys396[0]]}),/v396 roles/);
+    deny396(()=>read396(p,{...cfg396,keys:[cfg395.policy[0],keys396[1]]}),/v396 roles/);
+    const mutate=(fn,reason)=>{const a=JSON.parse(pub396.frames[2]);fn(a);const b=Buffer.from(JSON.stringify(a));both396(b);deny396(()=>read396({...p,digest:sha(b)}),reason);restore();};
+    mutate(a=>a[2].pop(),/v396 count/);
+    mutate(a=>a[2][2][1][0]='00'.repeat(64),/v396 receipt proof/);
+    mutate(a=>a[1][2]=a[1][1],/v396 receipt binding/);
+    mutate(a=>a[2][2][0][2]='00'.repeat(32),/v396 continuity/);
+    for(const point of ['stage-synced','renamed']){
+      both396(pub396.frames[1]);const child=spawnSync(process.execPath,[fileURLToPath(import.meta.url),'--write-v381'],{input:JSON.stringify([dirs396[0],pub396.frames[2].toString('hex'),point]),encoding:'utf8',timeout:15000,maxBuffer:1048576});
+      if(child.error)throw child.error;assert.equal(child.signal,'SIGKILL',child.stderr);crashes396++;
+      if(point==='stage-synced'){deny396(()=>read396(p),/v379 uncertain custody/);unlinkSync(join(dirs396[0],'stage'));syncDir(dirs396[0]);}else deny396(()=>read396(p),/v396 split view/);
+      restore();assert.equal(read396(p).policyLedger,'VERIFIED');accepted396++;
+    }
+    unlinkSync(join(dirs396[1],'receipts'));syncDir(dirs396[1]);deny396(()=>read396(p),/ENOENT/);restore();
+    assert.equal(read396(p).authorization,'DENY');accepted396++;
+  }finally{for(const d of dirs396)rmSync(d,{recursive:true,force:true});}
+  assert.deepEqual([accepted396,denied396,crashes396],[7,15,2]);
+  console.log('RESOURCE-REPLAY-POLICY-LEDGER v396 accepted=7 denied=15 crashes=2 copies=2 witnesses=2 authorization=DENY');
 }
 const capsulePin377=t=>Buffer.from('PALACO-COLD-CAPSULE-PIN-v377\0'+JSON.stringify([t.session,t.initial,t.registryId,t.clockIds,t.anchorIds,t.custodyIds,t.floorId,t.recoveryIds,t.registry,t.baseline,t.epoch,t.head,t.rotation,t.digest]));
 // v377: public-key-only cold recovery. The trust configuration is not read from the capsule.
@@ -1929,5 +1971,27 @@ function verifyEvolution395(base,baseProof,raw,cfg,pin,checkpoint){
   }
   check(pin.head===head&&pin.graph===sha(previous),'floor');check(ok(cfg.anchor,domain395('checkpoint',[cfg,pin]),checkpoint),'checkpoint');
   return Object.freeze({...result,epoch:pin.epoch,head,policy:'VERIFIED'});
+}
+// Review-only: two locally durable copies and independently supplied exact publication floor.
+const domain396=(kind,v)=>Buffer.from('PALACO-POLICY-LEDGER-v396\0'+kind+'\0'+JSON.stringify(v));
+const policyScope396=(base,cfg)=>sha(domain396('scope',[sha(base),cfg]));
+function recoverPolicy396(base,baseProof,cfg,pin,dirs){
+  const check=(v,m)=>{if(!v)throw Error('v396 '+m);};
+  check(Array.isArray(dirs)&&dirs.length===2&&dirs[0]!==dirs[1],'directories');
+  const [raw,other]=dirs.map(readCustody379);check(raw.equals(other),'split view');check(pin&&sha(raw)===pin.digest,'floor');
+  const a=JSON.parse(raw);check(Array.isArray(a)&&a.length===3&&raw.equals(Buffer.from(JSON.stringify(a))),'canonical');
+  const [rows,checkpoints,receipts]=a;check(Number.isInteger(pin.epoch)&&pin.epoch>=0&&pin.epoch<=8&&Array.isArray(rows)&&rows.length===pin.epoch&&[checkpoints,receipts].every(x=>Array.isArray(x)&&x.length===pin.epoch+1),'count');
+  const c=cfg.policy,used=[...JSON.parse(base)[1].flatMap(r=>r[1].flat()),...c.auditors,...c.policy,c.anchor];
+  check(Array.isArray(cfg.keys)&&cfg.keys.length===2&&new Set(cfg.keys).size===2&&cfg.keys.every(k=>!used.includes(k)),'roles');cfg.keys.forEach(key);
+  const scope=policyScope396(base,cfg);let previous=null,result;
+  for(let i=0;i<=pin.epoch;i++){
+    const r=receipts[i];check(Array.isArray(r)&&r.length===2&&Array.isArray(r[0])&&r[0].length===7,'entry');const [b,proof]=r;
+    check(b[0]===scope&&b[1]===i&&b[2]===previous&&hex(b[3],64)&&hex(b[4],64),'continuity');
+    const prefix=Buffer.from(JSON.stringify(rows.slice(0,i))),cp=checkpoints[i];
+    check(b[5]===sha(prefix)&&b[6]===sha(Buffer.from(JSON.stringify(cp))),'receipt binding');
+    check(Array.isArray(proof)&&proof.length===2&&cfg.keys.every((k,j)=>ok(k,domain396('receipt',[j,b]),proof[j])),'receipt proof');
+    result=verifyEvolution395(base,baseProof,prefix,c,{epoch:i,head:b[3],graph:b[4]},cp);previous=sha(domain396('entry',r));
+  }
+  check(previous===pin.head,'head');return Object.freeze({...result,policyLedger:'VERIFIED'});
 }
 if(process.argv[1]===fileURLToPath(import.meta.url)){if(process.argv[2]==='--cold-v394'){const [b,c]=JSON.parse(readFileSync(0,'utf8'));console.log(reconstructGraph394(Buffer.from(b,'hex'),c).toString('hex'));}else if(process.argv[2]==='--cold-v390'){const [b,c,f,h,r,p,k,s,d]=JSON.parse(readFileSync(0,'utf8'));console.log(JSON.stringify(recoverWitness390(Buffer.from(b,'hex'),c,f,h,r,p,k,s,d)));}else if(process.argv[2]==='--cold-v389'){const [b,c,p,k,s,d]=JSON.parse(readFileSync(0,'utf8'));console.log(JSON.stringify(recoverCrossCustody389(Buffer.from(b,'hex'),c,p,k,s,d)));}else if(process.argv[2]==='--cold-v388'){const [b,c,p,d]=JSON.parse(readFileSync(0,'utf8'));console.log(JSON.stringify(recoverPublication388(Buffer.from(b,'hex'),c,p,d)));}else if(process.argv[2]==='--cas-v385'){const [d,b,t,c,p,n,a,s,x]=JSON.parse(readFileSync(0,'utf8'));console.log(JSON.stringify(casUnified385(d,Buffer.from(b,'hex'),t,c,p,n,Buffer.from(a,'hex'),s,x)));}else if(process.argv[2]==='--cas-v382'){const [d,b,t,p,n,c,x]=JSON.parse(readFileSync(0,'utf8'));console.log(JSON.stringify(casLedger382(d,Buffer.from(b,'hex'),t,p,n,Buffer.from(c,'hex'),x)));}else if(process.argv[2]==='--race-v382'){console.log(JSON.stringify(await raceLedger382(JSON.parse(readFileSync(0,'utf8')))));}else if(process.argv[2]==='--write-v381'){const [d,b,p]=JSON.parse(readFileSync(0,'utf8'));writeLedger381(d,Buffer.from(b,'hex'),p);}else if(process.argv[2]==='--cold-v380'){const [b,t,c,r,a,p,s]=JSON.parse(readFileSync(0,'utf8'));console.log(JSON.stringify(admitRotation380(Buffer.from(b,'hex'),t,c,r,a,p,s)));}else if(process.argv[2]==='--cold-v379'){const [b,t,c,p,s,d]=JSON.parse(readFileSync(0,'utf8'));console.log(JSON.stringify(admitCustody379(Buffer.from(b,'hex'),t,c,p,s,d)));}else if(process.argv[2]==='--cold-v378'){const [b,t,c,p,s]=JSON.parse(readFileSync(0,'utf8'));console.log(JSON.stringify(recoverRoots378(Buffer.from(b,'hex'),t,c,p,s)));}else if(process.argv[2]==='--cold-v377'){const [b,t]=JSON.parse(readFileSync(0,'utf8'));console.log(JSON.stringify(recoverCapsule377(Buffer.from(b,'hex'),t)));}else{runWitnessRotation371();runHistoricalChronology372();runDualTimeWitness373();}}
