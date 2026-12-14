@@ -161,6 +161,11 @@ def _apply(state,action,e):
 def _replay(con,g,context,head,count):
     _anchor(head,count)
     _schema(con)
+    return _replay_rows(con,g,context,head,count)
+
+
+def _replay_rows(con,g,context,head,count):
+    _anchor(head,count)
     state = {"active":set(),"revoked":set(),"sessions":{},"transfers":set(),
              "bundles":set(),"segments":{},"indices":{},"receipts":{}}
     previous,seen = ZERO,0
