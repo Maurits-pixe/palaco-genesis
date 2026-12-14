@@ -600,6 +600,20 @@ jobs:
         working-directory: tools/bluetooth_transfer
         run: python -m unittest -v test_witness_publication_archive_receipt_attestation_constitutional_stop_succession_v202
 
+  bluetooth-constitutional-publisher-succession-v203:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install reviewed crypto dependency
+        run: python -m pip install "cryptography>=44,<49"
+      - name: Verify dual succession and offline emergency stop
+        working-directory: tools/bluetooth_transfer
+        run: python -m unittest -v test_witness_publication_archive_receipt_attestation_constitutional_publisher_succession_v203
+
   bluetooth-stdlib-tests:
     runs-on: ubuntu-latest
     timeout-minutes: 120
