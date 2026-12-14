@@ -628,6 +628,20 @@ jobs:
         working-directory: tools/bluetooth_transfer
         run: python -m unittest -v test_witness_publication_archive_receipt_attestation_constitutional_lineage_tribunal_v204
 
+  bluetooth-constitutional-tribunal-vault-v205:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install reviewed crypto dependency
+        run: python -m pip install "cryptography>=44,<49"
+      - name: Verify offline tribunal evidence and recovery assessments
+        working-directory: tools/bluetooth_transfer
+        run: python -m unittest -v test_witness_publication_archive_receipt_attestation_constitutional_tribunal_vault_v205
+
   bluetooth-stdlib-tests:
     runs-on: ubuntu-latest
     timeout-minutes: 120
