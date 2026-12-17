@@ -32,8 +32,8 @@ class VaultTests(unittest.TestCase):
         a.update(changes)
         return a
 
-    def append(self,checkpoint,prior=None,p=None,w=None,**changes):
-        a = dict(self.inputs(prior,p,w),checkpoint=checkpoint["head"],keys=self.keys)
+    def append(self,checkpoint_record,prior=None,p=None,w=None,**changes):
+        a = dict(self.inputs(prior,p,w),checkpoint=checkpoint_record["head"],keys=self.keys)
         a.update(changes)
         return vault.append(**a)
 
