@@ -1,0 +1,714 @@
+name: PALACO Bluetooth offline transfer tests
+
+on:
+  pull_request:
+    paths:
+      - "tools/bluetooth_transfer/**"
+      - ".github/workflows/bluetooth-transfer-tests.yml"
+  push:
+    branches:
+      - main
+    paths:
+      - "tools/bluetooth_transfer/**"
+      - ".github/workflows/bluetooth-transfer-tests.yml"
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  bluetooth-history-focused:
+    name: bluetooth-history-v16-1-to-v16-3
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install reviewed Ed25519 dependency
+        run: python -m pip install "cryptography>=44,<49"
+      - name: Compile latest history modules and tests
+        run: python -m compileall -q tools/bluetooth_transfer
+      - name: Run latest historical proof and received-register regressions
+        working-directory: tools/bluetooth_transfer
+        run: python run_unittest_shard.py ${{ matrix.shard }} 8 test_witness_publication_archive_receipt_proof_ledger_attestation_registry_v161 test_witness_publication_archive_receipt_attestation_history_handoff_v162 test_witness_publication_archive_receipt_attestation_history_compare_v163
+
+  bluetooth-attestation-comparison-v164:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install reviewed Ed25519 dependency
+        run: python -m pip install "cryptography>=44,<49"
+      - name: Verify independent v16.4 signed comparisons
+        working-directory: tools/bluetooth_transfer
+        run: python run_unittest_shard.py ${{ matrix.shard }} 5 test_witness_publication_archive_receipt_attestation_history_proof_v164
+
+  bluetooth-attestation-ledger-v165:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install reviewed Ed25519 dependency
+        run: python -m pip install "cryptography>=44,<49"
+      - name: Verify durable comparison ledger v16.5
+        working-directory: tools/bluetooth_transfer
+        run: python run_unittest_shard.py ${{ matrix.shard }} 7 test_witness_publication_archive_receipt_attestation_comparison_ledger_v165
+
+  bluetooth-anchor-recovery-v166:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [RecoveryProtocolTests, RealRecoveryIntegrationTests]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install reviewed Ed25519 dependency
+        run: python -m pip install "cryptography>=44,<49"
+      - name: Verify v16.6 recovery protocol
+        working-directory: tools/bluetooth_transfer
+        run: python -m unittest -v test_witness_publication_archive_receipt_attestation_anchor_recovery_v166.${{ matrix.suite }}
+
+  bluetooth-anchor-cas-v167:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [ReferenceCASTests, RealCASIntegrationTests]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install reviewed Ed25519 dependency
+        run: python -m pip install "cryptography>=44,<49"
+      - name: Verify v16.7 signed anchor CAS
+        working-directory: tools/bluetooth_transfer
+        run: python -m unittest -v test_witness_publication_archive_receipt_attestation_anchor_cas_v167.${{ matrix.suite }}
+
+  bluetooth-anchor-transport-v168:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install reviewed Ed25519 dependency
+        run: python -m pip install "cryptography>=44,<49"
+      - name: Verify pinned HTTPS and signed readback
+        working-directory: tools/bluetooth_transfer
+        run: python -m unittest -v test_witness_publication_archive_receipt_attestation_anchor_transport_v168
+
+  bluetooth-anchor-deadline-v169:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install reviewed Ed25519 dependency
+        run: python -m pip install "cryptography>=44,<49"
+      - name: Verify actual loopback TLS and supervised transport
+        working-directory: tools/bluetooth_transfer
+        run: python -m unittest -v test_witness_publication_archive_receipt_attestation_anchor_deadline_v169
+
+  bluetooth-endpoint-succession-v170:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install reviewed Ed25519 dependency
+        run: python -m pip install "cryptography>=44,<49"
+      - name: Verify endpoint trust succession
+        working-directory: tools/bluetooth_transfer
+        run: python -m unittest -v test_witness_publication_archive_receipt_attestation_endpoint_succession_v170
+
+  bluetooth-endpoint-registry-v171:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install reviewed Ed25519 dependency
+        run: python -m pip install "cryptography>=44,<49"
+      - name: Verify durable endpoint trust registry
+        working-directory: tools/bluetooth_transfer
+        run: python -m unittest -v test_witness_publication_archive_receipt_attestation_endpoint_registry_v171
+
+  bluetooth-governor-succession-v172:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install reviewed Ed25519 dependency
+        run: python -m pip install "cryptography>=44,<49"
+      - name: Verify governor and endpoint succession
+        working-directory: tools/bluetooth_transfer
+        run: python -m unittest -v test_witness_publication_archive_receipt_attestation_governor_succession_v172
+
+  bluetooth-mixed-registry-v173:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install reviewed Ed25519 dependency
+        run: python -m pip install "cryptography>=44,<49"
+      - name: Verify atomic mixed registry and legacy freeze
+        working-directory: tools/bluetooth_transfer
+        run: python -m unittest -v test_witness_publication_archive_receipt_attestation_mixed_registry_v173
+
+  bluetooth-mixed-publication-v174:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install reviewed Ed25519 dependency
+        run: python -m pip install "cryptography>=44,<49"
+      - name: Verify mixed checkpoint publication and reconciliation
+        working-directory: tools/bluetooth_transfer
+        run: python -m unittest -v test_witness_publication_archive_receipt_attestation_mixed_publication_v174
+
+  bluetooth-quarantine-v175:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install reviewed Ed25519 dependency
+        run: python -m pip install "cryptography>=44,<49"
+      - name: Verify durable quarantine testimony
+        working-directory: tools/bluetooth_transfer
+        run: python -m unittest -v test_witness_publication_archive_receipt_attestation_quarantine_v175
+
+  bluetooth-evidence-vault-v176:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install reviewed Ed25519 dependency
+        run: python -m pip install "cryptography>=44,<49"
+      - name: Verify evidence vault and historical replay
+        working-directory: tools/bluetooth_transfer
+        run: python -m unittest -v test_witness_publication_archive_receipt_attestation_evidence_vault_v176
+
+  bluetooth-recovery-attestation-v177:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install reviewed Ed25519 dependency
+        run: python -m pip install "cryptography>=44,<49"
+      - name: Verify recovery attestation and quarantine continuity
+        working-directory: tools/bluetooth_transfer
+        run: python -m unittest -v test_witness_publication_archive_receipt_attestation_recovery_v177
+
+  bluetooth-recovery-ledger-v178:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install reviewed Ed25519 dependency
+        run: python -m pip install "cryptography>=44,<49"
+      - name: Verify recovery ledger and historical checkpoint continuity
+        working-directory: tools/bluetooth_transfer
+        run: python -m unittest -v test_witness_publication_archive_receipt_attestation_recovery_ledger_v178
+
+  bluetooth-recovery-bundle-v179:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install reviewed Ed25519 dependency
+        run: python -m pip install "cryptography>=44,<49"
+      - name: Verify portable recovery bundle and custody receipt
+        working-directory: tools/bluetooth_transfer
+        run: python -m unittest -v test_witness_publication_archive_receipt_attestation_recovery_bundle_v179
+
+  bluetooth-segmented-transfer-v180:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install reviewed crypto dependency
+        run: python -m pip install "cryptography>=44,<49"
+      - name: Verify encrypted segmented recovery transfer
+        working-directory: tools/bluetooth_transfer
+        run: python -m unittest -v test_witness_publication_archive_receipt_attestation_segmented_transfer_v180
+
+  bluetooth-device-exchange-v181:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install reviewed crypto dependency
+        run: python -m pip install "cryptography>=44,<49"
+      - name: Verify authenticated offline device exchange
+        working-directory: tools/bluetooth_transfer
+        run: python -m unittest -v test_witness_publication_archive_receipt_attestation_device_exchange_v181
+
+  bluetooth-device-registry-v182:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install reviewed crypto dependency
+        run: python -m pip install "cryptography>=44,<49"
+      - name: Verify durable device admission and session replay registry
+        working-directory: tools/bluetooth_transfer
+        run: python -m unittest -v test_witness_publication_archive_receipt_attestation_device_registry_v182
+
+  bluetooth-admission-gate-v183:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install reviewed crypto dependency
+        run: python -m pip install "cryptography>=44,<49"
+      - name: Verify integrated device admission gate and reservation
+        working-directory: tools/bluetooth_transfer
+        run: python -m unittest -v test_witness_publication_archive_receipt_attestation_admission_gate_v183
+
+  bluetooth-progress-anchors-v184:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install reviewed crypto dependency
+        run: python -m pip install "cryptography>=44,<49"
+      - name: Verify signed migration and transfer progress anchors
+        working-directory: tools/bluetooth_transfer
+        run: python -m unittest -v test_witness_publication_archive_receipt_attestation_progress_anchors_v184
+
+  bluetooth-anchored-writes-v185:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install reviewed crypto dependency
+        run: python -m pip install "cryptography>=44,<49"
+      - name: Verify atomic anchored writes and durable progress ledger
+        working-directory: tools/bluetooth_transfer
+        run: python -m unittest -v test_witness_publication_archive_receipt_attestation_anchored_writes_v185
+
+  bluetooth-progress-publication-v186:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install reviewed crypto dependency
+        run: python -m pip install "cryptography>=44,<49"
+      - name: Verify independent progress publication and interrupted commit recovery
+        working-directory: tools/bluetooth_transfer
+        run: python -m unittest -v test_witness_publication_archive_receipt_attestation_progress_publication_v186
+
+  bluetooth-progress-quarantine-v187:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install reviewed crypto dependency
+        run: python -m pip install "cryptography>=44,<49"
+      - name: Verify durable progress quarantine and historical recovery evidence
+        working-directory: tools/bluetooth_transfer
+        run: python -m unittest -v test_witness_publication_archive_receipt_attestation_progress_quarantine_v187
+
+  bluetooth-progress-recovery-v188:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install reviewed crypto dependency
+        run: python -m pip install "cryptography>=44,<49"
+      - name: Verify independent recovery attestation and historical continuity
+        working-directory: tools/bluetooth_transfer
+        run: python -m unittest -v test_witness_publication_archive_receipt_attestation_progress_recovery_v188
+
+  bluetooth-recovery-publication-v189:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install reviewed crypto dependency
+        run: python -m pip install "cryptography>=44,<49"
+      - name: Verify recovery publication and quarantine continuity
+        working-directory: tools/bluetooth_transfer
+        run: python -m unittest -v test_witness_publication_archive_receipt_attestation_recovery_publication_v189
+
+  bluetooth-constitutional-checkpoint-v190:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install reviewed crypto dependency
+        run: python -m pip install "cryptography>=44,<49"
+      - name: Verify five-store constitutional evidence consolidation
+        working-directory: tools/bluetooth_transfer
+        run: python -m unittest -v test_witness_publication_archive_receipt_attestation_constitutional_checkpoint_v190
+
+  bluetooth-constitutional-ledger-v191:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install reviewed crypto dependency
+        run: python -m pip install "cryptography>=44,<49"
+      - name: Verify durable constitutional master ledger
+        working-directory: tools/bluetooth_transfer
+        run: python -m unittest -v test_witness_publication_archive_receipt_attestation_constitutional_ledger_v191
+
+  bluetooth-constitutional-publication-v192:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install reviewed crypto dependency
+        run: python -m pip install "cryptography>=44,<49"
+      - name: Verify constitutional finality publication and anchor recovery
+        working-directory: tools/bluetooth_transfer
+        run: python -m unittest -v test_witness_publication_archive_receipt_attestation_constitutional_publication_v192
+
+  bluetooth-constitutional-conflicts-v193:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install reviewed crypto dependency
+        run: python -m pip install "cryptography>=44,<49"
+      - name: Verify constitutional split-view evidence
+        working-directory: tools/bluetooth_transfer
+        run: python -m unittest -v test_witness_publication_archive_receipt_attestation_constitutional_conflicts_v193
+
+  bluetooth-constitutional-export-v194:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install reviewed crypto dependency
+        run: python -m pip install "cryptography>=44,<49"
+      - name: Verify offline constitutional evidence export
+        working-directory: tools/bluetooth_transfer
+        run: python -m unittest -v test_witness_publication_archive_receipt_attestation_constitutional_export_v194
+
+  bluetooth-constitutional-transport-v195:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install reviewed crypto dependency
+        run: python -m pip install "cryptography>=44,<49"
+      - name: Verify recipient-bound encrypted constitutional transfer
+        working-directory: tools/bluetooth_transfer
+        run: python -m unittest -v test_witness_publication_archive_receipt_attestation_constitutional_transport_v195
+
+  bluetooth-constitutional-admission-v196:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install reviewed crypto dependency
+        run: python -m pip install "cryptography>=44,<49"
+      - name: Verify constitutional recipient admission and anchored custody
+        working-directory: tools/bluetooth_transfer
+        run: python -m unittest -v test_witness_publication_archive_receipt_attestation_constitutional_admission_v196
+
+  bluetooth-constitutional-admission-publication-v197:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install reviewed crypto dependency
+        run: python -m pip install "cryptography>=44,<49"
+      - name: Verify recipient registry publication and signed fork detection
+        working-directory: tools/bluetooth_transfer
+        run: python -m unittest -v test_witness_publication_archive_receipt_attestation_constitutional_admission_publication_v197
+
+  bluetooth-constitutional-admission-gate-v198:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install reviewed crypto dependency
+        run: python -m pip install "cryptography>=44,<49"
+      - name: Verify admission conflict evidence and guarded reservation
+        working-directory: tools/bluetooth_transfer
+        run: python -m unittest -v test_witness_publication_archive_receipt_attestation_constitutional_admission_gate_v198
+
+  bluetooth-constitutional-runtime-v199:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install reviewed crypto dependency
+        run: python -m pip install "cryptography>=44,<49"
+      - name: Verify migrated constitutional runtime and legacy freeze
+        working-directory: tools/bluetooth_transfer
+        run: python -m unittest -v test_witness_publication_archive_receipt_attestation_constitutional_runtime_v199
+
+  bluetooth-constitutional-safety-v200:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install reviewed crypto dependency
+        run: python -m pip install "cryptography>=44,<49"
+      - name: Verify constitutional emergency stop and successor recovery
+        working-directory: tools/bluetooth_transfer
+        run: python -m unittest -v test_witness_publication_archive_receipt_attestation_constitutional_safety_v200
+
+  bluetooth-constitutional-stop-publication-v201:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install reviewed crypto dependency
+        run: python -m pip install "cryptography>=44,<49"
+      - name: Verify independent emergency stop publication
+        working-directory: tools/bluetooth_transfer
+        run: python -m unittest -v test_witness_publication_archive_receipt_attestation_constitutional_stop_publication_v201
+
+  bluetooth-constitutional-stop-succession-v202:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install reviewed crypto dependency
+        run: python -m pip install "cryptography>=44,<49"
+      - name: Verify emergency witness succession and permanent stop continuity
+        working-directory: tools/bluetooth_transfer
+        run: python -m unittest -v test_witness_publication_archive_receipt_attestation_constitutional_stop_succession_v202
+
+  bluetooth-constitutional-publisher-succession-v203:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install reviewed crypto dependency
+        run: python -m pip install "cryptography>=44,<49"
+      - name: Verify dual succession and offline emergency stop
+        working-directory: tools/bluetooth_transfer
+        run: python -m unittest -v test_witness_publication_archive_receipt_attestation_constitutional_publisher_succession_v203
+
+  bluetooth-constitutional-lineage-tribunal-v204:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install reviewed crypto dependency
+        run: python -m pip install "cryptography>=44,<49"
+      - name: Verify independent lineage tribunal and quarantine
+        working-directory: tools/bluetooth_transfer
+        run: python -m unittest -v test_witness_publication_archive_receipt_attestation_constitutional_lineage_tribunal_v204
+
+  bluetooth-constitutional-tribunal-vault-v205:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install reviewed crypto dependency
+        run: python -m pip install "cryptography>=44,<49"
+      - name: Verify offline tribunal evidence and recovery assessments
+        working-directory: tools/bluetooth_transfer
+        run: python -m unittest -v test_witness_publication_archive_receipt_attestation_constitutional_tribunal_vault_v205
+
+  bluetooth-constitutional-recovery-ledger-v206:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install reviewed crypto dependency
+        run: python -m pip install "cryptography>=44,<49"
+      - name: Verify durable recovery assessments and publication
+        working-directory: tools/bluetooth_transfer
+        run: python -m unittest -v test_witness_publication_archive_receipt_attestation_constitutional_recovery_ledger_v206
+
+  bluetooth-stdlib-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install reviewed Ed25519 dependency
+        run: python -m pip install "cryptography>=44,<49"
+      - name: Compile-check reference modules
+        run: python -m compileall -q tools/bluetooth_transfer
+      - name: Run offline Bluetooth framing regressions
+        working-directory: tools/bluetooth_transfer
+        run: python run_unittest_shard.py ${{ matrix.shard }} 16 test_protocol test_session test_ble_frames test_ble_sender test_transport_gate test_native_adapter_contract test_receive_watchdog test_send_watchdog test_durable_replay test_replay_checkpoint test_receipt_integrity test_recovery_inspection test_serialized_receipts test_recovery_evidence test_signed_review_gate test_review_challenges test_ed25519_review_verifier test_signed_reviewer_policy test_protected_policy_gate test_review_intake test_anchored_challenges test_anchored_review_intake test_native_checkpoint_scope test_platform_checkpoint_bridge test_attested_native_checkpoint test_independent_checkpoint_witness test_durable_hold_gate test_native_fencing_gate test_sqlite_fencing_reference test_sqlite_fencing_multiprocess test_witnessed_sqlite_fencing test_witnessed_sqlite_crash test_fencing_incident_evidence test_signed_fencing_incident test_incident_reviewer_registry test_versioned_incident_policy test_signed_policy_distribution test_publisher_rotation_gate test_native_policy_custody test_native_policy_review_session test_native_platform_readiness test_windows_native_intake test_windows_native_ipc_contract test_windows_native_correlation test_windows_service_admission test_verify_scm_ci_incident test_witness_scm_ci_incident test_witness_continuity_v63 test_witness_anchor_v64 test_witness_quorum_v65 test_witness_archive_v66 test_witness_custody_v67 test_witness_handoff_v68 test_github_run_provenance_v68 test_witness_history_v69 test_witness_checkpoint_v70 test_witness_succession_v71 test_witness_register_v72 test_witness_multigeneration_v73 test_witness_recovery_v74 test_witness_custody_store_v75 test_witness_custody_journal_v76 test_witness_publication_v77 test_witness_handoff_v78 test_witness_handoff_lineage_v79 test_witness_manifest_v80 test_witness_bundle_receipt_v81 test_witness_receipt_lineage_v82 test_witness_complete_archive_v83 test_witness_archive_custody_v84 test_witness_archive_custody_lineage_v85 test_witness_external_anchor_v86 test_witness_publication_dossier_v87 test_witness_publication_lineage_v88 test_witness_publication_export_v89 test_witness_publication_receipt_v90 test_witness_publication_receipt_lineage_v91 test_witness_publication_receipt_archive_v92 test_witness_publication_receipt_intake_v93 test_witness_publication_archive_lineage_v94 test_witness_publication_archive_export_v95 test_witness_publication_archive_intake_v96 test_witness_publication_archive_intake_lineage_v97 test_witness_publication_archive_receipt_export_v98 test_witness_publication_receipt_history_intake_v99 test_witness_publication_receipt_history_lineage_v100 test_witness_publication_receipt_history_export_v101 test_witness_publication_receipt_archive_intake_v102 test_witness_publication_receipt_archive_lineage_v103 test_witness_publication_receipt_archive_export_v104 test_witness_publication_archive_lineage_intake_v105 test_witness_publication_archive_lineage_history_v106 test_witness_publication_archive_receipt_export_v107 test_witness_publication_archive_receipt_intake_v108 test_witness_publication_archive_receipt_lineage_v109 test_witness_publication_archive_receipt_export_v110 test_witness_publication_archive_receipt_segmented_v111 test_witness_publication_archive_receipt_custody_v112 test_witness_publication_archive_receipt_custody_journal_v113 test_witness_publication_archive_receipt_checkpoint_v114 test_witness_publication_archive_receipt_epochs_v115 test_witness_publication_archive_receipt_epoch_write_v116 test_witness_publication_archive_receipt_anchor_review_v117 test_witness_publication_archive_receipt_anchor_cas_v118 test_witness_publication_archive_receipt_anchor_journal_v119 test_witness_publication_archive_receipt_anchor_checkpoint_v120 test_witness_publication_archive_receipt_checkpoint_succession_v121 test_witness_publication_archive_receipt_checkpoint_witness_epochs_v122 test_witness_publication_archive_receipt_checkpoint_epoch_write_v123 test_witness_publication_archive_receipt_epoch_transition_v124 test_witness_publication_archive_receipt_transition_journal_v125 test_witness_publication_archive_receipt_split_view_journal_v126 test_witness_publication_archive_receipt_conflict_archive_v127 test_witness_publication_archive_receipt_conflict_archive_succession_v128 test_witness_publication_archive_receipt_conflict_archive_manifest_v129 test_witness_publication_archive_receipt_transfer_bundle_v130 test_witness_publication_archive_receipt_historic_snapshots_v131 test_witness_publication_archive_receipt_governance_bundle_v132 test_witness_publication_archive_receipt_governance_role_binding_v133 test_witness_publication_archive_receipt_role_coverage_v134 test_witness_publication_archive_receipt_actual_signatures_v135 test_witness_publication_archive_receipt_epoch_governor_signatures_v136 test_witness_publication_archive_receipt_signer_report_v137 test_witness_publication_archive_receipt_signer_compare_v138 test_witness_publication_archive_receipt_comparison_receipts_v139 test_witness_publication_archive_receipt_comparison_ledger_v140 test_witness_publication_archive_receipt_comparison_recovery_v141 test_witness_publication_archive_receipt_recovery_history_v142 test_witness_publication_archive_receipt_recovery_handoff_v143 test_witness_publication_archive_receipt_recovery_handoff_registry_v144 test_witness_publication_archive_receipt_recovery_handoff_checkpoint_v145 test_witness_publication_archive_receipt_recovery_handoff_succession_v146 test_witness_publication_archive_receipt_checkpoint_lineage_compare_v147 test_witness_publication_archive_receipt_checkpoint_fork_incident_v148 test_witness_publication_archive_receipt_checkpoint_fork_incident_ledger_v149 test_witness_publication_archive_receipt_checkpoint_fork_handoff_v150 test_witness_publication_archive_receipt_checkpoint_fork_handoff_compare_v151 test_witness_publication_archive_receipt_checkpoint_fork_comparison_proof_v152 test_witness_publication_archive_receipt_checkpoint_fork_comparison_ledger_v153 test_witness_publication_archive_receipt_comparison_history_handoff_v154 test_witness_publication_archive_receipt_comparison_history_compare_v155 test_witness_publication_archive_receipt_comparison_history_proof_v156 test_witness_publication_archive_receipt_comparison_history_proof_ledger_v157 test_witness_publication_archive_receipt_comparison_proof_handoff_v158 test_witness_publication_archive_receipt_comparison_proof_ledger_compare_v159 test_witness_publication_archive_receipt_comparison_proof_ledger_attestation_v160 test_witness_publication_archive_receipt_proof_ledger_attestation_registry_v161 test_witness_publication_archive_receipt_attestation_history_handoff_v162 test_witness_publication_archive_receipt_attestation_history_compare_v163
+
+  windows-native-host:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install Windows CI-only Ed25519 verifier dependency
+        run: python -m pip install "cryptography>=44,<49"
+      - name: Independently compare GitHub Actions run metadata (read-only, deny-only)
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python tools/bluetooth_transfer/github_run_provenance_v68.py
+      - name: Build Windows-only diagnostic host
+        run: dotnet build tools/bluetooth_transfer/windows_native_host/Palaco.Bluetooth.NativeHost.csproj --configuration Release --warnaserror
+      - name: Run non-hardware diagnostic self-checks
+        run: dotnet run --no-build --configuration Release --project tools/bluetooth_transfer/windows_native_host/Palaco.Bluetooth.NativeHost.csproj -- --self-test
+      - name: Verify worker supervision incident and no-restart policy
+        run: dotnet run --no-build --configuration Release --project tools/bluetooth_transfer/windows_native_host/Palaco.Bluetooth.NativeHost.csproj -- --supervisor-self-test
+      - name: Run real Windows local pipe integration (deny-only)
+        run: dotnet run --no-build --configuration Release --project tools/bluetooth_transfer/windows_native_host/Palaco.Bluetooth.NativeHost.csproj -- --ipc-integration-test
+      - name: Run separate-process Windows IPC interrupt and restart regressions
+        run: dotnet run --no-build --configuration Release --project tools/bluetooth_transfer/windows_native_host/Palaco.Bluetooth.NativeHost.csproj -- --ipc-process-test
+      - name: Verify Windows cross-account ACL denial (ephemeral non-admin account)
+        shell: pwsh
+        run: ./tools/bluetooth_transfer/windows_native_host/test_cross_account.ps1
+      - name: Exercise ephemeral SCM service SID and lifecycle (deny-only)
+        shell: pwsh
+        run: ./tools/bluetooth_transfer/windows_native_host/test_scm_lifecycle.ps1
+      - name: Inject temporary SCM worker failure and verify incident evidence (HOLD)
+        shell: pwsh
+        run: ./tools/bluetooth_transfer/windows_native_host/test_scm_worker_fault.ps1
