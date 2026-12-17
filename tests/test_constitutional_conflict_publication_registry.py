@@ -98,7 +98,8 @@ class RegistryTests(unittest.TestCase):
     def alternative(self):
         c=self.p.f.f
         left=c.f.left
-        views=[left,self.same_view(left,"alternative")]
+        # Keep the copied branch distinct from publish(..., "alternative") journal.
+        views=[left,self.same_view(left,"alternative-branch")]
         cfg=dict(c.current(),path=str(Path(c.path).with_name("alternative-history.sqlite")),
                  head=c.start,count=0,history=[])
         a=dict(cfg,views=views,nonce="8"*64)
@@ -178,6 +179,16 @@ class RegistryTests(unittest.TestCase):
         origin=mod.prepare_origin(self.origin,roster,pin)
         cfg=dict(self.cfg,witnesses=roster,witness_pin=pin,head=origin["registry_head_sha256"])
         self.assertFalse(mod.prepare_successor(**cfg,descriptor=self.descriptor,nonce="5"*64)["successor_prepared"])
+
+    def test_publication_journal_source_alias_denied(self):
+        source=Path(self.p.f.config["path"])
+        before=source.read_bytes()
+        args=dict(self.p.args,journal=str(source))
+        self.assertFalse(mod.publication.prepare_publication(**args)["intent_prepared"])
+        self.assertEqual(source.read_bytes(),before)
+        self.assertFalse(mod.publication.record_intent(**args,intent_signatures=self.p.sig,
+                         expected_intent_pin=self.p.intent)["intent_recorded"])
+        self.assertEqual(source.read_bytes(),before)
 
     def test_detached_fork_detection(self):
         a=self.signed()
